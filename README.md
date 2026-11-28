@@ -16,6 +16,10 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.19.5 (28/11/2026)
+
+Fiabilité, sans changement de fonctionnement : projets enregistrés avec un numéro de format et relus de façon robuste (migration par étapes) ; 94 tests unitaires en plus de la QA ; code réorganisé en fichiers plus petits ; textes rangés en un fichier par langue ; sur téléphone et tablette, affichage plafonné à 2× et moteur mis en veille quand l'onglet est caché ; vérifications automatiques à chaque envoi sur GitHub.
+
 ## Version 0.19.3 (25/11/2026)
 
 Rassemble tout ce qui a été fait depuis la 0.19.1 : chaînes d'effets à la place de la tranche fixe (ajouter, retirer, réordonner les étages, automation, préréglages) ; mesures en 6/8, 9/8, 12/8, 5/8 et 7/8 ; clips enregistrés à la volée en mode Live (avec pitch bend, molette, arpégiateur) ; interface retravaillée (icônes dessinées, fenêtres maison, niveau de chaque piste, zoom à la molette et au pincement, menu sur un clip, accueil par modèle, prise visible en rouge, export annulable) ; ajout de pistes dans la barre d'arrangement ; signature reprise à l'import MIDI ; moteur natif activé par défaut sur Mac ; la règle s'allonge pendant un enregistrement au-delà de 48 mesures.
