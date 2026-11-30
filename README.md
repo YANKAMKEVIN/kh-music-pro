@@ -1,3 +1,5 @@
+![KH Music Pro](public/icon-192.png)
+
 # KH Music Pro
 
 Station de travail audio (DAW) dans le navigateur, pour composer, enregistrer, mixer et jouer en direct.
@@ -13,6 +15,14 @@ npm run dev
 Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonctionne, sans MIDI selon les versions).
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
+
+## Version 0.19.5 (28/11/2026)
+
+Fiabilité, sans changement de fonctionnement : projets enregistrés avec un numéro de format et relus de façon robuste (migration par étapes) ; 94 tests unitaires en plus de la QA ; code réorganisé en fichiers plus petits ; textes rangés en un fichier par langue ; sur téléphone et tablette, affichage plafonné à 2× et moteur mis en veille quand l'onglet est caché ; vérifications automatiques à chaque envoi sur GitHub.
+
+## Version 0.19.3 (25/11/2026)
+
+Rassemble tout ce qui a été fait depuis la 0.19.1 : chaînes d'effets à la place de la tranche fixe (ajouter, retirer, réordonner les étages, automation, préréglages) ; mesures en 6/8, 9/8, 12/8, 5/8 et 7/8 ; clips enregistrés à la volée en mode Live (avec pitch bend, molette, arpégiateur) ; interface retravaillée (icônes dessinées, fenêtres maison, niveau de chaque piste, zoom à la molette et au pincement, menu sur un clip, accueil par modèle, prise visible en rouge, export annulable) ; ajout de pistes dans la barre d'arrangement ; signature reprise à l'import MIDI ; moteur natif activé par défaut sur Mac ; la règle s'allonge pendant un enregistrement au-delà de 48 mesures.
 
 ## Jeu expressif et production (v0.19)
 
@@ -36,7 +46,7 @@ La barre du haut tient sur une ligne et se lit en trois groupes :
 - **Jouer**, au centre : stop, lecture, enregistrement, compteur (mesure, temps, tempo), Tap, mesure (4/4), métronome ♪, boucle (le bouton affiche sa plage, par exemple « ⟲ 1 → 4 »), menu **Prise ▾** (décompte, punch, plage de la boucle).
 - **Sortie**, à droite : **Exporter** (WAV) avec son menu ▾ (MP3, pistes séparées, MIDI), réglages ⚙ (clavier MIDI, carte son, langue) et aide.
 
-Une **barre d'arrangement**, juste au-dessus des pistes, réunit la grille, le zoom, les changements de tempo, les repères et les notes du projet.
+Une **barre d'arrangement**, juste au-dessus des pistes, réunit l'ajout de pistes (＋ Batterie, ＋ Instrument, ＋ Audio, au début de la barre depuis le 22/11/2026, comme sur la maquette de la V18), la grille, le zoom, les changements de tempo, les repères et les notes du projet.
 
 Sur **téléphone**, la barre tient sur deux lignes sans déborder : ☰, transport et compteur en haut ; projet, métronome, boucle et prise en dessous. Export, réglages et aide sont dans ☰, et le menu Projet propose « Renommer le projet… ». Un appui long sur un clip ouvre son menu même quand le téléphone est occupé (chargement des sons, gros redessin) : c'est la durée de l'appui qui compte ; le menu reste ouvert quand le doigt se lève, même juste après un appui bref (depuis le 21/11/2026).
 
@@ -91,7 +101,7 @@ Vérifications musicales finales : à écouter par le propriétaire avec son Yam
 
 ## Fonctions (v0.17)
 
-- **Arrangement** multipiste : clips déplaçables, redimensionnables, duplication, scission, boucle, grille magnétique, zoom ; pistes duplicables et réordonnables.
+- **Arrangement** multipiste : clips déplaçables, redimensionnables, duplication, scission, boucle, grille magnétique, zoom ; pistes duplicables et réordonnables. Pendant un enregistrement long, la règle et ses numéros de mesure s'allongent au fur et à mesure (ils s'arrêtaient à la 48e mesure).
 - **Automation** : courbes de volume, de pan et de filtre par piste, dessinées dans l'arrangement (bouton **A**) ; depuis la v0.17, aussi n'importe quel réglage des effets de la piste, plugins du Mac compris. Depuis la suite du 21/11/2026 : l'égaliseur (graves, médiums, aigus) et le seuil du compresseur de la tranche, et, pour un instrument de l'application, le filtre et la résonance (lus au départ de chaque note). Depuis le 22/11/2026 : la fréquence du médium et le taux du compresseur.
 - **Batterie** : 16 sons, 3 kits, séquenceur à pas avec swing et notes douces, **16 pads** jouables (souris, clavier, MIDI) acceptant vos propres samples.
 - **Instruments** : 24 sons (claviers, basses dont 808 et acid, leads, cuivres, flûte, nappes, cordes pincées, cloches) sur quatre moteurs (soustractif, FM, corde pincée, **sampler**).
@@ -177,6 +187,19 @@ Les sons ont une seule couche de vélocité. Les orgues à tirettes et d’égli
 - **Charge** (mixeur) : mesure la puissance de calcul que demande le mixage, avec les notes en retard et les décrochages de la dernière lecture.
 - **Fenêtre des plugins du Mac** (version bureau) : bouton « Fenêtre du plugin » dans la chaîne d'effets ; ce qu'on y règle est enregistré dans le projet.
 
+## Tests unitaires et vérifications rapides
+
+La logique sans interface (modèle de projet, temps et tempo, signatures, comping, automation, gammes et accords, MIDI, sauvegarde et migration des projets, chaînes d'effets, annuler / rétablir…) est couverte par des tests unitaires (`tests/unit/`, Vitest) :
+
+```bash
+npm run typecheck   # vérification des types
+npm test            # tests unitaires (quelques secondes)
+npm run build && npm run smoke   # test de fumée de la version construite dans un vrai navigateur
+```
+
+Le test de fumée (`qa/smoke-build.cjs`) vérifie que la version construite (avec sa règle de contenu) se charge sans erreur sur ordinateur et téléphone, que les trois onglets s'affichent, et qu'une sauvegarde abîmée n'empêche pas l'application de démarrer.
+L'action **CI** lance tout cela à chaque envoi et à chaque pull request.
+
 ## QA
 
 Chaque cas d'usage est couvert par un test de bout en bout dans un vrai navigateur (`qa/run.cjs`, 459 cas).
@@ -217,7 +240,7 @@ Vérifications natives (sur un Mac) : `node qa/au-bridge.cjs 60`, `node qa/nativ
 
 ## QA automatique
 
-L'action **QA** relance toute la campagne à chaque mise à jour du dépôt et joint le rapport à l'exécution.
+L'action **QA** relance toute la campagne à chaque mise à jour du dépôt et joint le rapport à l'exécution. L'action **CI** (types, tests unitaires, banques, construction, test de fumée) tourne aussi sur chaque pull request ; la mise en ligne ne se fait que si les tests unitaires passent.
 
 ## Mise en ligne
 
@@ -242,13 +265,14 @@ L'hôte de plugins web utilise `@webaudiomodules/sdk` (licence MIT). Le reste de
 
 ## Structure
 
-- `src/types.ts` — modèle de données, catalogue des sons, migration des anciens projets
-- `src/i18n.ts` — textes en trois langues
-- `src/audio/graph.ts` — graphe de mixage, instruments, batterie, séquenceur (partagé entre temps réel et export)
+- `src/types.ts` — types du modèle de données ; il réexporte `src/model/` : `project.ts` (pistes, projets, migration, démo, modèles), `presets.ts` (catalogue des sons), `timing.ts` (tempo, signatures, grilles), `automation.ts` (courbes, effets), `comp.ts` (comping), `music.ts` (gammes, accords, kits)
+- `src/persist.ts` — relecture sûre des projets enregistrés : numéro de schéma, étapes de migration, sauvegarde abîmée
+- `src/i18n.ts` et `src/i18n/` — textes en trois langues (un fichier par langue)
+- `src/audio/graph.ts` — graphe de mixage (partagé entre temps réel et export) ; `src/audio/voices.ts` — batterie, pads et instruments ; `src/audio/schedule.ts` — séquenceur, clips au tempo, comping
 - `src/audio/engine.ts` — transport, mode Live, enregistrement, rendu hors-ligne, WAV
 - `src/audio/wam.ts` — hôte de plugins web ; `public/wam/kh-tape` — plugin d'exemple
 - `src/audio/au.ts`, `src/audio/native-io.ts`, `src/ui/native.ts` — plugins du Mac et moteur audio natif ; `native/kh-au-bridge` — module natif ; `electron/native-preload.cjs` — pont isolé vers la page
-- `src/audio/banks.ts` — chargement des instruments enregistrés
+- `src/audio/banks.ts` — chargement des instruments enregistrés ; `src/audio/expressive/` — manifeste des banques expressives, un fichier par banque (généré)
 - `src/audio/tune.ts` — correction de justesse
 - `src/audio/stretch.ts` — étirement temporel et transposition des sons
 - `src/audio/loudness.ts` — mesure LUFS et limiteur d'export
@@ -258,3 +282,4 @@ L'hôte de plugins web utilise `@webaudiomodules/sdk` (licence MIT). Le reste de
 - `public/` — manifeste, icône et service worker (hors-ligne)
 - `src/store.ts` — état, historique, persistance
 - `src/ui/` — arrangement, éditeurs, mixeur, Live, barre supérieure
+- `tests/unit/` — tests unitaires (Vitest) ; `qa/` — campagne de bout en bout et test de fumée

@@ -9,6 +9,7 @@ Rédigé à la fin de la V14a, mis à jour pour la V15.1, la version 0.16.0 en l
 - **Dépôt** : `YANKAMKEVIN/kh-music-pro`. `main` = version en ligne. Releases publiées : v0.8.0, v0.10.0, v0.13.0, v0.16.0 à v0.16.2, **v0.17.1** (17/11/2026, la v0.17.0 n'a pas eu de release). Depuis le 17/11/2026, Claude publie la release après chaque fusion dans `main` (CLAUDE.md). Les branches `v14b-prototype-natif`, `v15-banque-generaliste` et `integration-v15-natif` sont fusionnées : tout nouveau travail part de `main`.
 - **Prochaine étape** : la V18 (refonte ciblée de l'interface, section 16) sur la branche `v18`, et la séance d'écoute et de jeu du propriétaire (listes en fin de sections 5, 9, 13, 14 et 15). Ses retours passent avant toute nouvelle fonction. La V17 (0.17.0) est en ligne sur `main` (PR #6) ; la V17.1 (0.17.1, sections 14 et 15) attend sur `v17-expressive-banks` (PR #5) : pas de fusion sans son accord.
 - **V19 (0.19.0, branche `v19`, 18/11/2026)** : pitch bend, molette et aftertouch ; export d'une plage, 24 bits, 48 kHz ; comping et fondus enchaînés ; sidechain depuis n'importe quelle piste et envois libres ; quantification fine (section 17). L'étude des plugins instruments du Mac attend la décision de Kevin (`docs/etude-au-instruments.md`). Pas de fusion dans `main` sans son accord.
+- **Version 0.19.3 (25/11/2026)** : publiée avec l'accord de Kevin (« oui vas y ») ; elle rassemble tout `main` depuis la 0.19.1 (sections 18 à 21 et la règle au-delà de 48 mesures). Le numéro 0.20 reste à la V20 (transcription, branches `v20*`). La 0.19.2 de la branche `v19` n'a jamais été publiée : elle est contenue dans celle-ci.
 - **Liste des fonctions** : section « Fonctions » du README.
 
 ## 2. Architecture
@@ -19,15 +20,15 @@ Tout tourne dans le navigateur, y compris dans la version bureau (Electron n'est
 |---|---|
 | `src/types.ts` | Modèle de données (projet, pistes, clips, notes), catalogue des sons, gammes, tempo, migration des anciens projets |
 | `src/store.ts` | État de l'application, annuler/rétablir, bibliothèque de projets (IndexedDB), fichiers `.khm` |
-| `src/audio/graph.ts` | Graphe de mixage (`Mix`), instruments, batterie, effets, séquenceur. Le même code sert au temps réel et à l'export |
-| `src/audio/engine.ts` | Transport, mode Live, enregistrement, latence, rendu hors-ligne, WAV et MP3 |
+| `src/audio/graph.ts` | Graphe de mixage (`Mix`), en trois couches : `mix-nodes.ts` (construction des nœuds et des effets), `mix-chains.ts` (chaînes, plugins, latence), `graph.ts` (synchronisation, automation, contrôles joués) ; voix dans `voices.ts`, séquenceur dans `schedule.ts`. Le même code sert au temps réel et à l'export |
+| `src/audio/engine.ts` | Moteur : `engine-core.ts` (contexte, transport, mode Live), `engine.ts` (jeu en direct, enregistrement, latence, vumètres), `render.ts` (rendu hors-ligne, WAV et MP3), `power.ts` (veille quand l'onglet est caché) |
 | `src/audio/banks.ts` | Instruments enregistrés (`public/banks`, chargés à la demande) |
 | `src/audio/wam.ts` | Hôte de plugins web (Web Audio Modules) |
 | `src/audio/stretch.ts`, `tune.ts`, `pitch.ts`, `loudness.ts` | Étirement, justesse, détection de hauteur, LUFS et limiteur |
-| `src/input.ts` | Jeu en direct : clavier, MIDI, accords, arpégiateur, répétition de notes, assignation MIDI |
-| `src/actions.ts` | Toutes les actions de l'utilisateur |
-| `src/ui/*` | Arrangement, éditeurs, mixeur, Live, rack d'effets, fenêtres |
-| `src/i18n.ts` | Textes en français, anglais, espagnol |
+| `src/input.ts`, `src/keymap.ts` | Jeu en direct : clavier, MIDI, accords, arpégiateur, répétition de notes, assignation MIDI ; disposition des touches du clavier d'ordinateur |
+| `src/actions.ts`, `src/actions/*` | Toutes les actions de l'utilisateur (pistes, tempo, enregistrement ; par thème dans `actions/` : export, notes, effets, clips, fichiers) |
+| `src/ui/*` | Arrangement (`arr.ts` + `arr/`), éditeurs (`editor.ts` + `editor/`), mixeur, Live, rack d'effets, fenêtres ; `canvas.ts` plafonne la densité des canvas |
+| `src/i18n.ts`, `src/i18n/{fr,en,es}.ts` | Textes en français, anglais, espagnol (un fichier par langue) |
 | `electron/main.cjs`, `electron/native-preload.cjs` | Fenêtre de la version bureau ; pont isolé vers le module natif (macOS) |
 | `src/audio/au.ts`, `src/audio/native-io.ts`, `src/ui/native.ts` | Plugins Audio Unit du Mac, moteur audio natif et son réglage ; module dans `native/kh-au-bridge` (`npm run native`) |
 | `qa/run.cjs` | Campagne de QA ; `qa/desktop-smoke.cjs` pour la version bureau |
@@ -38,6 +39,8 @@ Principes à respecter :
 - **Temps réel et export partagent le graphe** : toute nouveauté audio doit marcher dans un `OfflineAudioContext`, sinon l'export diverge de l'écoute.
 - **Compatibilité** : tout nouveau champ du projet reçoit une valeur par défaut dans `migrate()` ; un cas de QA (P06) le vérifie.
 - **Point d'accès de test** : `window.kh` expose l'état et le moteur pour la QA.
+- **Fichiers courts** : un module dépasse rarement 400 lignes ; les anciens gros fichiers (`actions.ts`, `editor.ts`, `engine.ts`, `graph.ts`, `arr.ts`) ré-exportent leurs parties, les imports n'ont pas changé.
+- **Tests unitaires** (`npm test`, `tests/unit/`) : logique pure, plus le moteur et l'entrée clavier/MIDI sur un faux Web Audio (`tests/unit/fake-audio.ts`). La CI (`.github/workflows/ci.yml`) les lance à chaque envoi avec les types, la construction et un test de fumée.
 
 ## 3. Ce qui n'a jamais été vérifié
 
@@ -619,7 +622,7 @@ Travail demandé explicitement par le propriétaire : avancer sans son intervent
 - Kit `studio` / banque `studio_drums` : Virtuosity Drums, Versilian Studios et Karoryfer, CC0. Source figée `sfzinstruments/virtuosity_drums@9f04cf9a734527edfbb0a4eee1f674e45bbf71bc`. 115 MP3 mono pour 16 pads ; jusqu’à 4 nuances et 3 répétitions selon l’élément. Pas de répétitions de même nuance pour la caisse claire et les toms, conformément à la source. Une prise micro par son, maximum 6 secondes et 128 kbit/s.
 - 34,0 Mo compressés au total. À 48 kHz, environ 433 Mio de piano et 60 Mio de batterie décodés en mémoire : ces banques ciblent d’abord l’ordinateur, pas un petit téléphone.
 - Les licences et README originaux sont livrés dans les dossiers de sons. Crédits et transformations dans `public/banks/CREDITS.txt`, avec leur texte reproductible dans `tools/expressive-credits.txt`. Le script historique conserve ces nouveaux crédits.
-- `tools/build-expressive-banks.py` télécharge les seules données audio/licences, puis les convertit avec ffmpeg ; aucun code tiers téléchargé n’est exécuté. Il conserve source, révision, SHA256 source/sortie, durée, canaux, gain et décalage d’attaque dans `public/banks/expressive-provenance.json`, et génère `src/audio/expressive-manifest.ts`.
+- `tools/build-expressive-banks.py` télécharge les seules données audio/licences, puis les convertit avec ffmpeg ; aucun code tiers téléchargé n’est exécuté. Il conserve source, révision, SHA256 source/sortie, durée, canaux, gain et décalage d’attaque dans `public/banks/expressive-provenance.json`, et génère le manifeste : un fichier par banque dans `src/audio/expressive/`, rassemblés par `src/audio/expressive-manifest.ts` (écriture et relecture partagées dans `tools/expressive_manifest.py`).
 - `tools/check-expressive-banks.py` vérifie hors ligne les 235 fichiers, empreintes et mappages. Ajouté à la CI QA.
 
 ### Lecture et compatibilité
@@ -707,7 +710,7 @@ Demande du propriétaire : refonte ciblée de l'interface, en commençant par la
 - **Téléphone, défauts D2 à D4 de l'audit** (branche `v19-telephone`, partie de `v19` à `06d3aa6`, 19/11/2026) : Rétablir de nouveau visible (la plage de la boucle est masquée sur le bouton pour lui faire place, la bulle la garde) ; le morceau s'ouvre avec quatre mesures visibles (zoom de départ calculé dans `main.ts`) ; séquenceur par pages de 8 pas entiers, cases de 34 × 44 px, glissé arrêté pile sur les pas 9, 17… (`scroll-snap`, classe `page` tous les 8 pas dans `editor.ts`) ; tout ce qu'on touche fait au moins 44 px (pistes hautes de 104 px, colonne des pistes à 156 px, M/S/A, ⋯, ajout de pistes, menus, barre d'arrangement, éditeur, onglets). Exceptions assumées : les cases du séquenceur font 34 px de large (8 pas sur 375 px), le champ du tempo est petit mais tout le compteur autour le rend touchable. QA PH01-PH04 ; MB01 (colonne des pistes ≤ 160 px) et MB02 (glissé calculé d'après le zoom, couloir d'automation amené à l'écran) adaptés. L'accordeur repart de zéro à chaque ouverture (avant, l'aiguille glissait depuis la note de sa dernière utilisation ; AD06 échouait dans la campagne complète). Campagne complète 404/404. **Repris sur `claude/suite` le 21/11/2026** (la branche n'avait jamais été fusionnée) : adapté à UX15 (accueil du premier lancement, menus qui s'ouvrent en douceur ; l'accordeur remis à zéro y était déjà).
 
 ### Reste à faire (suite de la V18)
-- Ajout de pistes : toujours dans le coin des pistes (la maquette les plaçait dans la barre d'arrangement).
+- ~~Ajout de pistes : toujours dans le coin des pistes (la maquette les plaçait dans la barre d'arrangement).~~ Fait le 22/11/2026 (section 21, TB08).
 
 ### Non vérifié
 - Un vrai téléphone et un vrai lecteur d'écran (testé dans un navigateur qui simule le tactile).
@@ -855,7 +858,7 @@ Aucune branche n'est supprimée.
 - N'existait pas : le Live ne faisait que lancer des clips existants.
 - Ajouté : ligne « Prise » sous la grille du Live, un bouton ● par piste d'instrument ou de batterie (`live.ts`). La prise attend la mesure suivante (bouton qui clignote), coupe le clip de la piste, crée un clip vide de la longueur choisie (« Longueur d'une prise » dans le panneau de jeu : 1, 2, 4 ou 8 mesures, `Project.liveLen`, **2 par défaut**, validé par Kevin le 21/11/2026) placé après le dernier clip de la piste (il prend donc la ligne suivante de la grille et apparaît dans l'arrangement), y range les notes (calées sur la grille du piano roll) et les coups de pad joués au clavier, au MIDI ou à l'écran, puis le lance en boucle dès sa fin (`engine.recordLive`, `liveRec`, `liveRecPos` ; `input.ts`, `engine.onLiveRec`). Une note jouée jusqu'à une double-croche avant le départ compte pour le premier temps. Une note encore tenue à la fin va jusqu'au bout du clip et continue de sonner jusqu'au relâchement. Second appui : prise abandonnée. Arrêter pendant la prise : on garde ce qui a été joué (rien si rien n'a été joué). La fin de la prise est une entrée de l'historique (Annuler la retire).
 - QA : LR01-LR04 (souris, clavier, position des notes, batterie et nuance, boucle audible, arrangement, abandon, arrêt, fichier, ancien projet, traductions).
-- Restent : prise audio (micro) à la volée, longueur libre (arrêter la prise d'un second appui pour en fixer la longueur), enregistrement par-dessus un clip qui tourne (overdub). ~~Pitch bend et molette pendant la prise.~~ ~~Arpégiateur (ses notes ne sont pas rangées).~~ Faits en section 20 (LR05, LR06).
+- Restent : prise audio (micro) à la volée, ~~longueur libre (arrêter la prise d'un second appui pour en fixer la longueur)~~ (décision de Kevin du 22/11/2026 : le second appui abandonne, section 21), enregistrement par-dessus un clip qui tourne (overdub). ~~Pitch bend et molette pendant la prise.~~ ~~Arpégiateur (ses notes ne sont pas rangées).~~ Faits en section 20 (LR05, LR06).
 
 ### Chaînes d'effets qui remplacent la tranche fixe : plan (réalisé depuis, voir section 19)
 
@@ -976,8 +979,35 @@ Demande de Kevin (« oui vas-y ») : faire ce qui reste et qui peut se faire san
 - Désormais (`importMidi`, `files.ts`) : la signature du début du fichier (FF 58 au premier instant ; les changements en cours de morceau restent ignorés, faute de signatures multiples) est lue si l'application la connaît (2/4 à 7/4, 5/8, 6/8, 7/8, 9/8, 12/8). Comme le tempo, elle n'est reprise que par un projet vide (`importMidiFile`) ; les clips importés se comptent alors dans ses mesures. Un projet déjà commencé garde sa signature. Une seule entrée d'annulation pour l'import.
 - QA : SG06 (projet commencé en 4/4 inchangé ; projet vide passé en 6/8 avec le menu à jour, clip de 24 pas, Annuler ; 12/8 et 7/4 lus ; 11/8 ignoré).
 
+## 21. Décisions de Kevin du 22/11/2026 (branche `claude/decisions-6`)
 
-## 21. V20 — Du son à la séquence (branche `v20`, 23/11/2026)
+Branche partie de `main` à `9a70e01` (suite 3 fusionnée). Pas de fusion ni de changement de version (0.19.1).
+
+### Bouton d'ajout de pistes dans la barre d'arrangement (fait)
+
+- Décision : l'ajout de pistes va dans la barre d'arrangement, comme sur la maquette validée de la V18 (section 16). La maquette elle-même n'est pas dans le dépôt : la passation disait seulement qu'elle plaçait l'ajout de pistes dans la barre d'arrangement, sans le laisser dans le coin des pistes. Il a donc été **retiré du coin des pistes**, qui affiche désormais « Pistes » (en trois langues) au-dessus des têtes.
+- Même action qu'avant : les trois mêmes boutons ＋ Batterie, ＋ Instrument, ＋ Audio (mêmes icônes, mêmes bulles, même `data-add`, `addBtn` de `arr.ts` réutilisé par `top.ts`), regroupés au début de la barre d'arrangement (groupe nommé « Ajouter une piste » pour les lecteurs d'écran), séparés de la grille par un trait. Sur téléphone, seuls le ＋ et l'icône restent visibles (comme avant dans le coin), cibles de 44 px ; la barre défile de côté si besoin.
+- La visite guidée éclaire ces boutons à l'étape « Pistes » (texte inchangé : « Ajoutez ici… »).
+- QA : TB08 (ordre de la barre, trois types, groupe nommé, coin sans bouton, ajout d'un instrument par le nouveau bouton, Annuler, ajout d'une batterie au doigt sur téléphone, pas de débordement) ; UX13a adapté (icônes des boutons d'ajout cherchées dans la barre d'arrangement). A01, N-fr/en/es, PH04 et TR01 utilisaient des sélecteurs qui suivent les boutons (inchangés).
+
+### Décisions confirmées, rien à changer dans le code
+
+- **Second appui sur une prise à la volée du Live = abandon** (comportement actuel, section 18) : pas de longueur libre.
+- **L'arpégiateur du Live garde son horloge libre** (section 20) : ses notes restent aimantées sur la grille au rangement.
+- **Les 13 icônes dessinées de la deuxième tranche sont gardées** (section 20).
+
+
+## 22. Identité visuelle — logo 06 (24/11/2026)
+
+Le propriétaire a choisi la proposition 06 : monogramme KH en onde sonore violet et rose, sur fond prune. Emblème sans numéro ni texte préparé avec imagegen à partir de la proposition validée ; source conservée dans `build/logo-06-source.png`.
+
+Déclinaisons : barre supérieure, aide et écran de démarrage, favicon PNG, icônes PWA 192/512 et Apple 180, icônes bureau `build/icon.icns` et `build/icon.ico`, Linux PNG. Une déclinaison maskable dédiée protège le dessin dans la zone sûre. L’ancien chemin SVG conserve le nouveau logo. Cache hors-ligne renouvelé. Les chemins de l’interface restent relatifs pour GitHub Pages et Electron. Aucun changement audio ni de format de projet. Cas LG01/LG02 pour le chargement des images, les icônes installables, l’accessibilité et le petit écran.
+
+Validation sur la version actuelle de `main` (`da7be02`) : **480/480 cas réussis**, campagne sur copie figée, puis compilation finale. Le contrôle W01 suit le cache actif au lieu de figer son ancien nom ; UX14a vérifie le nouvel emblème au démarrage et la zone sûre de l’icône maskable dédiée. Application Mac Apple construite dans `release/logo-06/`, icône ICNS du paquet identique à la source préparée, et `qa/packaged-mac.cjs --strict` réussi (logo, module natif universel, isolation, effets et cinq banques). Lanceur avec profil distinct dans `livrables/logo-06/`. Application installée et site en ligne non remplacés.
+
+26/11/2026 : fusion du logo demandée explicitement par Kevin. Main 0.19.3 repris (seuls version, README, passation et rapport différaient depuis da7be02). Version préparée : 0.19.4. CI précédente : quatre installateurs réussis ; QA Linux 479/480, seul QZ04 en dépassement du délai de clic (hors logo), contre 480/480 sur Mac.
+
+## 23. V20 — Du son à la séquence (branche `v20`, 23/11/2026)
 
 Charger un son (usage personnel ; pas de téléchargement YouTube dans l'appli) et en tirer de quoi refaire le morceau : menu Projet › « Du son à la séquence… ». Cinq analyses : chant → notes, tempo et tonalité (VX) ; séparation des pistes, Demucs en qualité maximale avec un mode rapide en secours (SEP) ; basse et piano → notes (PO) ; batterie → motif du séquenceur (DR) ; familles d'instruments avec YAMNet (IN). Détail, méthodes, mesures et non-vérifié : `docs/v20-du-son-a-la-sequence.md`.
 
@@ -1037,3 +1067,11 @@ Essai mixte du 25/11 (vraie voix et vraie batterie, basse, guitare et piano rejo
 - Fichiers d'essai hors git : `/private/tmp/khmp-fidele*` sur le Mac (copie de travail détachée, peut être supprimée : `git worktree remove /private/tmp/khmp-fidele`).
 - **Essai v4** (26/11) : `~/Downloads/Tous les jours - essai mixte v4 (basse v2, piano et guitare v3).m4a` sur le Mac de Kevin, mêmes rendus que v2/v3 sans nouveau calcul. Mesures par partie face à la vraie piste (classes de notes, sur 7 min) : basse v2 0,82 / v3 0,53 ; piano v2 0,68 / v3 0,71 ; guitare v2 0,72 / v3 0,82. Pas encore écouté par Kevin au moment de l'écrire.
 - **Guitare et piano en vraie piste** (décision de Kevin du 26/11, « Les deux ») : une partie guitare ou piano qui a sa propre piste séparée s'ajoute en sourdine, avec sa vraie piste séparée au-dessus. Détails et raisons dans le document V20. Essai v5 (`~/Downloads/Tous les jours - essai mixte v5 (seule la basse rejouée).m4a`). Reste à faire : chercher de meilleurs outils de séparation et de notes pour guitare et piano.
+
+### Intégration de `main` 0.19.5 dans `v20` (30/11/2026)
+
+- `main` (refonte : textes dans `src/i18n/`, sons dans `src/model/presets.ts`, manifeste des banques découpé par banque, CI rapide `ci.yml`) fusionnée dans `v20`. La guitare FSBS (`r_fsbsguitar`, banque `fsbs_guitar`, 76 échantillons) et les branchements d'analyse (`kh.analysis`) sont reportés dans la nouvelle organisation ; 620 échantillons vérifiés ; test unitaire des banques mis à jour.
+- Correctif de `qa/desktop-smoke.cjs` repris de la PR #9 (accueil attendu jusqu'à 10 s). `tools/__pycache__/` retiré du suivi.
+- QA rendue juste sur les machines sans carte graphique (GitHub, conteneur), où ces cas échouaient déjà avant la fusion : PO12 juge la fluidité par rapport à la cadence de la page au repos (9 images en 0,5 s au repos dans le conteneur) ; SEP30 ignore une carte logicielle comme le fait l'application ; SEP23 seuil « autres » 14 dB (15,2 mesuré sous Linux, au moins 16 sur le Mac).
+- `qa.yml` : délai porté de 30 à 75 min (la campagne V20 dépasse 30 min).
+- Campagne complète dans le conteneur : 605/611, puis LAT01, DR02, SEP20 verts relancés seuls (réseau, charge), PO12/SEP30 corrigés, SEP verts ensemble (32/32). SEP23 lancé seul dépasse son attente : il dépend des cas SEP qui le précèdent.

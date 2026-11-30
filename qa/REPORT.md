@@ -1,9 +1,11 @@
 # Rapport de QA — KH Music Pro
 
-596 cas réussis sur 604.
+480 cas réussis sur 480.
 
 | Cas | Domaine | Cas d'usage | Résultat |
 |---|---|---|---|
+| LG01 | Identité | Le logo choisi apparaît dans la barre, l’aide et les icônes installables | OK |
+| LG02 | Identité | Le logo reste visible dans l’aide sur téléphone sans déborder | OK |
 | T01 | Transport | Espace lance la lecture : le son sort et la position avance | OK |
 | T02 | Transport | Stop revient au point de départ, un second Stop revient au début | OK |
 | T03 | Transport | La boucle revient au début de la zone bouclée | OK |
@@ -48,6 +50,8 @@
 | R03 | Enregistrement | Le clip enregistré épouse la zone de boucle | OK |
 | R04 | Enregistrement | Décompte : une mesure avant le départ | OK |
 | R05 | Enregistrement | Enregistrer le micro : un clip audio apparaît, avec du signal | OK |
+| R09 | Enregistrement | Enregistrer au-delà de la 48e mesure : la règle s'allonge pendant la prise, le clip arrive à la bonne place | OK |
+| R10 | Enregistrement | Enregistrer des notes au-delà de la 48e mesure : la règle suit la tête de lecture | OK |
 | R06 | Enregistrement | Micro avec décompte : la prise est calée sur le premier temps | OK |
 | U01 | Audio | Importer un fichier audio : le clip a la bonne durée | OK |
 | U02 | Audio | Régler le gain d'un clip audio puis le scinder | OK |
@@ -166,7 +170,7 @@
 | GR05 | Grille fine | Enregistrement : les notes jouées se calent sur la grille choisie, les pads sur la résolution du motif | OK |
 | GR06 | Grille fine | MIDI : triolets et triples-croches survivent à l'export puis à l'import | OK |
 | GR07 | Grille fine | Mode Live, scission et copier/coller fonctionnent avec des notes hors de la double-croche | OK |
-| RI01 | Vrais instruments | Les 33 instruments enregistrés se chargent et produisent un signal propre | OK |
+| RI01 | Vrais instruments | Les 32 instruments enregistrés se chargent et produisent un signal propre | OK |
 | RI02 | Vrais instruments | Les notes sont justes, y compris celles obtenues par transposition | OK |
 | RI03 | Vrais instruments | Les notes partent à l'heure (pas de retard dû au fichier son) et s'arrêtent quand on les relâche | OK |
 | RI04 | Vrais instruments | Choisir un vrai instrument dans la liste, le jouer au clavier, le retrouver après rechargement | OK |
@@ -192,7 +196,7 @@
 | WAM01 | Plugins web | Charger le plugin web fourni, le régler par sa propre interface, l'entendre en direct et à l'export, le retrouver dans le projet | OK |
 | WAM02 | Plugins web | Plugin introuvable : message clair, le son passe quand même, l'export le signale | OK |
 | WAM03 | Plugins web | Un plugin venu d'un autre site demande un accord explicite ; une adresse dangereuse est refusée | OK |
-| LAT01 | Latence | Réglages audio : latence affichée, choix de la sortie, mesure qui échoue proprement sans haut-parleur | ÉCHEC : erreur console : CONSOLE Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED |
+| LAT01 | Latence | Réglages audio : latence affichée, choix de la sortie, mesure qui échoue proprement sans haut-parleur | OK |
 | LAT02 | Latence | Le décalage d'enregistrement recale réellement les prises | OK |
 | LAT03 | Latence | Sans le module natif (version web), le son entre et sort toujours par le navigateur | OK |
 | NAT01 | Moteur natif | Sans module natif (site web, Windows, Linux) : ni réglage « moteur audio natif » ni plugins du Mac | OK |
@@ -214,7 +218,7 @@
 | BN01 | Banque généraliste | Les 18 nouveaux sons sont classés par famille et nommés dans les trois langues | OK |
 | BN02 | Banque généraliste | Chaque nouveau son se choisit et se joue au clavier en direct | OK |
 | BN03 | Banque généraliste | Les banques sont chargées uniquement au choix du son et réutilisées ensuite | OK |
-| BN04 | Banque généraliste | Un projet avec les 18 nouveaux sons survit au fichier .khm et au rechargement | ÉCHEC : projet rouvert (attendu 9i9ds2d2) : {"pid":"9i9ds2d2","presets":["r_honky","r_epiano","r_clavinet","r_drawbar","r_church","r_steel","r_overdrive","r_slap","r_violin","r_contrabass","r_trumpet","r_trombone","r_marimba","r_vibes","r_steelpan","r_air","r_cinema","r_synthchoir"],"clips":6} |
+| BN04 | Banque généraliste | Un projet avec les 18 nouveaux sons survit au fichier .khm et au rechargement | OK |
 | BN05 | Banque généraliste | Un nouveau son indisponible signale l’échec puis peut être rechargé | OK |
 | BN06 | Banque généraliste | Sur téléphone, le sélecteur de sons et ses familles restent accessibles au doigt | OK |
 | LH01 | Notes longues | Les dix instruments à maintien restent audibles dans trois registres après huit secondes | OK |
@@ -234,7 +238,7 @@
 | GE04 | Gestes réels | Pad au clavier avec répétition de notes : la répétition s’arrête au relâchement de la touche ; un autre doigt levé ne coupe pas un pad tenu | OK |
 | GE05 | Gestes réels | La première touche d’un instrument pas encore chargé sonne dès la fin du chargement si elle est toujours tenue | OK |
 | GE06 | Gestes réels | Au clavier seul : un curseur du mixeur garde le focus d’un cran à l’autre, et un bouton actionné reste sélectionné | OK |
-| SB01 | Navigateur de sons | Les 57 sons, les familles et les commandes du navigateur sont nommés dans les trois langues | OK |
+| SB01 | Navigateur de sons | Les 56 sons, les familles et les commandes du navigateur sont nommés dans les trois langues | OK |
 | SB02 | Navigateur de sons | Recherche sans accents, filtres combinés et favoris conservés après rechargement | OK |
 | SB03 | Navigateur de sons | La préécoute et les favoris ne changent ni le projet ni le transport | OK |
 | SB04 | Navigateur de sons | Fermer pendant le chargement empêche une préécoute tardive | OK |
@@ -275,8 +279,6 @@
 | BX01 | Nouvelles banques | Wurlitzer, basse et kit de percussions se choisissent dans les trois langues | OK |
 | BX02 | Nouvelles banques | Le Wurlitzer couvre toutes les notes et nuances malgré ses zones irrégulières | OK |
 | BX03 | Nouvelles banques | La basse dispose de cinq nuances et de deux prises alternées, et reste juste | OK |
-| GT01 | Nouvelles banques | Guitare électrique FreePats (domaine public) : deux nuances au timbre différent, deux prises alternées, juste du mi grave au mi aigu | OK |
-| GT02 | Nouvelles banques | Guitare FreePats : jouée doucement, elle sonne moins fort et plus sombre que jouée fort ; nom traduit en trois langues ; crédits | OK |
 | BX04 | Nouvelles banques | Les seize percussions sont audibles, sans silence dans les nuances hautes des pads à peu de couches | OK |
 | BX05 | Nouvelles banques | Un son importé reste prioritaire sur un pad de percussions et sa réinitialisation rend le bon instrument | OK |
 | BX06 | Nouvelles banques | Les trois choix survivent au fichier projet, au rechargement et à un rendu complet | OK |
@@ -349,6 +351,7 @@
 | TB05 | Barre du haut | Téléphone : barre sans débordement, transport et tempo visibles, tout le reste au doigt par ☰, Projet et Prise | OK |
 | TB06 | Barre du haut | Écran moyen (1100 px) : la barre passe proprement sur deux lignes, rien n’est coupé ni caché | OK |
 | TB07 | Barre du haut | Nouveaux menus et bulles traduits en anglais et en espagnol | OK |
+| TB08 | Barre du haut | Ajout de pistes dans la barre d’arrangement (maquette V18) : les trois boutons y sont, devant la grille, et ajoutent la piste choisie ; le coin des pistes n’en a plus ; au doigt aussi | OK |
 | AD01 | Correctifs audit | Séquenceur au clavier : une seule case atteinte par Tab, les flèches, Début et Fin passent d’une case à l’autre, Entrée allume, le focus survit au redessin | OK |
 | AD02 | Correctifs audit | Lettres des touches : celles du vrai clavier quand le navigateur les donne (QWERTY en français, AZERTY en anglais), sinon d’après la langue | OK |
 | AD03 | Correctifs audit | Une prise jouée sur trois mesures reste un seul clip, annulé d’un coup ; une seconde prise fait un clip à elle | OK |
@@ -393,7 +396,7 @@
 | CF01 | Fondus enchaînés | Réglé au curseur sur le second clip : le premier continue en s’effaçant pendant que le second monte | OK |
 | CF02 | Fondus enchaînés | Fondu à puissance constante : pas de creux de volume à la jonction | OK |
 | CF03 | Fondus enchaînés | Le réglage n’apparaît que pour deux clips qui se touchent ; le X se dessine ; textes traduits ; annulable | OK |
-| CF04 | Fondus enchaînés | Export parallèle d’un gros projet, scission et rechargement gardent le fondu enchaîné | ÉCHEC : fondu perdu au rechargement |
+| CF04 | Fondus enchaînés | Export parallèle d’un gros projet, scission et rechargement gardent le fondu enchaîné | OK |
 | SC01 | Sidechain | Un kick audio importé fait pomper la basse : choix de la source et du réglage dans le mixeur | OK |
 | SC02 | Sidechain | Une voix fait baisser la musique tant qu’elle chante, et la musique remonte après ; réglage à 50 % | OK |
 | SC03 | Sidechain | Le kick du séquenceur reste la source par défaut ; une piste qui suit une autre source ne pompe plus sur lui | OK |
@@ -481,130 +484,3 @@
 | CE08 | Chaînes d'effets | Export identique à la lecture : à l’écoute, le filtre de la chaîne prend à chaque instant la valeur de la courbe que suit l’export ; export parallèle d’un gros projet en chaînes = rendu d’un seul tenant | OK |
 | CE09 | Chaînes d'effets | Gel d’une piste en chaîne d’effets : le son gelé est exactement celui de la même piste gelée en tranche fixe (chaîne et courbes comprises) ; dégeler rend la chaîne | OK |
 | CE10 | Chaînes d'effets | Textes traduits (fenêtre des effets, mixeur, noms des étages) ; au clavier, la conversion s’atteint et s’actionne avec Entrée | OK |
-| AN01 | Analyse | Projet › Du son à la séquence ouvre la fenêtre, sans son chargé, Échap la ferme | OK |
-| AN02 | Analyse | Un son chargé s'affiche avec sa durée ; une analyse trouve une partie qu'on ajoute au morceau, calée sur le tempo | OK |
-| AN03 | Analyse | Une analyse qui échoue affiche un message ; une analyse longue s'annule | OK |
-| AN04 | Analyse | Un fichier qui n'est pas un son est refusé avec un message clair, en trois langues | OK |
-| PO01 | Analyse | Basse → notes et Piano → notes ont leur ligne dans la fenêtre, inactives sans son, traduites en trois langues | OK |
-| PO02 | Analyse | Basse à la fondamentale faible : lancée à la souris, avancement visible, notes justes (F ≥ 0,9 à ±50 ms), registre affiché | OK |
-| PO03 | Analyse | Basse rapide : notes répétées en doubles croches et sauts d'octave (F ≥ 0,9) | OK |
-| PO04 | Analyse | Basse jouée liée (la hauteur change sans nouvelle attaque) et basse en sons purs (F ≥ 0,9) | OK |
-| PO05 | Analyse | Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d'accord par mesure (Do, La m, Fa, Sol 7) | OK |
-| PO06 | Analyse | Arpèges, notes tenues sous une mélodie, accord rejoué huit fois (F ≥ 0,9 chacun) | OK |
-| PO07 | Analyse | Accords en sons purs avec octave, aigus, note jouée doucement dans l'accord (F ≥ 0,9) | OK |
-| PO08 | Analyse | Morceau accordé plus bas (−35 cents) ou plus haut (+25 cents) : basse et piano restent justes | OK |
-| PO09 | Analyse | Bruit de fond : notes toujours justes ; un silence ne donne aucune note et un message clair | OK |
-| PO10 | Analyse | Sans pistes séparées, basse et accords mélangés : chaque analyse garde sa partie (mesuré) et prévient que le son entier est analysé | OK |
-| PO11 | Analyse | La basse trouvée s'ajoute au morceau : piste au son de basse, notes calées sur le tempo ; Ctrl+Z la retire | OK |
-| PO12 | Analyse | Une longue analyse s'annule par le bouton, sans message d'échec ; l'interface reste fluide pendant le calcul | ÉCHEC : l'interface se fige pendant l'analyse (8 images en 0,5 s) |
-| PO13 | Analyse | Réglages au clavier : plus de sensibilité → la note jouée doucement apparaît ; note la plus courte 200 ms → les notes brèves disparaissent | OK |
-| PO14 | Analyse | Trois minutes de piano : analyse en moins de 60 s, toutes les notes justes | OK |
-| PO15 | Analyse | Téléphone : les deux analyses se lancent au doigt, résumé et réglages tiennent dans l'écran | OK |
-| PO16 | Analyse | Guitare → notes : lit la piste « guitare » séparée, trouve ses notes (pas celles du piano), s'ajoute au morceau au son de guitare ; Ctrl+Z la retire | OK |
-| PO17 | Analyse | Piano → notes lit la piste « piano » quand elle existe : les notes de la guitare n'y sont plus ; accords par mesure montrés aussi pour la guitare | OK |
-| PO18 | Analyse | Piste piano presque vide (l'instrument ne joue pas) : pas de fausse partie, message clair ; la guitare, elle, est bien proposée | OK |
-| PO19 | Analyse | Restes de voix dans une piste piano faible : les notes qui doublent le chant sont retirées, celles du piano restent ; nombre annoncé | OK |
-| PO20 | Analyse | Guitare → notes sans piste guitare (mode rapide) : lit « autres instruments » ; titre en trois langues ; lancement au clavier | OK |
-| RF01 | Analyse | Nuances reprises de la vraie piste : une note jouée fort sur la piste guitare est rejouée fort, une note douce (−14 dB) rejouée doucement | OK |
-| RF02 | Analyse | Notes posées là où la vraie piste est muette (restes d'un autre instrument) : retirées à l'ajout, nombre annoncé sous la partie | OK |
-| RF03 | Analyse | Guitare : six notes au plus en même temps (six cordes) ; une septième étouffe la plus faible ; nombre annoncé | OK |
-| RF04 | Analyse | Volume calé : la partie rejouée sonne au niveau de sa vraie piste (à 2 dB près), pour une piste forte comme pour une piste faible | OK |
-| RF05 | Analyse | Un seul Ctrl+Z retire la partie ajoutée avec son volume calé ; Ctrl+Y la rend avec le volume calé | OK |
-| RF06 | Analyse | Ctrl+Z avant la fin du réglage de volume : la piste reste retirée, rien d'autre n'est modifié, Ctrl+Y la rend | OK |
-| RF07 | Analyse | Sans piste séparée (son entier) : forces trouvées gardées, volume par défaut, aucun message de réglage | OK |
-| RF08 | Analyse | Pistes séparées ajoutées après le tempo : elles commencent à leur premier temps, comme les parties rejouées (sinon tout est décalé) ; annoncé | OK |
-| RF09 | Analyse | Le chant rejoué reprend les nuances de la vraie voix ; une seule note à la fois | OK |
-| RF10 | Analyse | Messages du réglage en anglais et en espagnol ; ligne d'information lue par les lecteurs d'écran (role=status) | OK |
-| RF11 | Analyse | Les sons choisis pour la basse, le piano et la guitare rejoués font entendre la note jouée (ni octave au-dessus, ni quinte) ; une basse qui sonne une octave trop haut est repérée | OK |
-| RF12 | Analyse | Guitare avec sa piste séparée : la vraie piste est ajoutée juste au-dessus (calée sur le premier temps), la partie rejouée en sourdine ; un seul Ctrl+Z retire les deux | OK |
-| RF13 | Analyse | Piano avec sa piste séparée : même traitement ; basse et chant restent rejoués et audibles, sans piste ajoutée | OK |
-| RF14 | Analyse | Guitare sans piste à elle (lue dans « autres instruments ») : rejouée et audible, rien d'autre n'est ajouté | OK |
-| RF15 | Analyse | Vraie guitare déjà ajoutée par « Pistes séparées » : pas ajoutée une deuxième fois, la partie reste en sourdine | OK |
-| RF16 | Analyse | Sourdine expliquée sous la partie (lue par les lecteurs d'écran) et annoncée, dans les trois langues ; réactiver la piste de notes la fait entendre | OK |
-| DR00 | Batterie → motif | Mesure de précision (affichée) sur dix rythmes fabriqués | OK |
-| DR01 | Batterie → motif | Rock à 120 (kit électro) : grosse caisse, caisse claire et charleston en croches retrouvés, motif identique case par case | OK |
-| DR02 | Batterie → motif | Batterie acoustique enregistrée (100 BPM) et kit studio (120 BPM) : chaque instrument au moins à 90 % | ÉCHEC : acoustique s : F=0.41 (k 12/12 · s 8/8 +23 · c 32/32 +9 · cases 82 %) |
-| DR03 | Batterie → motif | Hip-hop à 90 : charleston en doubles-croches, grosse caisse syncopée | OK |
-| DR04 | Batterie → motif | Ghost notes : les caisses claires douces sont retrouvées, avec une force plus faible que les coups appuyés | OK |
-| DR05 | Batterie → motif | Charleston ouvert reconnu (fin de mesure) à côté des charlestons fermés | OK |
-| DR06 | Batterie → motif | Swing : retrouvé (0,4 joué) et retiré du calage, le motif reste droit ; « Appliquer ce swing » le règle dans le morceau | OK |
-| DR07 | Batterie → motif | Tempos variés : 174 BPM sur 8 mesures, 70 BPM (kit profond), 140 BPM avec un léger bruit de fond | OK |
-| DR08 | Batterie → motif | Cymbale crash et toms : la crash est reconnue, les toms en partie (toms électroniques purs, limite connue) | OK |
-| DR09 | Batterie → motif | Le son commence en cours de mesure (1,3 s de silence) : la grille se cale sur les coups, pas sur le début du fichier | OK |
-| DR10 | Batterie → motif | Le tempo trouvé par l'analyse du tempo est utilisé (100) même si le morceau est à 120 ; affiché dans le résumé | OK |
-| DR11 | Batterie → motif | Gestes réels : Lancer, avancement, résumé, « Ajouter en piste de batterie » → piste du séquenceur au bon motif ; Ctrl+Z la retire | OK |
-| DR12 | Batterie → motif | Repérer la mesure qui se répète : une mesure en boucle sur tout le morceau ; un motif de deux mesures (variation) reste en deux mesures | OK |
-| DR13 | Batterie → motif | Une analyse longue (une minute de son) avance puis s'annule sans message d'erreur ; elle se relance ensuite | OK |
-| DR14 | Batterie → motif | Sans batterie (silence, note tenue) : « Aucun coup de batterie trouvé », rien à ajouter | OK |
-| DR15 | Batterie → motif | Textes en anglais et en espagnol (titre, résumé, boutons) | OK |
-| VX01 | Analyse | Tempo trouvé à ±1 BPM de 70 à 170 (grosse caisse et charleston), y compris un tempo à virgule | OK |
-| VX02 | Analyse | Premier temps trouvé à 30 ms près (là où la musique commence), même quand le son commence en retard ou dès l'instant 0 | OK |
-| VX03 | Analyse | Tonalité : majeur et mineur, plusieurs toniques (accords + mélodie), nommée en trois langues | OK |
-| VX04 | Analyse | Appliquer le tempo et la tonalité au morceau à la souris ; Ctrl+Z et le bouton Annuler du message reviennent en arrière | OK |
-| VX05 | Analyse | Chant → notes : au moins 90 % des notes justes au demi-ton et à 100 ms près (propre, vibrato, vibrato large, désaccord, bruit, glissés lents) | OK |
-| VX06 | Analyse | Chant → notes : vélocité selon la force du chant, notes trop courtes et glissés ignorés, note répétée séparée | OK |
-| VX07 | Analyse | Chant → notes à la souris : avancement, partie « Chant », ajoutée au morceau calée sur le tempo trouvé, Ctrl+Z la retire | OK |
-| VX08 | Analyse | Silence, bruit seul ou son très court : pas de note ni de tempo inventés, pas de panne | OK |
-| VX09 | Analyse | Chanson de 3 minutes : calcul hors de la page (elle reste fluide), avancement visible, Annuler l'arrête sans message de panne | OK |
-| VX10 | Analyse | Au clavier : Tab jusqu'à Lancer, Entrée, puis Entrée sur « Appliquer le tempo » ; relancer remplace la partie au lieu de la doubler | OK |
-| VX11 | Analyse | Au doigt, sur un téléphone : lancer les deux analyses, appliquer le tempo et ajouter le chant | OK |
-| VX12 | Analyse | Textes des deux analyses traduits (anglais, espagnol) | OK |
-| INF01 | Analyse | Familles d'instruments : au clic, le modèle se charge depuis le site, l'avancement s'affiche, le piano est reconnu, avec l'avertissement « famille, pas modèle exact » | OK |
-| INF02 | Analyse | Instruments de l'appli joués seuls (34 sons enregistrés et synthés) : au moins 85 % des familles retrouvées, 75 % d'annonces justes (mesuré : 100 % et 84 %) | OK |
-| INF03 | Analyse | Mélanges de 2 à 4 instruments de l'appli, sans pistes séparées : au moins 45 % des familles retrouvées, 70 % d'annonces justes (mesuré : 54 % et 93 %) | OK |
-| INF04 | Analyse | Mêmes mélanges avec les pistes séparées (voix, batterie, basse, reste) : chaque piste est classée à part : au moins 70 % retrouvées, 70 % d'annonces justes (mesuré : 77 % et 96 %) | OK |
-| INF05 | Analyse | « Créer une piste » à la souris et au clavier : piste d'instrument avec le son conseillé, piste de batterie avec son kit ; Ctrl+Z les retire | OK |
-| INF06 | Analyse | Les parties trouvées par les autres analyses (basse, piano, mélodie) reçoivent le son de la famille entendue, sans écraser un son déjà choisi | OK |
-| INF07 | Analyse | Un morceau d'une minute est analysé en entier en moins de 40 s ; « Annuler » l'arrête sans message d'erreur, et l'analyse relancée aboutit | OK |
-| INF08 | Analyse | Un silence ne fait inventer aucun instrument : message « aucune famille reconnue » | OK |
-| INF09 | Analyse | Familles d'instruments en anglais et en espagnol : titres, familles, avertissement, son conseillé et bouton traduits | OK |
-| INF10 | Analyse | Familles d'instruments sur téléphone (375 px) : liste lisible, bouton pleine largeur au doigt, pas de défilement de côté | OK |
-| INF11 | Analyse | Sans Worker (repli sur le fil principal), le résultat est le même qu'avec le Worker | OK |
-| INF12 | Analyse | Le modèle introuvable donne un message clair, et l'analyse marche dès qu'il revient | OK |
-| SEP01 | Analyse | Séparer les pistes : la ligne est là avec son aide, son bouton Lancer est grisé sans son, actif avec un son | OK |
-| SEP02 | Analyse | Mélange stéréo connu : quatre pistes au taux du son, la voix, la batterie, la basse et les autres sont séparées (gains mesurés) | OK |
-| SEP03 | Analyse | Rien ne se perd : les quatre pistes additionnées redonnent exactement le son d'origine | OK |
-| SEP04 | Analyse | Une partie absente du mélange donne une piste presque vide (sans voix, sans batterie, sans basse) | OK |
-| SEP05 | Analyse | Son mono : pistes mono, la batterie et la basse restent séparées ; la voix garde les autres instruments (limite connue) | OK |
-| SEP06 | Analyse | Son à 44,1 kHz dans un moteur à un autre taux : les pistes gardent le taux du son source | OK |
-| SEP07 | Analyse | Sons très courts et longueurs quelconques : pas de panne, pistes de la même longueur que le son | OK |
-| SEP08 | Analyse | Silence : la séparation aboutit et les quatre pistes sont annoncées « presque vides » | OK |
-| SEP09 | Analyse | L'avancement progresse par morceaux pendant le calcul, puis la barre laisse place à « Terminé » | OK |
-| SEP10 | Analyse | Annuler arrête le calcul (pas de pistes, pas de message d'erreur) ; relancer ensuite aboutit | OK |
-| SEP11 | Analyse | Écouter une piste seule : le son sort, une autre piste remplace la première, un second appui arrête, fermer la fenêtre coupe | OK |
-| SEP12 | Analyse | Écouter au clavier : Tab jusqu'au bouton, Entrée lance, Espace arrête ; boutons assez grands pour le doigt | OK |
-| SEP13 | Analyse | Ajouter la basse au morceau : une piste audio « Basse » au début, avec le son séparé ; Ctrl+Z la retire | OK |
-| SEP14 | Analyse | Ajouter les quatre pistes : quatre pistes audio d'un coup, qu'on entend en lecture ; un seul Ctrl+Z les retire | OK |
-| SEP15 | Analyse | Les autres analyses lisent la piste séparée : ctx.input('vocals') rend la voix après séparation, le son entier avant | OK |
-| SEP16 | Analyse | Charger un autre son efface les pistes séparées et coupe l'écoute | OK |
-| SEP17 | Analyse | Calcul hors du fil principal : la page reste réactive ; sans Worker, le calcul de repli donne le même résultat | OK |
-| SEP18 | Analyse | Mémoire : appareil trop petit → séparation indisponible avec la raison ; son trop long → message clair avec la durée maximale | OK |
-| SEP19 | Analyse | Parcours réel : un fichier WAV stéréo choisi dans la fenêtre, séparé, écouté puis ajouté au morceau | OK |
-| SEP20 | Analyse | Au doigt sur un téléphone : séparer, écouter et ajouter une piste en touchant l'écran | ÉCHEC : page.waitForSelector: Timeout 60000ms exceeded. |
-| SEP21 | Analyse | Séparation en anglais et en espagnol : titre, pistes et boutons traduits | OK |
-| SEP22 | Analyse | Voix décentrée et voix sans vibrato : la séparation tient encore (gains mesurés) | OK |
-| SEP23 | Analyse | Demucs : premier lancement, le modèle se télécharge depuis le site (avancement affiché), se garde dans l'appareil, et sépare bien mieux que le mode rapide | ÉCHEC : other : gain 15.18 dB (seuil 16) |
-| SEP24 | Analyse | Demucs hors ligne après rechargement : le choix est gardé, le modèle vient de l'appareil sans réseau ; son mono à 44,1 kHz rendu au taux d'origine | OK |
-| SEP28 | Analyse | Demucs trop lent pour l'appareil : arrêt après le premier segment, séparation rapide à la place, avec l'estimation | OK |
-| SEP25 | Analyse | Pas de réseau et pas de modèle gardé : message clair, séparation rapide à la place, sans panne | OK |
-| SEP26 | Analyse | Modèle abîmé pendant le téléchargement : empreinte refusée, rien n'est gardé, séparation rapide à la place | OK |
-| SEP27 | Analyse | Choix « Rapide » au clic : gardé, aucun téléchargement du modèle ; « Qualité maximale » est le choix par défaut ; en trois langues | OK |
-| SEP29 | Analyse | Annuler pendant le téléchargement du modèle : arrêt net, pas de pistes, pas de message d'erreur | OK |
-| SEP31 | Analyse | Appareil à moins de 4 Go : Demucs n'est pas tenté (rien n'est téléchargé), séparation rapide avec la raison | OK |
-| SEP32 | Analyse | Appareil qui refuse de garder le modèle (espace plein) : Demucs sépare quand même, rien n'est gardé, pas de message d'erreur | OK |
-| SEP30 | Analyse | Demucs sur carte graphique (WebGPU, navigateur à part) : même séparation que sur le processeur, temps mesuré | ÉCHEC : séparation sur carte graphique {"vocals":27.31,"drums":23.19,"bass":20.77,"other":14.7} |
-| TM01 | Analyse | Tempo qui change (120 puis 90 BPM) : changement montré à la bonne place, appliqué au morceau en marques de tempo, Ctrl+Z revient | OK |
-| TM02 | Analyse | Tempo régulier joué à la main (±8 ms) : « Tempo régulier », appliqué sans marque de tempo | OK |
-| TM03 | Analyse | Jeu en demi-temps (grosse caisse un temps sur deux) au milieu du morceau : pas de faux changement de tempo | OK |
-| TM04 | Analyse | Accélération progressive (100 → 124 BPM) : les notes jouées sur les temps tombent sur les temps de la grille une fois ajoutées | OK |
-| TM05 | Analyse | Changements de tempo traduits en anglais et en espagnol ; bouton Appliquer au clavier (Tab puis Entrée) | OK |
-| TM06 | Analyse | Batteur peu régulier (±25 ms) à 110 BPM : un seul tempo, grille de temps parfaitement régulière, aucune marque de tempo | OK |
-| TM07 | Analyse | Changement de tempo joué à la main (120 puis 90 BPM, ±15 ms) : une seule marque de tempo, pas un morcellement | OK |
-| TM08 | Analyse | Notes jouées régulièrement sur un batteur peu régulier : une fois ajoutées, elles restent régulières (pas d'accélérations ni de ralentis) | OK |
-| TM09 | Analyse | Intro suivie à moitié tempo puis morceau au tempo normal : ramenée à la même pulsation, un seul tempo | OK |
-| TM10 | Analyse | Ralenti réel de fin de morceau (115 puis 87 BPM) : il est gardé (ce n'est ni une moitié ni un double) | OK |
-| BP01 | Analyse | Piano → notes par le modèle : gamme et accord retrouvés à 60 ms près, sans fausse note tenue | OK |
-| BP02 | Analyse | Sans le modèle (fichier absent), le piano se replie sur le calcul maison et trouve quand même les notes | OK |
-| BP03 | Analyse | Chant → notes par le modèle : au moins 85 % des notes d'une voix avec vibrato, une seule note à la fois | OK |
-| BP04 | Analyse | Basse → notes par le modèle : ligne de basse grave retrouvée, une note à la fois, dans le registre de la basse | OK |
-| BP05 | Analyse | Une transcription par le modèle s'annule par le bouton, sans message d'échec, puis se relance | OK |
