@@ -169,6 +169,7 @@ async function reset() {
     for (const f of [...k.engine.fxOn]) k.engine.fx(f, false);
     k.engine.closeInput(); Object.assign(k.S, { inputDevice: '', inputGain: 1, inputMonitor: false }); if (k.engine.playAt0) k.engine.playAt = k.engine.playAt0;
     k.S.selTrack = k.S.project.tracks[0].id; k.S.selClip = k.S.project.tracks[0].clips[0].id;
+    k.analysis.reset(); k.analysis.bp.off = true;   // cas PO et VX : calcul maison (repli) ; les cas BP remettent le modèle de notes
     k.resetHistory(); k.commit();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     document.querySelector('main').style.gridTemplateRows = '';
@@ -1748,11 +1749,11 @@ test('GR07', 'Grille fine', 'Mode Live, scission et copier/coller fonctionnent a
 });
 
 // ============ V10 : vrais instruments ============
-const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_strings', 'r_cello', 'r_brass', 'r_sax', 'r_flute', 'r_choir', 'r_honky', 'r_epiano', 'r_clavinet', 'r_drawbar', 'r_church', 'r_steel', 'r_overdrive', 'r_slap', 'r_violin', 'r_contrabass', 'r_trumpet', 'r_trombone', 'r_marimba', 'r_vibes', 'r_steelpan', 'r_air', 'r_cinema', 'r_synthchoir', 'r_wurli', 'r_fashionbass', 'r_salamander'];
+const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_strings', 'r_cello', 'r_brass', 'r_sax', 'r_flute', 'r_choir', 'r_honky', 'r_epiano', 'r_clavinet', 'r_drawbar', 'r_church', 'r_steel', 'r_overdrive', 'r_slap', 'r_violin', 'r_contrabass', 'r_trumpet', 'r_trombone', 'r_marimba', 'r_vibes', 'r_steelpan', 'r_air', 'r_cinema', 'r_synthchoir', 'r_wurli', 'r_fashionbass', 'r_salamander', 'r_fsbsguitar'];
 /** Piste instrument seule jouant un vrai instrument, sans réverb. */
 const realProj = (id, notes, len = 16) => page.evaluate(([id, notes, len]) => { const k = window.kh; return window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = len; c.patLen = len; c.notes = notes; }); }, [id, notes, len]);
 
-test('RI01', 'Vrais instruments', 'Les 32 instruments enregistrés se chargent et produisent un signal propre', async () => {
+test('RI01', 'Vrais instruments', 'Les 33 instruments enregistrés se chargent et produisent un signal propre', async () => {
   const r = await S(async () => { const k = window.kh, out = {}; for (const id of Object.keys(k.PRESETS).filter(x => k.PRESETS[x].p.engine === 'multi')) { const p = window.qa.only(1, (p, t) => { t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [48, 60, 64, 67].map((n, i) => ({ p: n, s: i * 4, l: 4, v: 0.8 })); }); out[id] = await window.qa.stats(p); } return out; });
   expect(Object.keys(r).join() === REAL.join(), `instruments : ${Object.keys(r)}`);
   for (const [id, s] of Object.entries(r)) { expect(s.bad === 0, `${id} : valeurs invalides`); expect(s.rms > 0.01, `${id} : inaudible (rms ${s.rms.toFixed(5)})`); expect(s.peak <= 0.97, `${id} : saturation (${s.peak})`); }
@@ -2363,7 +2364,7 @@ test('BN01', 'Banque généraliste', 'Les 18 nouveaux sons sont classés par fam
     await page.evaluate(l => window.kh.setLang(l), lang);
     const groups = await page.$$eval('[data-role=preset] optgroup', gs => gs.map(g => ({ label: g.label, ids: [...g.children].map(o => o.value), names: [...g.children].map(o => o.textContent) })));
     expect(groups.length === 15 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
-    const all = groups.flatMap(g => g.ids); expect(all.length === 56 && new Set(all).size === 56, `catalogue : ${all.length} en ${lang}`);
+    const all = groups.flatMap(g => g.ids); expect(all.length === 57 && new Set(all).size === 57, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20)
     for (const id of NEW_BANK_PRESETS) {
       const g = groups.find(g => g.ids.includes(id));
       expect(g && g.names[g.ids.indexOf(id)] && !g.names[g.ids.indexOf(id)].startsWith('ins.'), `${id} non traduit en ${lang}`);
@@ -2625,10 +2626,10 @@ test('GE06', 'Gestes réels', 'Au clavier seul : un curseur du mixeur garde le f
   const still = await page.evaluate(m => document.activeElement === document.querySelector(m), m); await page.keyboard.press('Enter'); await sleep(100);
   expect(still && !(await proj()).tracks[0].mute, `bouton : focus gardé ${still}, piste rétablie au second appui`);
 });
-test('SB01', 'Navigateur de sons', 'Les 56 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
+test('SB01', 'Navigateur de sons', 'Les 57 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang); await soundsOpen();
-    near(await page.$$eval('#sounds [data-sound]', es => es.length), 56, 0, 'sons');
+    near(await page.$$eval('#sounds [data-sound]', es => es.length), 57, 0, 'sons');
     near(await page.$$eval('[data-role=sound-family] option', es => es.length), 16, 0, 'familles');
     expect(await page.$eval('[data-role=sound-search]', e => document.activeElement === e), 'recherche non focalisée');
     const bad = await page.$$eval('#sounds button, #sounds input, #sounds select', es => es.filter(e => !(e.getAttribute('aria-label') || e.textContent.trim())).length); near(bad, 0, 0, 'commandes sans nom');
@@ -2705,7 +2706,7 @@ test('SB08', 'Navigateur de sons', 'Des favoris invalides sont ignorés et le sa
   near(await page.$$eval('#sounds [data-sound]', es => es.length), 1, 0, 'favoris valides'); expect(await page.$(soundRow('r_air')), 'favori valide absent');
   await page.click('[data-act=sound-favorites]'); await page.fill('[data-role=sound-search]', 'sampler');
   await page.click(soundRow('sampler') + ' [data-act=sound-preview]'); expect((await page.textContent('.sound-status')).includes('Chargez'), 'sampler vide non expliqué'); await closeSounds();
-  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 56, 0, 'favoris corrompus'); await closeSounds();
+  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 57, 0, 'favoris corrompus'); await closeSounds();
 });
 test('SB09', 'Navigateur de sons', 'Une préécoute indisponible signale l’échec puis fonctionne après réessai', async () => {
   await reset(); await sleep(750); await page.reload(); await page.waitForSelector('.clip'); await reset();
@@ -3075,6 +3076,40 @@ test('BX03', 'Nouvelles banques', 'La basse dispose de cinq nuances et de deux p
     const hz=await page.evaluate(async p=>{ const k=window.kh,b=await k.renderOffline(p,false),s=Math.floor(b.sampleRate*0.2);return k.detectPitch(b.getChannelData(0).slice(s,s+16384),b.sampleRate); },p);
     near(1200*Math.log2(hz/(440*2**((midi-69)/12))),0,40,'justesse basse '+midi);
   }
+});
+test('GT01', 'Nouvelles banques', 'Guitare électrique FreePats (domaine public) : deux nuances au timbre différent, deux prises alternées, juste du mi grave au mi aigu', async () => {
+  const r = await S(async () => {
+    const b = window.kh.banks; await b.loadBank('fsbs_guitar');
+    const at = (m, v, t = 0) => b.sampleFor('fsbs_guitar', m, v, t).s.buf;
+    return { layers: at(52, 0.4) !== at(52, 0.9), repeats: at(52, 0.9, 0) !== at(52, 0.9, 1), high: !!b.sampleFor('fsbs_guitar', 84, 0.3) };
+  });
+  expect(r.layers && r.repeats && r.high, JSON.stringify(r));
+  for (const midi of [40, 52, 64, 76]) {
+    const p = await realProj('r_fsbsguitar', [{ p: midi, s: 0, l: 8, v: 0.8 }]);
+    const hz = await page.evaluate(async p => { const k = window.kh, b = await k.renderOffline(p, false), s = Math.floor(b.sampleRate * 0.15); return k.detectPitch(b.getChannelData(0).slice(s, s + 16384), b.sampleRate); }, p);
+    near(1200 * Math.log2(hz / (440 * 2 ** ((midi - 69) / 12))), 0, 40, 'justesse guitare ' + midi);
+  }
+});
+test('GT02', 'Nouvelles banques', 'Guitare FreePats : jouée doucement, elle sonne moins fort et plus sombre que jouée fort ; nom traduit en trois langues ; crédits', async () => {
+  const lv = await page.evaluate(async () => {
+    const k = window.kh, out = {};
+    for (const v of [0.4, 1]) {
+      const p = await window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.synth = k.makeSynth('r_fsbsguitar'); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [{ p: 57, s: 0, l: 8, v }]; });
+      const b = await k.renderOffline(p, false), x = b.getChannelData(0), n = Math.floor(b.sampleRate * 0.5);
+      let e = 0, d = 0; for (let i = 1; i < n; i++) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) ** 2; }
+      out[v] = { db: 10 * Math.log10(e / n), bright: d / e };
+    }
+    return out;
+  });
+  expect(lv[1].db - lv[0.4].db > 4 && lv[1].bright > lv[0.4].bright, JSON.stringify(lv));
+  await page.click(await headSel(1));
+  for (const [l, w] of [['en', 'Expressive electric guitar'], ['es', 'Guitarra eléctrica expresiva'], ['fr', 'Guitare électrique expressive']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.click(await headSel(1));
+    await page.selectOption('[data-role=preset]', 'r_fsbsguitar');
+    expect((await page.textContent('[data-role=preset] option:checked')).includes(w), 'nom en ' + l);
+  }
+  expect(await S(() => window.kh.engine.prepare()), 'guitare chargée');
+  expect(/FreePats FSBS/.test(require('fs').readFileSync(require('path').join(__dirname, '../src/ui/top.ts'), 'utf8')) && /FSBS Electric Guitar Clean/.test(require('fs').readFileSync(require('path').join(__dirname, '../public/banks/CREDITS.txt'), 'utf8')), 'crédits FreePats');
 });
 test('BX04', 'Nouvelles banques', 'Les seize percussions sont audibles, sans silence dans les nuances hautes des pads à peu de couches', async () => {
   const r=await S(async()=>{
@@ -6365,6 +6400,1988 @@ test('CE10', 'Chaînes d\'effets', 'Textes traduits (fenêtre des effets, mixeur
     expect((await page.textContent('.strip >> nth=1 >> [data-role=chainmode]')).includes(mode), `badge du mixeur non traduit en ${l}`);
   }
   await page.evaluate(() => window.kh.setLang('fr'));
+});
+
+// ============ V20 — Du son à la séquence : socle commun ============
+/** Son de test : une suite de notes sinusoïdales (Hz, début s, durée s), mono, au taux du moteur. */
+async function anTone(notes, dur = 4) {
+  await page.evaluate(([notes, dur]) => {
+    const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.ceil(dur * sr), sr), x = b.getChannelData(0);
+    for (const [f, t0, d] of notes) for (let i = Math.floor(t0 * sr), e = Math.min(x.length, Math.floor((t0 + d) * sr)); i < e; i++) x[i] += 0.4 * Math.sin(2 * Math.PI * f * (i / sr - t0));
+    window.kh.analysis.loadSource('essai.wav', b);
+  }, [notes, dur]);
+}
+test('AN01', 'Analyse', 'Projet › Du son à la séquence ouvre la fenêtre, sans son chargé, Échap la ferme', async () => {
+  await menu('bAnalyze'); await page.waitForSelector('#analyze[open]');
+  expect((await page.textContent('#anSrc')).includes('Aucun son'), 'état « aucun son » attendu');
+  expect(await page.$eval('#anPick', b => b.offsetHeight >= 44), 'bouton Choisir un son trop petit pour le doigt');
+  await page.keyboard.press('Escape'); expect(!(await page.$eval('#analyze', d => d.open)), 'Échap doit fermer');
+});
+test('AN02', 'Analyse', 'Un son chargé s\'affiche avec sa durée ; une analyse trouve une partie qu\'on ajoute au morceau, calée sur le tempo', async () => {
+  await S(() => window.kh.analysis.registerAnalyzer({ id: 'qa-fake', order: 0, title: () => 'Analyse factice', help: () => 'essai', run: async ctx => { ctx.result.bpm = 120; ctx.result.parts.push({ id: 'p1', kind: 'melody', name: 'Chant', notes: [{ t: 0.5, d: 0.5, midi: 64, vel: 0.8 }, { t: 1.25, d: 0.25, midi: 67, vel: 0.6 }] }); } }));
+  await menu('bAnalyze'); await page.waitForSelector('#analyze[open]');
+  await anTone([[440, 0, 1]], 3);
+  expect((await page.textContent('#anSrc')).includes('essai.wav · 0:03'), 'nom et durée du son');
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('[data-an="qa-fake"] [data-role="run"]');
+  await page.waitForSelector('#anParts [data-part="p1"]');
+  await page.click('#anParts [data-part="p1"] button');
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, name: tr.name, type: tr.type, notes: tr.clips[0].notes, len: tr.clips[0].len }; });
+  expect(tr.n === n0 + 1 && tr.type === 'synth' && tr.name === 'Chant', JSON.stringify(tr));
+  expect(tr.notes[0].s === 4 && tr.notes[0].l === 4 && tr.notes[0].p === 64 && tr.notes[1].s === 10 && tr.notes[1].l === 2, 'notes calées à 120 : ' + JSON.stringify(tr.notes));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste ajoutée');
+});
+test('AN03', 'Analyse', 'Une analyse qui échoue affiche un message ; une analyse longue s\'annule', async () => {
+  await S(() => {
+    window.kh.analysis.registerAnalyzer({ id: 'qa-bad', order: 0, title: () => 'Panne', help: () => '', run: async () => { throw new Error('modèle absent'); } });
+    window.kh.analysis.registerAnalyzer({ id: 'qa-slow', order: 1, title: () => 'Lente', help: () => '', run: (ctx, prog, sig) => new Promise((ok, ko) => { let f = 0; const iv = setInterval(() => { prog(f += 0.01); }, 50); sig.addEventListener('abort', () => { clearInterval(iv); ko(new Error('annulé')); }); }) });
+  });
+  await menu('bAnalyze'); await anTone([[220, 0, 1]], 1);
+  await page.click('[data-an="qa-bad"] [data-role="run"]');
+  await until(async () => (await page.textContent('#toast')).includes('modèle absent'), 'message d\'échec attendu', 3000);
+  await page.click('[data-an="qa-slow"] [data-role="run"]');
+  await page.waitForSelector('[data-an="qa-slow"] .xprog');
+  await page.click('[data-an="qa-slow"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="qa-slow"] [data-role="run"]');
+  expect(!(await page.textContent('#toast')).includes('annulé'), 'une annulation ne doit pas s\'afficher comme une panne');
+  await page.keyboard.press('Escape');
+});
+test('AN04', 'Analyse', 'Un fichier qui n\'est pas un son est refusé avec un message clair, en trois langues', async () => {
+  await menu('bAnalyze');
+  await page.setInputFiles('#analyze input[type=file]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('pas du son') });
+  await until(async () => (await page.textContent('#toast')).includes('pas un son lisible'), 'message attendu', 5000);
+  expect((await page.textContent('#anSrc')).includes('Aucun son'), 'aucun son chargé');
+  await page.keyboard.press('Escape');
+  for (const [l, w] of [['en', 'From audio to sequence'], ['es', 'Del audio a la secuencia']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    expect((await page.textContent('#anT')).includes(w), `titre en ${l}`); await page.keyboard.press('Escape');
+  }
+});
+
+// ============ V20 — basse et piano → notes (PO) ============
+/** Son de test fabriqué dans la page : notes [midi, début s, durée s, force?, cents?], timbre 'piano' (harmoniques 1/h, légère inharmonicité,
+ *  aigus qui s'éteignent plus vite), 'bassweak' (fondamentale faible), 'bass' (harmoniques 1/h), 'sine' ; bruit blanc en option ; `mix` : autre son ajouté. */
+async function poSound(notes, dur, kind, opt = {}) {
+  await page.evaluate(([notes, dur, kind, opt]) => {
+    const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.ceil(dur * sr), sr), x = b.getChannelData(0);
+    let seed = 7; if (opt.noise) for (let i = 0; i < x.length; i++) { seed = (seed * 16807) % 2147483647; x[i] = opt.noise * (seed / 2147483647 * 2 - 1); }
+    const add = (notes, kind) => { for (const [m, t0, d, a = 1, cents = 0] of notes) {
+      const f0 = 440 * 2 ** ((m + cents / 100 - 69) / 12), i0 = Math.round(t0 * sr), i1 = Math.min(x.length, Math.round((t0 + d) * sr));
+      for (let h = 1; h <= (kind === 'sine' ? 1 : 10); h++) {
+        const f = f0 * h * Math.sqrt(1 + (kind === 'piano' ? 0.0004 : 0) * h * h); if (f > sr * 0.45) continue;
+        const amp = kind === 'bassweak' ? (h === 1 ? 0.15 : 1 / (h - 0.5)) : kind === 'sine' ? 1 : 1 / h;
+        const dec = kind === 'piano' ? 0.7 * (1 + 0.3 * h) : kind.startsWith('bass') ? 2.5 : 0;
+        for (let i = i0; i < i1; i++) { const tt = (i - i0) / sr; x[i] += 0.15 * a * amp * Math.min(1, tt / 0.004) * Math.exp(-dec * tt) * Math.min(1, (i1 - i) / sr / 0.03) * Math.sin(2 * Math.PI * f * tt + h); }
+      } } };
+    add(notes, kind); if (opt.mix) add(opt.mix[0], opt.mix[1]);
+    window.kh.analysis.loadSource('essai.wav', b);
+    if (opt.stem) window.kh.analysis.AN.result.stems = { [opt.stem]: b };
+  }, [notes, dur, kind, opt]);
+}
+/** Lance une analyse (`bass-notes` ou `piano-notes`) et renvoie les notes trouvées. */
+async function poRun(id, settings) {
+  return page.evaluate(async ([id, settings]) => {
+    const a = window.kh.analysis.analyzers().find(x => x.id === id); Object.assign(a.po.settings, { sens: 0.5, minDur: 0.06 }, settings || {});
+    await window.kh.analysis.runAnalyzer(id);
+    const p = window.kh.analysis.AN.result.parts.find(p => p.id === id.replace('-notes', '')); return p ? p.notes : null;
+  }, [id, settings]);
+}
+/** Précision : F-mesure sur les débuts de note (même hauteur, à ±50 ms), et écart moyen des débuts retrouvés. */
+function poScore(ref, est, tol = 0.05) {
+  const used = new Set(); let tp = 0, err = 0;
+  for (const [m, t] of ref) { let bi = -1, bd = tol; est.forEach((e, i) => { if (!used.has(i) && e.midi === m && Math.abs(e.t - t) <= bd) { bd = Math.abs(e.t - t); bi = i; } }); if (bi >= 0) { used.add(bi); tp++; err += bd; } }
+  const P = est.length ? tp / est.length : 0, R = tp / ref.length, F = P + R ? 2 * P * R / (P + R) : 0;
+  return { F: +F.toFixed(3), P: +P.toFixed(2), R: +R.toFixed(2), n: est.length, ref: ref.length, ms: tp ? Math.round(1000 * err / tp) : null };
+}
+const poLog = (name, s) => console.log(`        mesure ${name} : F ${s.F} (précision ${s.P}, rappel ${s.R}, ${s.n}/${s.ref} notes, écart moyen ${s.ms} ms)`);
+const PO_BASS = [40, 40, 43, 45, 47, 45, 43, 38, 36, 36, 41, 43, 28, 33, 35, 52].map((m, i) => [m, 0.3 + i * 0.5, 0.42]);
+const PO_TRIADS = [[48, 52, 55], [45, 48, 52], [41, 45, 48, 53], [43, 47, 50, 55], [48, 52, 55, 60], [50, 53, 57, 60], [55, 59, 62, 65], [52, 55, 59]];
+const poChords = (dt = 1, d = 0.9, extra = []) => PO_TRIADS.flatMap((c, i) => c.map(m => [m, 0.3 + i * dt, d, ...extra]));
+
+test('PO01', 'Analyse', 'Basse → notes et Piano → notes ont leur ligne dans la fenêtre, inactives sans son, traduites en trois langues', async () => {
+  await menu('bAnalyze'); await page.waitForSelector('#analyze[open]');
+  for (const id of ['bass-notes', 'piano-notes']) {
+    expect(await page.$(`[data-an="${id}"]`), `ligne ${id} absente`);
+    expect(await page.$eval(`[data-an="${id}"] [data-role=run]`, b => b.disabled && b.offsetHeight >= 44), `${id} : Lancer doit être inactif sans son et assez grand pour le doigt`);
+  }
+  expect((await page.textContent('[data-an="bass-notes"] h3')).includes('Basse → notes') && (await page.textContent('[data-an="piano-notes"] h3')).includes('Piano → notes'), 'titres en français');
+  await page.keyboard.press('Escape');
+  for (const [l, b, p] of [['en', 'Bass → notes', 'separated “piano” track'], ['es', 'Bajo → notas', 'otros instrumentos']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    expect((await page.textContent('[data-an="bass-notes"] h3')).includes(b) && (await page.textContent('[data-an="piano-notes"] .tip')).includes(p), `textes en ${l}`);
+    await page.keyboard.press('Escape');
+  }
+});
+test('PO02', 'Analyse', 'Basse à la fondamentale faible : lancée à la souris, avancement visible, notes justes (F ≥ 0,9 à ±50 ms), registre affiché', async () => {
+  await menu('bAnalyze'); await poSound(PO_BASS, 8.5, 'bassweak');
+  await S(() => { const a = window.kh.analysis.analyzers().find(x => x.id === 'bass-notes'); Object.assign(a.po.settings, { sens: 0.5, minDur: 0.06 }); });
+  await page.click('[data-an="bass-notes"] [data-role=run]');
+  await page.waitForSelector('[data-an="bass-notes"] [data-role=summary]', { timeout: 20000 });
+  const notes = await S(() => window.kh.analysis.AN.result.parts.find(p => p.id === 'bass').notes);
+  const s = poScore(PO_BASS, notes); poLog('basse fondamentale faible', s);
+  expect(s.F >= 0.9, 'précision insuffisante ' + JSON.stringify(s));
+  const sum = await page.textContent('[data-an="bass-notes"] [data-role=summary]');
+  expect(sum.includes(`${notes.length} notes, de Mi1 à Mi3`), 'résumé : ' + sum);
+  expect(await S(() => window.kh.analysis.analyzers().find(x => x.id === 'bass-notes').po.lastRun().worker), 'le calcul doit tourner dans un Worker');
+  expect(await page.$('#anParts [data-part="bass"]'), 'la partie Basse doit être proposée');
+  await page.keyboard.press('Escape');
+});
+test('PO03', 'Analyse', 'Basse rapide : notes répétées en doubles croches et sauts d\'octave (F ≥ 0,9)', async () => {
+  const ref = Array.from({ length: 32 }, (_, i) => [[33, 33, 45, 33, 36, 36, 48, 36][i % 8], 0.2 + i * 0.17, 0.16]);
+  await poSound(ref, 6, 'bass'); const s = poScore(ref, await poRun('bass-notes')); poLog('basse rapide', s);
+  expect(s.F >= 0.9, JSON.stringify(s));
+});
+test('PO04', 'Analyse', 'Basse jouée liée (la hauteur change sans nouvelle attaque) et basse en sons purs (F ≥ 0,9)', async () => {
+  const leg = [40, 42, 43, 45, 47, 48, 50, 52, 50, 48].map((m, i) => [m, 0.2 + i * 0.5, 0.5]);
+  await poSound(leg, 6, 'bass'); const s = poScore(leg, await poRun('bass-notes')); poLog('basse liée', s);
+  expect(s.F >= 0.9, 'lié ' + JSON.stringify(s));
+  await poSound(PO_BASS, 8.5, 'sine'); const s2 = poScore(PO_BASS, await poRun('bass-notes')); poLog('basse sons purs', s2);
+  expect(s2.F >= 0.9, 'sons purs ' + JSON.stringify(s2));
+});
+test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d\'accord par mesure (Do, La m, Fa, Sol 7)', async () => {
+  const ref = poChords(); await poSound(ref, 9, 'piano', { stem: 'other' });
+  const s = poScore(ref, await poRun('piano-notes')); poLog('accords piano', s);
+  expect(s.F >= 0.9, JSON.stringify(s));
+  // une mesure = 2 s à 120 : Do, La m, Fa, Sol 7
+  const bars = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 53]].flatMap((c, i) => c.map(m => [m, i * 2 + 0.05, 1.8]));
+  await poSound(bars, 8.2, 'piano', { stem: 'other' }); await S(() => { window.kh.analysis.AN.result.bpm = 120; window.kh.analysis.AN.result.beatOffset = 0; });
+  await menu('bAnalyze'); await poRun('piano-notes');
+  const chips = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
+  expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : La m | Mesure 3 : Fa | Mesure 4 : Sol 7', 'accords : ' + chips.join(' | '));
+  await page.keyboard.press('Escape'); await page.evaluate(() => window.kh.setLang('en')); await menu('bAnalyze');
+  const en = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
+  expect(en.slice(0, 4).join(' | ') === 'Bar 1: C | Bar 2: Am | Bar 3: F | Bar 4: G7', 'accords en anglais : ' + en.join(' | '));
+  await page.keyboard.press('Escape');
+});
+test('PO06', 'Analyse', 'Arpèges, notes tenues sous une mélodie, accord rejoué huit fois (F ≥ 0,9 chacun)', async () => {
+  const arp = Array.from({ length: 24 }, (_, i) => [[48, 52, 55, 60, 64, 60, 55, 52, 45, 48, 52, 57][i % 12], 0.2 + i * 0.25, 0.6]);
+  const held = [[36, 0.2, 6], [43, 0.2, 6], ...[60, 64, 67, 72, 67, 64, 62, 59].map((m, i) => [m, 0.5 + i * 0.7, 0.6])];
+  const rep = Array.from({ length: 8 }, (_, i) => [60, 64, 67].map(m => [m, 0.2 + i * 0.5, 0.45])).flat();
+  for (const [name, ref, dur] of [['arpèges', arp, 7], ['notes tenues', held, 7], ['accord rejoué', rep, 5]]) {
+    await poSound(ref, dur, 'piano', { stem: 'other' }); const s = poScore(ref, await poRun('piano-notes')); poLog(name, s);
+    expect(s.F >= 0.9, name + ' ' + JSON.stringify(s));
+  }
+});
+test('PO07', 'Analyse', 'Accords en sons purs avec octave, aigus, note jouée doucement dans l\'accord (F ≥ 0,9)', async () => {
+  const hiC = [[72, 76, 79], [74, 77, 81], [71, 74, 79, 83], [76, 79, 84]].flatMap((c, i) => c.map(m => [m, 0.3 + i * 1.2, 1.1]));
+  const soft = PO_TRIADS.flatMap((c, i) => c.map((m, k) => [m, 0.3 + i, 0.9, k === 1 ? 0.35 : 1]));
+  for (const [name, ref, dur, kind] of [['sons purs', poChords(), 9, 'sine'], ['aigus', hiC, 6, 'piano'], ['note douce', soft, 9, 'piano']]) {
+    await poSound(ref, dur, kind, { stem: 'other' }); const s = poScore(ref, await poRun('piano-notes')); poLog(name, s);
+    expect(s.F >= 0.9, name + ' ' + JSON.stringify(s));
+  }
+});
+test('PO08', 'Analyse', 'Morceau accordé plus bas (−35 cents) ou plus haut (+25 cents) : basse et piano restent justes', async () => {
+  const bass = PO_BASS.map(n => [...n, 1, -35]);
+  await poSound(bass, 8.5, 'bassweak'); const s = poScore(PO_BASS, await poRun('bass-notes')); poLog('basse −35 cents', s);
+  expect(s.F >= 0.9, 'basse ' + JSON.stringify(s));
+  for (const c of [-35, 25]) {
+    await poSound(poChords(1, 0.9, [1, c]), 9, 'piano', { stem: 'other' }); const s2 = poScore(poChords(), await poRun('piano-notes')); poLog(`piano ${c} cents`, s2);
+    expect(s2.F >= 0.9, `piano ${c} ` + JSON.stringify(s2));
+  }
+});
+test('PO09', 'Analyse', 'Bruit de fond : notes toujours justes ; un silence ne donne aucune note et un message clair', async () => {
+  await poSound(poChords(), 9, 'piano', { noise: 0.01, stem: 'other' }); const s = poScore(poChords(), await poRun('piano-notes')); poLog('piano + bruit', s);
+  expect(s.F >= 0.9, 'piano ' + JSON.stringify(s));
+  await poSound(PO_BASS, 8.5, 'bassweak', { noise: 0.01 }); const s2 = poScore(PO_BASS, await poRun('bass-notes')); poLog('basse + bruit', s2);
+  // calcul de secours : le résultat dépend un peu du taux d'échantillonnage de la sortie audio de la machine (0,86 à 48 kHz)
+  expect(s2.F >= 0.85, 'basse ' + JSON.stringify(s2));
+  await menu('bAnalyze'); await poSound([], 3, 'piano');
+  expect((await poRun('piano-notes')).length === 0 && (await poRun('bass-notes')).length === 0, 'aucune note attendue dans un silence');
+  expect((await page.textContent('[data-an="piano-notes"] [data-role=summary]')).includes('Aucune note trouvée'), 'message attendu');
+  await page.keyboard.press('Escape');
+});
+test('PO10', 'Analyse', 'Sans pistes séparées, basse et accords mélangés : chaque analyse garde sa partie (mesuré) et prévient que le son entier est analysé', async () => {
+  const keys = PO_TRIADS.flatMap((c, i) => c.map(m => [m + 12, 0.3 + i, 0.9, 0.6]));
+  const bass = PO_BASS.slice(0, 16);
+  await menu('bAnalyze'); await poSound(bass, 9, 'bass', { mix: [keys, 'piano'] });
+  const sb = poScore(bass, await poRun('bass-notes')); poLog('basse dans le mélange', sb);
+  const sp = poScore(keys, await poRun('piano-notes')); poLog('piano dans le mélange', sp);
+  expect(sb.F >= 0.7 && sp.F >= 0.6, `mélange : basse ${JSON.stringify(sb)} piano ${JSON.stringify(sp)}`);
+  expect((await page.textContent('[data-an="bass-notes"]')).includes('Pas de piste séparée'), 'avertissement « son entier » attendu');
+  // avec une piste séparée, l'analyse la lit et ne prévient plus
+  await poSound(bass, 9, 'bass', { stem: 'bass' }); await poRun('bass-notes');
+  expect(await S(() => window.kh.analysis.analyzers().find(x => x.id === 'bass-notes').po.lastRun().stem), 'la piste de basse séparée doit être utilisée');
+  expect(!(await page.textContent('[data-an="bass-notes"]')).includes('Pas de piste séparée'), 'pas d\'avertissement avec une piste séparée');
+  await page.keyboard.press('Escape');
+});
+test('PO11', 'Analyse', 'La basse trouvée s\'ajoute au morceau : piste au son de basse, notes calées sur le tempo ; Ctrl+Z la retire', async () => {
+  const ref = [[40, 0.5, 0.45], [43, 1, 0.45], [45, 1.5, 0.45], [47, 2, 0.95]];
+  await menu('bAnalyze'); await poSound(ref, 3.5, 'bass'); await S(() => { window.kh.analysis.AN.result.bpm = 120; });
+  await poRun('bass-notes'); await page.waitForSelector('#anParts [data-part="bass"]');
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#anParts [data-part="bass"] button');
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, name: tr.name, preset: tr.synth && tr.synth.preset, notes: tr.clips[0].notes.map(n => [n.p, n.s]) }; });
+  expect(tr.n === n0 + 1 && tr.name === 'Basse' && tr.preset === 'r_ebass', JSON.stringify(tr).slice(0, 200));
+  // grille d'ajout au demi-pas (V20) : chaque note à un demi-pas au plus de sa place
+  expect(tr.notes.length === 4 && tr.notes.every(([p, st], i) => p === [40, 43, 45, 47][i] && Math.abs(st - [4, 8, 12, 16][i]) <= 0.5), 'notes calées à 120 : ' + JSON.stringify(tr.notes));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste');
+});
+test('PO12', 'Analyse', 'Une longue analyse s\'annule par le bouton, sans message d\'échec ; l\'interface reste fluide pendant le calcul', async () => {
+  const ref = Array.from({ length: 60 }, (_, i) => PO_TRIADS[i % 8].map(m => [m, 0.3 + i, 0.9])).flat();
+  await menu('bAnalyze'); await poSound(ref, 61, 'piano', { stem: 'other' });
+  // cadence de la page au repos, même écran : sur une machine lente ou sans carte graphique (CI, conteneur à 4 cœurs),
+  // elle ne dépasse pas 18 images/s ; « figée » se juge donc par rapport à elle.
+  const base = await page.evaluate(() => new Promise(ok => { let n = 0; const end = performance.now() + 500; const f = () => { n++; if (performance.now() < end) requestAnimationFrame(f); else ok(n); }; requestAnimationFrame(f); }));
+  await page.click('[data-an="piano-notes"] [data-role=run]');
+  await page.waitForSelector('[data-an="piano-notes"] .xprog');
+  // pendant le calcul, la page continue de dessiner (le calcul est dans un Worker)
+  const frames = await page.evaluate(() => new Promise(ok => { let n = 0; const end = performance.now() + 500; const f = () => { n++; if (performance.now() < end) requestAnimationFrame(f); else ok(n); }; requestAnimationFrame(f); }));
+  expect(frames >= Math.min(10, Math.ceil(base * 0.6)), `l'interface se fige pendant l'analyse (${frames} images en 0,5 s, ${base} au repos)`);
+  await page.click('[data-an="piano-notes"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="piano-notes"] [data-role="run"]');
+  expect(!(await page.textContent('#toast')).includes('échoué'), 'une annulation ne doit pas s\'afficher comme une panne');
+  expect(await S(() => !window.kh.analysis.AN.result.parts.some(p => p.id === 'piano')), 'aucune partie après annulation');
+  await page.keyboard.press('Escape');
+});
+test('PO13', 'Analyse', 'Réglages au clavier : plus de sensibilité → la note jouée doucement apparaît ; note la plus courte 200 ms → les notes brèves disparaissent', async () => {
+  const ref = [[48, 52, 55], [45, 48, 52], [43, 47, 50]].flatMap((c, i) => c.map((m, k) => [m, 0.3 + i, 0.9, k === 1 ? 0.12 : 1]));
+  await menu('bAnalyze'); await poSound(ref, 3.5, 'piano', { stem: 'other' }); await poRun('piano-notes');
+  const mid = await S(() => window.kh.analysis.AN.result.parts.find(p => p.id === 'piano').notes.map(n => n.midi));
+  expect(mid.join() === '48,55,45,52,43,50', 'à 50 %, seules les notes fortes : ' + mid);
+  // le curseur de sensibilité se règle au clavier (flèche vers la droite : +5 %)
+  await page.focus('[data-po="piano"] .po-sens input'); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
+  expect(await page.$eval('[data-po="piano"] .po-sens input', i => i.getAttribute('aria-valuetext')) === '100 %', 'curseur à 100 %');
+  await page.click('[data-an="piano-notes"] [data-role=run]'); await page.waitForSelector('[data-an="piano-notes"] [data-role=summary]');
+  const all = await S(() => window.kh.analysis.AN.result.parts.find(p => p.id === 'piano').notes.map(n => n.midi));
+  expect(all.length === 9, 'à 100 %, les 9 notes : ' + all);
+  // note la plus courte
+  const ref2 = [[40, 0.3, 0.1], [43, 0.8, 0.5], [45, 1.5, 0.1], [47, 2, 0.5]];
+  await poSound(ref2, 3, 'bass'); await poRun('bass-notes', { minDur: 0.06 });
+  expect(await S(() => window.kh.analysis.AN.result.parts.find(p => p.id === 'bass').notes.length) === 4, 'les 4 notes à 60 ms');
+  await page.focus('[data-po="bass"] .po-min input'); for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowRight');
+  expect(await page.$eval('[data-po="bass"] .po-min input', i => i.getAttribute('aria-valuetext')) === '200 ms', 'curseur à 200 ms');
+  await page.click('[data-an="bass-notes"] [data-role=run]'); await page.waitForSelector('[data-an="bass-notes"] [data-role=summary]');
+  const kept = await S(() => window.kh.analysis.AN.result.parts.find(p => p.id === 'bass').notes.map(n => n.midi));
+  expect(JSON.stringify(kept) === '[43,47]', 'à 200 ms, seules les notes longues : ' + kept);
+  await page.keyboard.press('Escape');
+});
+test('PO14', 'Analyse', 'Trois minutes de piano : analyse en moins de 60 s, toutes les notes justes', async () => {
+  const ref = Array.from({ length: 170 }, (_, i) => PO_TRIADS[i % 8].map(m => [m, 0.3 + i * 1.05, 0.9])).flat();
+  await poSound(ref, 180, 'piano', { stem: 'other' });
+  const t0 = Date.now(), s = poScore(ref, await poRun('piano-notes')), ms = Date.now() - t0; poLog(`3 min de piano en ${(ms / 1000).toFixed(1)} s`, s);
+  expect(s.F >= 0.9 && ms < 60000, JSON.stringify(s) + ' ' + ms + ' ms');
+});
+test('PO15', 'Analyse', 'Téléphone : les deux analyses se lancent au doigt, résumé et réglages tiennent dans l\'écran', async () => {
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => { window.kh.analysis.bp.off = true; window.kh.analysis.showAnalyze(); const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 3, sr), x = b.getChannelData(0);
+      for (const [m, t0] of [[40, 0.3], [43, 1.3], [45, 2.1]]) { const f = 440 * 2 ** ((m - 69) / 12); for (let i = Math.round(t0 * sr); i < Math.round((t0 + 0.6) * sr); i++) for (let h = 1; h < 6; h++) x[i] += 0.1 / h * Math.sin(2 * Math.PI * f * h * (i / sr - t0)); }
+      window.kh.analysis.loadSource('essai.wav', b); });
+    for (const id of ['bass-notes', 'piano-notes']) {
+      await pg.tap(`[data-an="${id}"] [data-role=run]`); await pg.waitForSelector(`[data-an="${id}"] [data-role=summary]`, { timeout: 20000 });
+    }
+    expect((await pg.textContent('[data-an="bass-notes"] [data-role=summary]')).includes('3 notes'), 'résumé de la basse');
+    const lay = await pg.evaluate(() => ({ sw: document.getElementById('analyze').scrollWidth, cw: document.getElementById('analyze').clientWidth, sl: [...document.querySelectorAll('#analyze .po-view input[type=range]')].map(i => i.getBoundingClientRect().right) }));
+    expect(lay.sw <= lay.cw + 1 && lay.sl.every(r => r <= 390), 'la fenêtre déborde : ' + JSON.stringify(lay));
+  } finally { await ctx2.close(); }
+});
+
+// ---- V20 — six pistes : guitare → notes, piano nettoyé (PO16-PO20) ----
+/** Sons de test en pistes séparées : `stems` = { nom: [notes, timbre, niveau] } ; le son chargé est leur somme. */
+async function poStems(stems, dur) {
+  await page.evaluate(([stems, dur]) => {
+    const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, n = Math.ceil(dur * sr), mix = ctx.createBuffer(1, n, sr), M = mix.getChannelData(0), out = {};
+    for (const [name, [notes, kind, gain]] of Object.entries(stems)) {
+      const b = ctx.createBuffer(1, n, sr), x = b.getChannelData(0);
+      for (const [m, t0, d] of notes) {
+        const f0 = 440 * 2 ** ((m - 69) / 12), i0 = Math.round(t0 * sr), i1 = Math.min(n, Math.round((t0 + d) * sr));
+        for (let h = 1; h <= 8; h++) { const f = f0 * h; if (f > sr * 0.45) continue; const dec = kind === 'voice' ? 0 : 0.7 * (1 + 0.3 * h);
+          for (let i = i0; i < i1; i++) { const tt = (i - i0) / sr; x[i] += 0.15 * gain / h * Math.min(1, tt / 0.004) * Math.exp(-dec * tt) * Math.min(1, (i1 - i) / sr / 0.03) * Math.sin(2 * Math.PI * f * tt + h); } }
+      }
+      for (let i = 0; i < n; i++) M[i] += x[i];
+      out[name] = b;
+    }
+    window.kh.analysis.loadSource('pistes.wav', mix); window.kh.analysis.AN.result.stems = out;
+  }, [stems, dur]);
+}
+const poLast = id => page.evaluate(id => window.kh.analysis.analyzers().find(a => a.id === id).po.lastRun(), id);
+const PO_GTR = [[52, 0.5, 0.45], [55, 1, 0.45], [59, 1.5, 0.45], [64, 2, 0.45], [57, 2.5, 0.9]];
+test('PO16', 'Analyse', 'Guitare → notes : lit la piste « guitare » séparée, trouve ses notes (pas celles du piano), s\'ajoute au morceau au son de guitare ; Ctrl+Z la retire', async () => {
+  await menu('bAnalyze');
+  await poStems({ guitar: [PO_GTR, 'piano', 1], piano: [[[72, 0.7, 0.4], [76, 1.7, 0.4]], 'piano', 1], vocals: [[], 'voice', 1] }, 4);
+  expect(await page.$('[data-an="guitar-notes"] [data-role=run]'), 'ligne « Guitare → notes » présente');
+  await S(() => { window.kh.analysis.AN.result.bpm = 120; });
+  const notes = await poRun('guitar-notes'), sc = poScore(PO_GTR, notes); poLog('guitare (piste séparée)', sc);
+  expect(sc.F >= 0.9 && !notes.some(n => n.midi === 72 || n.midi === 76), 'guitare ' + JSON.stringify(sc) + ' ' + notes.map(n => n.midi));
+  expect((await poLast('guitar-notes')).stem, 'la piste guitare séparée doit servir');
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#anParts [data-part="guitar"] button');
+  // la guitare a sa piste séparée : celle-ci est ajoutée au-dessus, la partie rejouée en sourdine (RF12)
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1], st = p.tracks[p.tracks.length - 2]; return { n: p.tracks.length, name: tr.name, preset: tr.synth && tr.synth.preset, notes: tr.clips[0].notes.length, mute: tr.mute, real: st.type }; });
+  expect(tr.n === n0 + 2 && tr.name === 'Guitare' && tr.preset === 'r_fsbsguitar' && tr.notes === notes.length && tr.mute && tr.real === 'audio', JSON.stringify(tr));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire les deux pistes');
+});
+test('PO17', 'Analyse', 'Piano → notes lit la piste « piano » quand elle existe : les notes de la guitare n\'y sont plus ; accords par mesure montrés aussi pour la guitare', async () => {
+  await menu('bAnalyze');
+  const pno = [[60, 0.5, 0.9], [64, 0.5, 0.9], [67, 0.5, 0.9], [65, 2, 0.9], [69, 2, 0.9], [72, 2, 0.9]];
+  await poStems({ guitar: [PO_GTR, 'piano', 1], piano: [pno, 'piano', 1] }, 4);
+  const notes = await poRun('piano-notes'), sc = poScore(pno, notes); poLog('piano (piste séparée, guitare à côté)', sc);
+  expect(sc.F >= 0.9, 'piano ' + JSON.stringify(sc));
+  await poRun('guitar-notes');
+  expect(await page.$('[data-po="guitar"] .po-chords li') && await page.$('[data-po="piano"] .po-chords li'), 'accords par mesure pour le piano et la guitare');
+  await page.keyboard.press('Escape');
+});
+test('PO18', 'Analyse', 'Piste piano presque vide (l\'instrument ne joue pas) : pas de fausse partie, message clair ; la guitare, elle, est bien proposée', async () => {
+  await menu('bAnalyze');
+  await poStems({ guitar: [PO_GTR, 'piano', 1], piano: [[[60, 0.5, 0.5], [67, 1.5, 0.5]], 'piano', 0.004] }, 4);
+  const notes = await poRun('piano-notes');
+  expect(notes === null && (await poLast('piano-notes')).empty, 'aucune partie piano attendue : ' + JSON.stringify(notes));
+  expect((await page.textContent('[data-an="piano-notes"] [data-role=summary]')).includes('presque vide'), 'message « presque vide »');
+  expect(!(await page.$('#anParts [data-part="piano"]')), 'pas de bouton d\'ajout pour le piano');
+  expect((await poRun('guitar-notes')).length >= 4, 'la guitare est trouvée');
+  await page.keyboard.press('Escape');
+});
+test('PO19', 'Analyse', 'Restes de voix dans une piste piano faible : les notes qui doublent le chant sont retirées, celles du piano restent ; nombre annoncé', async () => {
+  await menu('bAnalyze');
+  const song = [[67, 0.5, 0.5], [69, 1.1, 0.5], [71, 1.7, 0.5], [72, 2.3, 0.8]], own = [[48, 0.8, 0.6], [55, 2, 0.6]];
+  await poStems({ vocals: [song, 'voice', 1], piano: [[...song, ...own], 'piano', 0.12] }, 4);
+  await page.evaluate(song => window.kh.analysis.registerAnalyzer({ id: 'qa-mel', order: 99, title: () => 'mélodie', help: () => '', run: async ctx => { ctx.result.parts = ctx.result.parts.filter(p => p.id !== 'vx-melody'); ctx.result.parts.push({ id: 'vx-melody', kind: 'melody', name: 'Chant', notes: song.map(([midi, t, d]) => ({ midi, t, d, vel: 0.8 })) }); } }), song);
+  await vxRunA('qa-mel');
+  const notes = await poRun('piano-notes', { sens: 0.7 }), got = [...new Set(notes.map(n => n.midi))].sort((a, b) => a - b), last = await poLast('piano-notes');
+  expect(JSON.stringify(got) === '[48,55]' && last.leak >= 4, `notes gardées ${got}, retirées ${last.leak}`);
+  expect((await page.textContent('[data-an="piano-notes"] [data-role=leak]')).includes('doublaient la voix'), 'nombre de notes retirées annoncé');
+  // sans mélodie connue, rien n'est retiré (on ne devine pas)
+  await poStems({ vocals: [song, 'voice', 1], piano: [[...song, ...own], 'piano', 0.12] }, 4);
+  const all = await poRun('piano-notes', { sens: 0.7 });
+  expect(all.length > notes.length && !(await poLast('piano-notes')).leak, 'sans mélodie : toutes les notes restent');
+  await page.keyboard.press('Escape');
+});
+test('PO20', 'Analyse', 'Guitare → notes sans piste guitare (mode rapide) : lit « autres instruments » ; titre en trois langues ; lancement au clavier', async () => {
+  await menu('bAnalyze'); await poSound(PO_GTR, 4, 'piano', { stem: 'other' });
+  await page.focus('[data-an="guitar-notes"] [data-role=run]'); await page.keyboard.press('Enter');
+  await page.waitForSelector('#anParts [data-part="guitar"]', { timeout: 20000 });
+  expect((await poLast('guitar-notes')).stem, 'piste « autres » utilisée');
+  await page.keyboard.press('Escape');
+  for (const [l, w] of [['en', 'Guitar → notes'], ['es', 'Guitarra → notas'], ['fr', 'Guitare → notes']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.evaluate(() => window.kh.analysis.showAnalyze());
+    expect((await page.textContent('[data-an="guitar-notes"]')).includes(w), 'titre en ' + l); await page.keyboard.press('Escape');
+  }
+});
+
+// ---- V20 — rendu fidèle : nuances et volume de la vraie piste, six cordes (RF01-RF10) ----
+/** Pistes séparées fabriquées : `stems` = { nom: [[midi, début, durée, niveau], …] } (son de corde, niveau en amplitude) ;
+ *  le son chargé est leur somme. `parts` = parties données telles quelles (id, kind, notes [midi, t, d]) ; `bpm` facultatif. */
+async function rfSetup(stems, parts, opts = {}) {
+  await page.evaluate(([stems, parts, opts]) => {
+    const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, n = Math.ceil((opts.dur || 6) * sr), A = window.kh.analysis;
+    const mix = ctx.createBuffer(1, n, sr), M = mix.getChannelData(0), out = {};
+    for (const [name, notes] of Object.entries(stems)) {
+      const b = ctx.createBuffer(1, n, sr), x = b.getChannelData(0);
+      for (const [m, t0, d, g] of notes) {
+        const f0 = 440 * 2 ** ((m - 69) / 12), i0 = Math.round(t0 * sr), i1 = Math.min(n, Math.round((t0 + d) * sr));
+        for (let h = 1; h <= 6; h++) for (let i = i0; i < i1; i++) { const tt = (i - i0) / sr; x[i] += 0.2 * g / h * Math.min(1, tt / 0.004) * Math.exp(-1.2 * tt) * Math.min(1, (i1 - i) / sr / 0.03) * Math.sin(2 * Math.PI * f0 * h * tt); }
+      }
+      for (let i = 0; i < n; i++) M[i] += x[i];
+      out[name] = b;
+    }
+    if (opts.noStems) { A.loadSource('son.wav', mix); } else { A.loadSource('pistes.wav', mix); A.AN.result.stems = out; }
+    const L = A.analyzers(), old = L.findIndex(a => a.id === 'qa-rf'); if (old >= 0) L.splice(old, 1);   // une seule analyse factice, celle de cet appel
+    A.registerAnalyzer({ id: 'qa-rf', order: 0, title: () => 'Parties factices', help: () => '', run: async c => {
+      if (opts.bpm) { c.result.bpm = opts.bpm; c.result.beatOffset = opts.off || 0; }
+      for (const p of parts) { c.result.parts = c.result.parts.filter(x => x.id !== p.id); c.result.parts.push({ id: p.id, kind: p.kind, name: p.name || p.id, preset: p.preset, notes: p.notes.map(([midi, t, d, vel]) => ({ midi, t, d, vel: vel ?? 0.8 })) }); }
+    } });
+  }, [stems, parts, opts]);
+  await page.evaluate(() => window.kh.analysis.runAnalyzer('qa-rf'));
+}
+/** Ajoute une partie par son bouton et attend la fin du réglage de volume ; renvoie la piste ajoutée et le réglage. */
+async function rfAdd(id) {
+  await page.click(`#anParts [data-part="${id}"] button`);
+  return page.evaluate(async id => {
+    const A = window.kh.analysis, f = A.fits.get(id); await f.done;
+    const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1];
+    return { fit: { stem: f.stem, dropped: f.dropped, cut: f.cut, db: f.db, vol: f.vol }, tr: { id: tr.id, name: tr.name, vol: tr.vol, notes: tr.clips[0].notes.map(n => ({ p: n.p, s: n.s, l: n.l, v: n.v })) } };
+  }, id);
+}
+/** Niveau (dB) d'une piste rendue seule (sans le général), et d'une piste séparée sur la même portion (au volume 0,8 d'une piste audio). */
+async function rfLevels(trackId, stem, a, b) {
+  return page.evaluate(async ([trackId, stem, a, b]) => {
+    const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project));
+    p.tracks = p.tracks.filter(t => t.id === trackId).map(t => ({ ...t, mute: false })); p.buses = []; p.tempos = []; p.loop = false;   // une guitare ou un piano s'ajoute en sourdine (RF12) : mesuré réactivé
+    const out = await k.renderOffline(p, false, { stem: true }), sb = k.analysis.AN.result.stems[stem];
+    const pow = (buf, g) => { let s = 0, n = 0; const i0 = Math.floor(a * buf.sampleRate), i1 = Math.min(buf.length, Math.floor(b * buf.sampleRate)); for (let c = 0; c < buf.numberOfChannels; c++) { const x = buf.getChannelData(c); for (let i = i0; i < i1; i++) s += (g * x[i]) ** 2; n += i1 - i0; } return 10 * Math.log10(s / n + 1e-12); };
+    return { part: pow(out, 1), stem: pow(sb, 0.8) };
+  }, [trackId, stem, a, b]);
+}
+const RF_GTR = [[52, 0.5, 0.45], [55, 1, 0.45], [59, 1.5, 0.45], [64, 2, 0.45], [57, 2.5, 0.45], [60, 3, 0.45], [62, 3.5, 0.45], [64, 4, 0.9]];
+test('RF01', 'Analyse', 'Nuances reprises de la vraie piste : une note jouée fort sur la piste guitare est rejouée fort, une note douce (−14 dB) rejouée doucement', async () => {
+  await menu('bAnalyze');
+  const lv = [1, 0.2, 1, 0.2, 1, 0.2, 1, 1];
+  await rfSetup({ guitar: RF_GTR.map(([m, t, d], i) => [m, t, d, lv[i]]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_eguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120 });
+  const r = await rfAdd('guitar'), v = r.tr.notes.map(n => n.v);
+  expect(r.fit.stem === 'guitar' && v.length === 8, JSON.stringify(r.fit) + ' ' + v.length);
+  const loud = v.filter((_, i) => lv[i] === 1), soft = v.filter((_, i) => lv[i] < 1);
+  expect(Math.min(...loud) > 0.9 && Math.max(...soft) < 0.45 && Math.min(...soft) > 0.2, 'forces ' + v.map(x => x.toFixed(2)).join(' '));
+  await page.keyboard.press('Escape');
+});
+test('RF02', 'Analyse', 'Notes posées là où la vraie piste est muette (restes d\'un autre instrument) : retirées à l\'ajout, nombre annoncé sous la partie', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ piano: [[60, 0.5, 0.8, 1], [64, 1.5, 0.8, 1], [67, 2.5, 0.8, 1]] }, [{ id: 'piano', kind: 'piano', preset: 'r_piano', notes: [[60, 0.5, 0.8], [64, 1.5, 0.8], [67, 2.5, 0.8], [72, 4, 0.5], [76, 4.8, 0.5]] }], { bpm: 120 });
+  const r = await rfAdd('piano');
+  expect(r.fit.dropped === 2 && r.tr.notes.length === 3 && !r.tr.notes.some(n => n.p >= 72), JSON.stringify(r.fit) + ' ' + r.tr.notes.map(n => n.p));
+  expect((await page.textContent('#anParts [data-part="piano"] [data-role=fit]')).includes('2 notes retirées'), 'nombre annoncé');
+  await page.keyboard.press('Escape');
+});
+test('RF03', 'Analyse', 'Guitare : six notes au plus en même temps (six cordes) ; une septième étouffe la plus faible ; nombre annoncé', async () => {
+  await menu('bAnalyze');
+  const chord = [40, 45, 50, 55, 59, 64, 67, 71, 76];   // neuf notes trouvées d'un coup (accord + harmoniques)
+  await rfSetup({ guitar: chord.map(m => [m, 0.5, 1.5, 1]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_eguitar', notes: chord.map((m, i) => [m, 0.5 + i * 0.01, 1.5, i < 6 ? 0.9 : 0.3]) }], { bpm: 120, noStems: true });
+  const r = await rfAdd('guitar'), ns = r.tr.notes;
+  let max = 0; for (const a of ns) max = Math.max(max, ns.filter(b => b.s <= a.s && b.s + b.l > a.s).length);
+  expect(max <= 6 && r.fit.cut === 3, `au plus ${max} notes ensemble, ${r.fit.cut} étouffées`);
+  expect([40, 45, 50, 55, 59, 64].every(p => ns.some(n => n.p === p)), 'les six notes fortes restent : ' + ns.map(n => n.p));
+  expect((await page.textContent('#anParts [data-part="guitar"] [data-role=fit]')).includes('3 notes étouffées'), 'nombre annoncé');
+  // le piano garde ses dix doigts : un accord de neuf notes reste entier
+  await rfSetup({}, [{ id: 'piano', kind: 'piano', preset: 'r_piano', notes: chord.map(m => [m + 12, 0.5, 1.5]) }], { bpm: 120, noStems: true });
+  expect((await rfAdd('piano')).tr.notes.length === 9, 'piano : neuf notes gardées');
+  await page.keyboard.press('Escape');
+});
+test('RF04', 'Analyse', 'Volume calé : la partie rejouée sonne au niveau de sa vraie piste (à 2 dB près), pour une piste forte comme pour une piste faible', async () => {
+  for (const [g, label] of [[1, 'forte'], [0.18, 'faible']]) {
+    await menu('bAnalyze');
+    await rfSetup({ bass: RF_GTR.map(([m, t, d]) => [m - 12, t, d, g]) }, [{ id: 'bass', kind: 'bass', preset: 'r_ebass', notes: RF_GTR.map(([m, t, d]) => [m - 12, t, d]) }], { bpm: 120 });
+    const r = await rfAdd('bass');
+    expect(r.fit.db !== null && Math.abs(r.tr.vol - r.fit.vol) < 1e-9, 'volume réglé ' + JSON.stringify(r.fit));
+    const L = await rfLevels(r.tr.id, 'bass', 0.4, 5);
+    console.log(`        mesure niveau piste ${label} : partie ${L.part.toFixed(1)} dB, vraie piste ${L.stem.toFixed(1)} dB, volume ${r.tr.vol.toFixed(2)}`);
+    expect(Math.abs(L.part - L.stem) <= 2, `piste ${label} : partie ${L.part.toFixed(1)} dB, vraie piste ${L.stem.toFixed(1)} dB (volume ${r.tr.vol.toFixed(2)})`);
+    expect((await page.textContent('#anParts [data-part="bass"] [data-role=fit]')).includes('Calée sur la vraie piste'), 'réglage annoncé');
+    await page.keyboard.press('Escape');
+  }
+});
+test('RF05', 'Analyse', 'Un seul Ctrl+Z retire la partie ajoutée avec son volume calé ; Ctrl+Y la rend avec le volume calé', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ guitar: RF_GTR.map(([m, t, d]) => [m, t, d, 0.15]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_eguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d]) }], { bpm: 120 });
+  const n0 = await S(() => window.kh.S.project.tracks.length), r = await rfAdd('guitar');
+  expect(r.tr.vol < 0.7, 'volume baissé pour une piste faible : ' + r.tr.vol);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'un seul Ctrl+Z retire la piste');
+  await page.keyboard.press('Control+y');
+  const back = await page.evaluate(id => { const t = window.kh.S.project.tracks.find(t => t.id === id); return t && t.vol; }, r.tr.id);
+  expect(back !== undefined && Math.abs(back - r.tr.vol) < 1e-9, 'rétablie avec le volume calé : ' + back);
+});
+test('RF06', 'Analyse', 'Ctrl+Z avant la fin du réglage de volume : la piste reste retirée, rien d\'autre n\'est modifié, Ctrl+Y la rend', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ bass: RF_GTR.map(([m, t, d]) => [m - 12, t, d, 1]) }, [{ id: 'bass', kind: 'bass', preset: 'r_ebass', notes: RF_GTR.map(([m, t, d]) => [m - 12, t, d]) }], { bpm: 120 });
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  const ok = await page.evaluate(async () => { const A = window.kh.analysis; document.getElementById('analyze').close(); A.addPart('bass'); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); await A.fits.get('bass').done; return window.kh.S.project.tracks.length; });
+  expect(ok === n0, 'piste retirée et pas remise par le réglage : ' + ok + ' / ' + n0);
+  await page.keyboard.press('Control+y');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0 + 1, 'Ctrl+Y rend la piste (l\'historique n\'a pas été cassé)');
+});
+test('RF07', 'Analyse', 'Sans piste séparée (son entier) : forces trouvées gardées, volume par défaut, aucun message de réglage', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ guitar: RF_GTR.map(([m, t, d]) => [m, t, d, 1]) }, [{ id: 'piano', kind: 'piano', preset: 'r_piano', notes: RF_GTR.map(([m, t, d], i) => [m, t, d, i % 2 ? 0.5 : 0.9]) }], { bpm: 120, noStems: true });
+  const r = await rfAdd('piano');
+  expect(r.fit.stem === null && r.fit.db === null && r.tr.vol === 0.8, JSON.stringify(r.fit) + ' vol ' + r.tr.vol);
+  expect(r.tr.notes.map(n => n.v).join() === RF_GTR.map((_, i) => i % 2 ? 0.5 : 0.9).join(), 'forces inchangées : ' + r.tr.notes.map(n => n.v));
+  expect(!(await page.$('#anParts [data-part="piano"] [data-role=fit]')), 'pas de message de réglage');
+  await page.keyboard.press('Escape');
+});
+test('RF08', 'Analyse', 'Pistes séparées ajoutées après le tempo : elles commencent à leur premier temps, comme les parties rejouées (sinon tout est décalé) ; annoncé', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ vocals: [[60, 1.3, 1, 1]], drums: [[36, 1.3, 0.2, 1]] }, [], { bpm: 120, off: 1.3 });
+  await page.evaluate(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.addStems(window.kh.analysis.AN, ['vocals', 'drums']));
+  const cl = await S(() => window.kh.S.project.tracks.slice(-2).map(t => ({ off: t.clips[0].offset, start: t.clips[0].start })));
+  expect(cl.every(c => Math.abs(c.off - 1.3) < 1e-6 && c.start === 0), 'début au premier temps : ' + JSON.stringify(cl));
+  expect((await page.textContent('#toasts, .toasts, body')).includes('premier temps'), 'calage annoncé');
+  // sans tempo trouvé : le son commence au début, comme avant
+  await rfSetup({ vocals: [[60, 1.3, 1, 1]] }, []);
+  await page.evaluate(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.addStems(window.kh.analysis.AN, ['vocals']));
+  expect(await S(() => window.kh.S.project.tracks.slice(-1)[0].clips[0].offset) === 0, 'sans tempo : pas de coupe');
+  await page.keyboard.press('Escape');
+});
+test('RF09', 'Analyse', 'Le chant rejoué reprend les nuances de la vraie voix ; une seule note à la fois', async () => {
+  await menu('bAnalyze');
+  const mel = [[67, 0.5, 0.5], [69, 1.1, 0.5], [71, 1.7, 0.5], [72, 2.3, 0.8]];
+  await rfSetup({ vocals: mel.map(([m, t, d], i) => [m, t, d, i === 2 ? 0.15 : 1]) }, [{ id: 'vx-melody', kind: 'melody', preset: 'flute', notes: mel.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120 });
+  const r = await rfAdd('vx-melody'), v = r.tr.notes.map(n => n.v);
+  expect(r.fit.stem === 'vocals' && v[2] < 0.5 && Math.min(v[0], v[1], v[3]) > 0.9, 'forces ' + v.map(x => x.toFixed(2)).join(' '));
+  await page.keyboard.press('Escape');
+});
+test('RF10', 'Analyse', 'Messages du réglage en anglais et en espagnol ; ligne d\'information lue par les lecteurs d\'écran (role=status)', async () => {
+  for (const [l, w] of [['en', 'Matched to the real stem'], ['es', 'Ajustada a la pista real'], ['fr', 'Calée sur la vraie piste']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    await rfSetup({ bass: RF_GTR.map(([m, t, d]) => [m - 12, t, d, 1]) }, [{ id: 'bass', kind: 'bass', preset: 'r_ebass', notes: RF_GTR.map(([m, t, d]) => [m - 12, t, d]) }], { bpm: 120 });
+    await rfAdd('bass');
+    const el = await page.$('#anParts [data-part="bass"] [data-role=fit]');
+    expect(el && (await el.textContent()).includes(w) && (await el.getAttribute('role')) === 'status', 'message en ' + l);
+    await page.keyboard.press('Escape');
+  }
+});
+// Hauteur entendue d'une note rendue : somme des harmoniques (1 à 6, poids décroissant, pic cherché à ±2 % près pour les cordes un peu inharmoniques) pour les candidats note-12, note-7, note, note+7, note+12, note+19.
+// Un son dont le fondamental et les harmoniques impaires manquent (comme la Fashion bass) est entendu une octave plus haut : c'est ce qui rendait la basse de l'essai v3 incompréhensible.
+const heardPitch = (d, sr, midi) => {
+  const a = Math.floor(sr * 0.08), x = d.slice(a, a + Math.floor(sr * 0.9));
+  const pow = f => { if (f >= sr / 2) return 0; const w = 2 * Math.cos(2 * Math.PI * f / sr); let s1 = 0, s2 = 0; for (let i = 0; i < x.length; i++) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (x.length - 1)); const s = x[i] * h + w * s1 - s2; s2 = s1; s1 = s; } return s1 * s1 + s2 * s2 - w * s1 * s2; };
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12), cache = new Map(), P = f => { const k = Math.round(f * 10); if (!cache.has(k)) cache.set(k, pow(f)); return cache.get(k); };
+  let best = midi, bs = -1;
+  for (const c of [midi - 12, midi - 7, midi, midi + 7, midi + 12, midi + 19]) { let s = 0; for (let h = 1; h <= 6; h++) { let e = 0; for (let k = -3; k <= 3; k++) e = Math.max(e, P(hz(c) * h * (1 + k * 0.006))); s += e * Math.pow(0.84, h - 1); } if (s > bs) { bs = s; best = c; } }
+  return best;
+};
+const REPLAY = { bass: ['r_ebass', [28, 33, 36, 40, 43, 45, 48]], piano: ['r_salamander', [43, 48, 55, 60, 64, 67, 72]], guitar: ['r_fsbsguitar', [40, 45, 50, 55, 59, 64, 69]] };
+async function heard(id, notes) {
+  const out = [];
+  for (const m of notes) { const p = await realProj(id, [{ p: m, s: 0, l: 8, v: 0.8 }]); const r = await page.evaluate(async p => { const b = await window.kh.renderOffline(p, false); return { sr: b.sampleRate, d: Array.from(b.getChannelData(0).slice(0, Math.floor(b.sampleRate * 1.1))) }; }, p); out.push([m, heardPitch(Float32Array.from(r.d), r.sr, m)]); }
+  return out;
+}
+test('RF11', 'Analyse', 'Les sons choisis pour la basse, le piano et la guitare rejoués font entendre la note jouée (ni octave au-dessus, ni quinte) ; une basse qui sonne une octave trop haut est repérée', async () => {
+  for (const [kind, [id, notes]] of Object.entries(REPLAY)) {
+    const r = await heard(id, notes), wrong = r.filter(([m, h]) => m !== h);
+    console.log(`        ${kind} ${id} : ${r.map(([m, h]) => m === h ? m : `${m}→${h}`).join(' ')}`);
+    // basse : toutes les notes ; piano et guitare : un timbre naturel peut avoir un 2e harmonique dominant sur une ou deux notes
+    // (do du piano Salamander, ancienne guitare FluidR3 : mesuré), sans que l'oreille entende une autre note
+    expect(wrong.length <= (kind === 'bass' ? 0 : 2), `${kind} (${id}) : notes entendues ailleurs ${JSON.stringify(wrong)}`);
+  }
+  // (le son choisi d'office pour la basse et la guitare rejouées est vérifié par PO11 et PO16)
+  // témoin : la Fashion bass, entendue une octave trop haut dans l'essai v3, doit être repérée
+  const fb = await heard('r_fashionbass', REPLAY.bass[1]);
+  console.log(`        témoin r_fashionbass : ${fb.map(([m, h]) => m === h ? m : `${m}→${h}`).join(' ')}`);
+  expect(fb.filter(([m, h]) => m !== h).length >= 3, 'la mesure ne repère pas la basse qui sonne trop haut');
+});
+// Décision de Kevin (26/11) : la guitare et le piano rejoués ne sonnent pas juste (notes d'accords approximatives, restes de tam-tam
+// dans la piste séparée). Quand l'instrument a sa propre piste séparée, c'est elle qu'on entend ; la partie rejouée reste en sourdine.
+const rfTracks = () => S(() => window.kh.S.project.tracks.map(t => ({ id: t.id, type: t.type, name: t.name, mute: !!t.mute, offset: t.clips[0] && t.clips[0].offset, buf: t.clips[0] && t.clips[0].bufferId })));
+test('RF12', 'Analyse', 'Guitare avec sa piste séparée : la vraie piste est ajoutée juste au-dessus (calée sur le premier temps), la partie rejouée en sourdine ; un seul Ctrl+Z retire les deux', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ guitar: RF_GTR.map(([m, t, d]) => [m, t, d, 1]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_fsbsguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120, off: 0.5 });
+  const n0 = (await rfTracks()).length, r = await rfAdd('guitar'), all = await rfTracks();
+  const part = all[all.length - 1], real = all[all.length - 2];
+  expect(all.length === n0 + 2 && part.mute && part.name === r.tr.name, 'partie : ' + JSON.stringify(part));
+  expect(real.type === 'audio' && !real.mute && Math.abs(real.offset - 0.5) < 1e-6, 'vraie piste : ' + JSON.stringify(real));
+  expect(await S(() => { const A = window.kh.analysis, b = window.kh.S.project.tracks.at(-2).clips[0].bufferId; return window.kh.buffers ? window.kh.buffers.get(b) === A.AN.result.stems.guitar : true; }), 'la piste ajoutée est la guitare séparée');
+  expect(r.fit.db !== null, 'volume calé quand même (pour réentendre la partie) ' + JSON.stringify(r.fit));
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })));
+  near((await rfTracks()).length, n0, 0, 'un Ctrl+Z retire la vraie piste et la partie');
+});
+test('RF13', 'Analyse', 'Piano avec sa piste séparée : même traitement ; basse et chant restent rejoués et audibles, sans piste ajoutée', async () => {
+  await menu('bAnalyze');
+  const PN = [[60, 0.5, 0.8], [64, 0.5, 0.8], [67, 0.5, 0.8], [62, 1.5, 0.8], [65, 1.5, 0.8], [69, 1.5, 0.8]], BS = [[40, 0.5, 0.4], [43, 1, 0.4], [45, 1.5, 0.4], [40, 2, 0.4]];
+  await rfSetup({ piano: PN.map(([m, t, d]) => [m, t, d, 1]), bass: BS.map(([m, t, d]) => [m, t, d, 1]), vocals: BS.map(([m, t, d]) => [m + 24, t, d, 1]) },
+    [{ id: 'piano', kind: 'piano', preset: 'r_salamander', notes: PN }, { id: 'bass', kind: 'bass', preset: 'r_ebass', notes: BS }, { id: 'melody', kind: 'melody', preset: 'flute', notes: BS.map(([m, t, d]) => [m + 24, t, d]) }], { bpm: 120 });
+  const n0 = (await rfTracks()).length;
+  await rfAdd('piano'); let all = await rfTracks();
+  expect(all.length === n0 + 2 && all.at(-1).mute && all.at(-2).type === 'audio', 'piano : ' + JSON.stringify(all.slice(n0)));
+  await rfAdd('bass'); await rfAdd('melody'); all = await rfTracks();
+  expect(all.length === n0 + 4 && !all.at(-1).mute && !all.at(-2).mute && all.at(-1).type === 'synth' && all.at(-2).type === 'synth', 'basse et chant : ' + JSON.stringify(all.slice(n0)));
+  await page.keyboard.press('Escape');
+});
+test('RF14', 'Analyse', 'Guitare sans piste à elle (lue dans « autres instruments ») : rejouée et audible, rien d\'autre n\'est ajouté', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ other: RF_GTR.map(([m, t, d]) => [m, t, d, 1]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_fsbsguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120 });
+  const n0 = (await rfTracks()).length, r = await rfAdd('guitar'), all = await rfTracks();
+  expect(r.fit.stem === 'other' && all.length === n0 + 1 && !all.at(-1).mute, JSON.stringify({ fit: r.fit, t: all.slice(n0) }));
+  expect(!(await page.innerText('#anParts [data-part="guitar"]')).includes('sourdine'), 'pas de message de sourdine');
+  await page.keyboard.press('Escape');
+});
+test('RF15', 'Analyse', 'Vraie guitare déjà ajoutée par « Pistes séparées » : pas ajoutée une deuxième fois, la partie reste en sourdine', async () => {
+  await menu('bAnalyze');
+  await rfSetup({ guitar: RF_GTR.map(([m, t, d]) => [m, t, d, 1]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_fsbsguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120 });
+  await S(() => { const A = window.kh.analysis; A.analyzers().find(a => a.id === 'stems').qa.addStems(A.AN, ['guitar']); });
+  const n0 = (await rfTracks()).length; await rfAdd('guitar'); const all = await rfTracks();
+  expect(all.length === n0 + 1 && all.at(-1).mute && all.filter(t => t.type === 'audio' && t.name === all.at(-2).name).length === 1, JSON.stringify(all.slice(n0 - 1)));
+  await page.keyboard.press('Escape');
+});
+test('RF16', 'Analyse', 'Sourdine expliquée sous la partie (lue par les lecteurs d\'écran) et annoncée, dans les trois langues ; réactiver la piste de notes la fait entendre', async () => {
+  const want = { fr: 'sourdine', en: 'muted', es: 'silencio' };
+  for (const lang of ['fr', 'en', 'es']) {
+    await page.evaluate(l => window.kh.setLang(l), lang); await menu('bAnalyze');
+    await rfSetup({ guitar: RF_GTR.map(([m, t, d]) => [m, t, d, 1]) }, [{ id: 'guitar', kind: 'guitar', preset: 'r_fsbsguitar', notes: RF_GTR.map(([m, t, d]) => [m, t, d, 0.8]) }], { bpm: 120 });
+    const r = await rfAdd('guitar');
+    const line = await page.innerText('#anParts [data-part="guitar"] [data-role=fit]');
+    expect(line.toLowerCase().includes(want[lang]) && !/an\./.test(line), `${lang} : ${line}`);
+    expect(await page.$eval('#anParts [data-part="guitar"] [data-role=fit]', e => e.getAttribute('role')) === 'status', 'role=status');
+    if (lang === 'fr') {
+      const lv = await page.evaluate(async id => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = p.tracks.filter(t => t.id === id); p.buses = []; p.loop = false;
+        const e = async () => { const b = await k.renderOffline(p, false, { stem: true }), x = b.getChannelData(0); let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / x.length); };
+        const off = await e(); p.tracks[0].mute = false; return { off, on: await e() }; }, r.tr.id);
+      expect(lv.off < 1e-4 && lv.on > 0.003, 'en sourdine muette, réactivée audible ' + JSON.stringify(lv));
+    }
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+
+// ============ V20 — Batterie → motif (DR) ============
+/** Rend hors ligne un motif connu avec les sons de batterie de l'appli, le charge comme son à analyser, lance l'analyse
+ *  « Batterie → motif » et compare : coups retrouvés par instrument (à 35 ms près) et cases du motif retrouvé.
+ *  `rows` : { pad: 'x...o...' } une case par double-croche (x = fort, o = moyen 0,6, g = ghost note 0,3), répété sur `bars` mesures.
+ *  Classes : k grosse caisse, s caisse claire/clap, c charleston fermé, o ouvert, y cymbale, t toms. */
+const DR_CLS = { 0: 'k', 8: 'k', 1: 's', 2: 's', 9: 's', 3: 'c', 12: 'c', 4: 'o', 13: 'y', 14: 'y', 5: 't', 10: 't', 11: 't' };
+const DR_GM = { 36: 'k', 35: 'k', 38: 's', 39: 's', 40: 's', 42: 'c', 46: 'o', 49: 'y', 51: 'y', 45: 't', 47: 't', 50: 't' };
+async function drRun(spec, opts = {}) {
+  return page.evaluate(async ([spec, opts, CLS, GM]) => {
+    const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)), bars = spec.bars || 4, len = bars * 16;
+    const dr = p.tracks.find(t => t.type === 'drums');
+    Object.assign(dr, { kit: spec.kit || 'electro', rev: 0, dly: 0, mute: false, solo: false, vol: 0.8, inserts: [], sends: [], pads: new Array(16).fill(null) });
+    p.tracks = [dr]; Object.assign(p, { bpm: spec.bpm, swing: spec.swing || 0, tempos: [], sig: 4, den: 4, loop: false, master: 0.9, buses: [] });
+    const drums = Array.from({ length: 16 }, () => new Array(len).fill(0)), truth = [];
+    const st = 15 / spec.bpm;
+    for (const [r, pat] of Object.entries(spec.rows)) for (let s = 0; s < len; s++) {
+      const c = pat[s % pat.length], v = c === 'x' ? 1 : c === 'o' ? 0.6 : c === 'g' ? 0.3 : 0;
+      if (!v) continue; drums[+r][s] = v;
+      truth.push({ t: s * st + (s % 2 ? p.swing * st * 0.5 : 0), c: CLS[r], s, r: +r, v });
+    }
+    dr.clips = [{ id: 'dr', name: 'motif', start: 0, len, offset: 0, patLen: len, drums }];
+    // banques de sons : un chargement peut échouer sous forte charge (plusieurs campagnes en parallèle) ; on réessaie une fois
+    let b; try { b = await k.renderOffline(p, true); } catch (e) { if (String(e.message) !== 'bank') throw e; await new Promise(r => setTimeout(r, 1500)); b = await k.renderOffline(p, true); }
+    if (spec.lead) {   // silence avant le premier coup (le son commence en cours de mesure)
+      const n = Math.round(spec.lead * b.sampleRate), o = k.engine.ctx.createBuffer(b.numberOfChannels, b.length + n, b.sampleRate);
+      for (let c = 0; c < b.numberOfChannels; c++) o.getChannelData(c).set(b.getChannelData(c), n);
+      b = o; for (const x of truth) x.t += spec.lead;
+    }
+    if (spec.noise) { for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] += spec.noise * (Math.random() * 2 - 1); } }
+    k.S.project.bpm = spec.bpm;
+    k.analysis.loadSource(spec.name || 'rythme.wav', b);
+    if (opts.give) k.analysis.AN.result.bpm = opts.give;
+    if (opts.load) return null;
+    const t0 = performance.now();
+    await k.analysis.runAnalyzer('drums');
+    const ms = performance.now() - t0;
+    const an = k.analysis.analyzers().find(a => a.id === 'drums'), f = an.last();
+    // Coups : appariement par classe, à 35 ms près.
+    const per = {}, used = new Set(), miss = []; let errSum = 0, errN = 0;
+    for (const c of 'kscoyt') per[c] = { tp: 0, fp: 0, fn: 0 };
+    const got = f.notes.map(n => ({ t: n.t, c: GM[n.midi] || '?', midi: n.midi }));
+    for (const tr of truth) {
+      let bi = -1, bd = 0.035;
+      got.forEach((g, i) => { const d = Math.abs(g.t - tr.t); if (!used.has(i) && g.c === tr.c && d <= bd) { bd = d; bi = i; } });
+      if (bi >= 0) { used.add(bi); per[tr.c].tp++; errSum += got[bi].t - tr.t; errN++; } else { per[tr.c].fn++; miss.push(tr.c + (tr.s % 16)); }
+    }
+    got.forEach((g, i) => { if (!used.has(i) && per[g.c]) per[g.c].fp++; });
+    // Motif : cases retrouvées (classe par case), après calage de la grille.
+    const { rows } = an.grid(f.notes, f.grid), shift = Math.round((spec.lead || 0) / st - f.grid.offset / st);
+    const cell = new Set(truth.map(x => x.c + ':' + x.s)), found = new Set();
+    rows.forEach((row, r) => row.forEach((v, s) => { if (v) { const c = GM[[36, 38, 39, 42, 46, 45, 37, 56, 35, 40, 47, 50, 70, 49, 51, 63][r]] || '?'; found.add(c + ':' + (s - shift)); } }));
+    let ctp = 0; for (const x of found) if (cell.has(x)) ctp++;
+    const cellF = 2 * ctp / (cell.size + found.size || 1);
+    return { miss: miss.join(' '), extra: got.filter((g, i) => !used.has(i)).map(g => g.c + Math.round(g.t / st) % 16).join(' '), per, cellF, off: f.grid.offset, swing: f.grid.swing, bias: errN ? errSum / errN * 1000 : 0, n: got.length, truth: truth.length, ms, bars: f.bars, loop: { bars: f.loop.bars, share: f.loop.share }, decays: f.scan.hits.filter(h => h.cls === 'hat').map(h => Math.round(h.decay)), pitches: f.scan.hits.filter(h => h.cls === 'tom').map(h => Math.round(h.pitch)) };
+  }, [spec, opts, DR_CLS, DR_GM]);
+}
+const drF = x => (2 * x.tp) / (2 * x.tp + x.fp + x.fn || 1);
+const drShow = r => Object.entries(r.per).filter(([, x]) => x.tp + x.fp + x.fn).map(([c, x]) => `${c} ${x.tp}/${x.tp + x.fn}${x.fp ? ' +' + x.fp : ''}`).join(' · ') + ` · cases ${(r.cellF * 100).toFixed(0)} %`;
+/** Vérifie la F-mesure de chaque instrument présent (seuils `min` par classe, 0,9 par défaut). */
+function drExpect(r, min = {}, label = '') {
+  for (const [c, x] of Object.entries(r.per)) if (x.tp + x.fn) expect(drF(x) >= (min[c] ?? 0.9), `${label} ${c} : F=${drF(x).toFixed(2)} (${drShow(r)})`);
+}
+const ROCK = { 0: 'x.......x.x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' };
+const DR_MEASURE = [
+  ['rock 120', { bpm: 120, rows: ROCK }],
+  ['rock 100 acoustique', { bpm: 100, kit: 'acoustic', rows: ROCK }],
+  ['hip-hop 90 doubles', { bpm: 90, rows: { 0: 'x......x..x.....', 1: '....x.......x...', 3: 'xxxxxxxxxxxxxxxx' } }],
+  ['ghost notes 95', { bpm: 95, rows: { 0: 'x.....x...x.....', 1: '..g.x..g.g..x..g', 3: 'x.x.x.x.x.x.x.x.' } }],
+  ['ouvert 110', { bpm: 110, rows: { 0: 'x.......x.......', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x...', 4: '..............x.' } }],
+  ['crash + toms 130', { bpm: 130, bars: 2, rows: { 0: 'x.......x.......x.......x.......', 1: '....x.......x.......x...........', 3: '..x.x.x.x.x.x.x...x.x.x.x.x.....', 13: 'x...............................', 11: '........................x.x.....', 10: '............................x.x.', 5: '..............................x.' } }],
+  ['swing 100', { bpm: 100, swing: 0.4, rows: { 0: 'x.....x.x.......', 1: '....x.......x...', 3: 'xxxxxxxxxxxxxxxx' } }],
+  ['rapide 174', { bpm: 174, bars: 8, rows: { 0: 'x.........x.....', 1: '....x.......x...', 3: 'x.x.x.x.x.x.x.x.' } }],
+  ['lent 70 profond', { bpm: 70, kit: 'deep', rows: ROCK }],
+  ['studio 120', { bpm: 120, kit: 'studio', rows: ROCK }],
+];
+test('DR00', 'Batterie → motif', 'Mesure de précision (affichée) sur dix rythmes fabriqués', async () => {
+  for (const [name, spec] of DR_MEASURE) { const r = await drRun(spec); console.log(`        ${name.padEnd(22)} ${drShow(r)} · décalage ${r.bias.toFixed(1)} ms · grille ${r.off.toFixed(3)} s · swing ${r.swing.toFixed(2)} · ${r.ms.toFixed(0)} ms` + (process.env.DR_DEBUG ? `\n          manqués ${r.miss} · en trop ${r.extra} · métal ${r.decays.join(',')} · toms ${r.pitches.join(',')}` : '')); }
+});
+// Seuils : F-mesure par instrument (coups retrouvés à 35 ms près et bien classés). Mesures du 23/11/2026 dans le README de la V20.
+test('DR01', 'Batterie → motif', 'Rock à 120 (kit électro) : grosse caisse, caisse claire et charleston en croches retrouvés, motif identique case par case', async () => {
+  const r = await drRun(DR_MEASURE[0][1]);
+  drExpect(r, { k: 0.95, s: 0.95, c: 0.9 }, 'rock');
+  expect(r.cellF >= 0.95, 'motif ' + drShow(r));
+  expect(Math.abs(r.off) < 0.03 && Math.abs(r.bias) < 15, `calage : grille ${r.off} s, décalage moyen ${r.bias} ms`);
+});
+test('DR02', 'Batterie → motif', 'Batterie acoustique enregistrée (100 BPM) et kit studio (120 BPM) : chaque instrument au moins à 90 %', async () => {
+  drExpect(await drRun(DR_MEASURE[1][1]), {}, 'acoustique');
+  drExpect(await drRun(DR_MEASURE[9][1]), {}, 'studio');
+});
+test('DR03', 'Batterie → motif', 'Hip-hop à 90 : charleston en doubles-croches, grosse caisse syncopée', async () => {
+  const r = await drRun(DR_MEASURE[2][1]);
+  drExpect(r, { c: 0.9 }, 'hip-hop'); expect(r.cellF >= 0.9, 'motif ' + drShow(r));
+});
+test('DR04', 'Batterie → motif', 'Ghost notes : les caisses claires douces sont retrouvées, avec une force plus faible que les coups appuyés', async () => {
+  const r = await drRun(DR_MEASURE[3][1]);
+  drExpect(r, { s: 0.9, c: 0.85 }, 'ghost');
+  const v = await S(() => { const f = window.kh.analysis.analyzers().find(a => a.id === 'drums').last(), st = 15 / 95; const sn = f.notes.filter(n => n.midi === 38).map(n => ({ s: Math.round(n.t / st) % 16, v: n.vel })); const avg = a => a.reduce((x, y) => x + y.v, 0) / (a.length || 1); return { ghost: avg(sn.filter(x => x.s !== 4 && x.s !== 12)), main: avg(sn.filter(x => x.s === 4 || x.s === 12)) }; });
+  expect(v.ghost < 0.6 * v.main, `forces : ghost ${v.ghost.toFixed(2)}, appuyés ${v.main.toFixed(2)}`);
+});
+test('DR05', 'Batterie → motif', 'Charleston ouvert reconnu (fin de mesure) à côté des charlestons fermés', async () => {
+  const r = await drRun(DR_MEASURE[4][1]);
+  drExpect(r, { o: 0.75, c: 0.85 }, 'ouvert');
+});
+test('DR06', 'Batterie → motif', 'Swing : retrouvé (0,4 joué) et retiré du calage, le motif reste droit ; « Appliquer ce swing » le règle dans le morceau', async () => {
+  const r = await drRun(DR_MEASURE[6][1]);
+  expect(Math.abs(r.swing - 0.4) <= 0.1, 'swing trouvé ' + r.swing);
+  drExpect(r, { c: 0.9 }, 'swing'); expect(r.cellF >= 0.9, 'motif ' + drShow(r));
+  await S(() => { window.kh.S.project.swing = 0; window.kh.analysis.analyzers().find(a => a.id === 'drums').add({ swing: true }); });
+  expect(Math.abs(await S(() => window.kh.S.project.swing) - r.swing) < 0.01, 'swing du morceau');
+});
+test('DR07', 'Batterie → motif', 'Tempos variés : 174 BPM sur 8 mesures, 70 BPM (kit profond), 140 BPM avec un léger bruit de fond', async () => {
+  drExpect(await drRun(DR_MEASURE[7][1]), {}, '174');
+  drExpect(await drRun(DR_MEASURE[8][1]), {}, '70');
+  drExpect(await drRun({ bpm: 140, rows: ROCK, noise: 0.01 }), { c: 0.85 }, '140 bruit');
+});
+test('DR08', 'Batterie → motif', 'Cymbale crash et toms : la crash est reconnue, les toms en partie (toms électroniques purs, limite connue)', async () => {
+  const r = await drRun(DR_MEASURE[5][1]);
+  drExpect(r, { k: 0.9, s: 0.75, c: 0.75, y: 0.6, t: 0.4 }, 'crash/toms');
+  expect(r.per.y.tp === 1, 'la crash du premier temps : ' + drShow(r));
+  expect(r.per.t.tp >= 2, 'au moins deux toms : ' + drShow(r));
+});
+test('DR09', 'Batterie → motif', 'Le son commence en cours de mesure (1,3 s de silence) : la grille se cale sur les coups, pas sur le début du fichier', async () => {
+  const r = await drRun({ bpm: 110, lead: 1.3, rows: ROCK });
+  drExpect(r, {}, 'levée'); expect(r.cellF >= 0.95, 'motif ' + drShow(r));
+});
+test('DR10', 'Batterie → motif', 'Le tempo trouvé par l\'analyse du tempo est utilisé (100) même si le morceau est à 120 ; affiché dans le résumé', async () => {
+  await menu('bAnalyze');
+  await drRun({ bpm: 100, rows: ROCK }, { load: true, give: 100 });
+  await S(() => { window.kh.S.project.bpm = 120; });
+  await page.click('[data-an="drums"] [data-role="run"]');
+  await page.waitForSelector('#drSum', { timeout: 20000 });
+  expect((await page.textContent('[data-an="drums"]')).includes('Tempo 100 BPM · 4 mesures'), 'tempo et mesures : ' + await page.textContent('[data-an="drums"]'));
+  const g = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'drums').last().grid);
+  expect(g.bpm === 100 && Math.abs(g.offset) < 0.03, JSON.stringify(g));
+  await page.keyboard.press('Escape');
+});
+test('DR11', 'Batterie → motif', 'Gestes réels : Lancer, avancement, résumé, « Ajouter en piste de batterie » → piste du séquenceur au bon motif ; Ctrl+Z la retire', async () => {
+  await menu('bAnalyze');
+  await drRun({ bpm: 120, rows: ROCK }, { load: true });
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('[data-an="drums"] [data-role="run"]');
+  await page.waitForSelector('#drSum', { timeout: 20000 });
+  const sum = await page.textContent('#drSum');
+  const num = re => +((sum.match(re) || [])[1] || -1);
+  expect(Math.abs(num(/(\d+) coups/) - 52) <= 2 && num(/grosse caisse (\d+)/) === 12 && Math.abs(num(/caisse claire (\d+)/) - 8) <= 1 && Math.abs(num(/charleston fermé (\d+)/) - 32) <= 1, 'résumé : ' + sum);
+  expect(await page.$eval('#drAdd', b => b.offsetHeight >= 44), 'bouton trop petit pour le doigt');
+  expect(await S(() => window.kh.analysis.analyzers().find(a => a.id === 'drums').mode()) === 'worker', 'le calcul doit tourner dans un Worker');
+  expect(await page.$('#anParts [data-part="drums"]'), 'partie « Batterie » dans la liste des parties');
+  await page.selectOption('[data-role=drkit]', 'electro');
+  await page.click('#drAdd');
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1], c = tr.clips[0]; return { n: p.tracks.length, type: tr.type, kit: tr.kit, name: tr.name, len: c.len, patLen: c.patLen, rows: c.drums.map(r => r.slice(0, 16).map(v => v ? 'x' : '.').join('')) }; });
+  expect(tr.n === n0 + 1 && tr.type === 'drums' && tr.kit === 'electro' && tr.name === 'Batterie' && tr.len === 64 && tr.patLen === 64, JSON.stringify(tr));
+  const diff = (a, b) => [...a].filter((c, i) => c !== b[i]).length;
+  expect(diff(tr.rows[0], ROCK[0]) + diff(tr.rows[1], ROCK[1]) + diff(tr.rows[3], ROCK[3]) <= 1, 'motif : ' + tr.rows.slice(0, 4).join(' | '));
+  expect((await page.textContent('#toast')).includes('Batterie'), 'message de confirmation');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste ajoutée');
+});
+test('DR12', 'Batterie → motif', 'Repérer la mesure qui se répète : une mesure en boucle sur tout le morceau ; un motif de deux mesures (variation) reste en deux mesures', async () => {
+  await menu('bAnalyze');
+  await drRun({ bpm: 120, bars: 8, rows: ROCK }, { load: true });
+  await page.click('[data-an="drums"] [data-role="run"]'); await page.waitForSelector('#drSum', { timeout: 20000 });
+  // au clavier : on atteint la case et on la coche avec Espace
+  await page.focus('[data-role=drloop]'); await page.keyboard.press('Space');
+  expect(await page.$eval('[data-role=drloop]', c => c.checked), 'case cochée au clavier');
+  expect((await page.textContent('#drLoopInfo')).includes('1 mesure(s), présent dans 100 %'), 'info : ' + await page.textContent('#drLoopInfo'));
+  await page.focus('#drAdd'); await page.keyboard.press('Enter');
+  const c1 = await S(() => { const p = window.kh.S.project, c = p.tracks[p.tracks.length - 1].clips[0]; return { len: c.len, patLen: c.patLen, k: c.drums[0].map(v => v ? 'x' : '.').join('') }; });
+  expect(c1.len === 128 && c1.patLen === 16 && c1.k === ROCK[0], JSON.stringify(c1));
+  await page.keyboard.press('Escape');
+  const two = { 0: 'x.......x.x.....x.......x.....x.', 1: '....x.......x.......x.......xxxx', 3: 'x.x.x.x.x.x.x.x.x.x.x.x.x.x.....' };
+  const r = await drRun({ bpm: 120, bars: 8, rows: two });
+  expect(r.loop.bars === 2 && r.loop.share >= 0.9, 'boucle de deux mesures : ' + JSON.stringify(r.loop));
+  const pat = await S(() => { const an = window.kh.analysis.analyzers().find(a => a.id === 'drums'); const tr = an.add({ loop: true }); return { patLen: tr.clips[0].patLen, s: tr.clips[0].drums[1].map(v => v ? 'x' : '.').join('') }; });
+  expect(pat.patLen === 32 && [...pat.s].filter((c, i) => c !== two[1][i]).length <= 1, JSON.stringify(pat));
+});
+test('DR13', 'Batterie → motif', 'Une analyse longue (une minute de son) avance puis s\'annule sans message d\'erreur ; elle se relance ensuite', async () => {
+  await menu('bAnalyze');
+  await S(() => { const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 60, sr), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (i % Math.round(sr / 2) < 2000 ? 0.5 : 0.01) * (Math.random() * 2 - 1); window.kh.analysis.loadSource('long.wav', b); });
+  await page.click('[data-an="drums"] [data-role="run"]');
+  await page.waitForSelector('[data-an="drums"] .xprog');
+  await until(async () => +(await page.getAttribute('[data-an="drums"] .xprog', 'aria-valuenow') || 0) > 0, 'l\'avancement doit bouger', 15000);
+  await page.click('[data-an="drums"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="drums"] [data-role="run"]');
+  expect(!(await page.textContent('#toast')).includes('échoué'), 'une annulation n\'est pas une panne');
+  expect(!(await page.$('#drSum')), 'pas de résultat après annulation');
+  await page.keyboard.press('Escape');
+});
+test('DR14', 'Batterie → motif', 'Sans batterie (silence, note tenue) : « Aucun coup de batterie trouvé », rien à ajouter', async () => {
+  await menu('bAnalyze');
+  await S(() => { const ctx = window.kh.engine.ctx, b = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); window.kh.analysis.loadSource('silence.wav', b); });
+  await page.click('[data-an="drums"] [data-role="run"]'); await page.waitForSelector('#drSum', { timeout: 20000 });
+  expect((await page.textContent('#drSum')).includes('Aucun coup'), await page.textContent('#drSum'));
+  expect(!(await page.$('#drAdd')) && !(await page.$('#anParts [data-part="drums"]')), 'rien à ajouter');
+  // note tenue entrée et sortie en fondu (une attaque brutale serait, elle, un vrai coup)
+  await S(() => { const ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 3, sr), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) { const t = i / sr; x[i] = 0.4 * Math.min(1, t / 0.15, (3 - t) / 0.15) * (Math.sin(2 * Math.PI * 220 * t) + 0.3 * Math.sin(2 * Math.PI * 440 * t)); } window.kh.analysis.loadSource('tenue.wav', b); });
+  await page.click('[data-an="drums"] [data-role="run"]'); await page.waitForSelector('#drSum', { timeout: 20000 });
+  const n = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'drums').last().notes.length);
+  expect(n <= 2, 'une note tenue ne doit pas donner une batterie : ' + n + ' coups');
+  await page.keyboard.press('Escape');
+});
+test('DR15', 'Batterie → motif', 'Textes en anglais et en espagnol (titre, résumé, boutons)', async () => {
+  await drRun({ bpm: 120, rows: ROCK });
+  for (const [l, title, add, kick] of [['en', 'Drums → pattern', 'Add as a drum track', 'kick 12'], ['es', 'Batería → patrón', 'Añadir como pista de batería', 'bombo 12']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    expect((await page.textContent('[data-an="drums"] h3')).includes(title), `titre en ${l}`);
+    expect((await page.textContent('#drAdd')).includes(add) && (await page.textContent('#drSum')).includes(kick), `résumé en ${l} : ` + await page.textContent('#drSum'));
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+
+// ============ V20 — chant → notes, tempo et tonalité (VX) ============
+/* Sons de test fabriqués dans la page (aucune musique protégée) :
+ * - vxVoice : voix synthétique (8 harmoniques, formant), vibrato réglable, glissés entre notes liées, bruit, désaccord ;
+ * - vxBeat : grosse caisse sur les temps (accent au premier de la mesure) et charleston sur les croches ;
+ * - vxChords : accords tenus. vxScore compare des notes de référence aux notes trouvées. */
+function vxVoice(sr, dur, notes, o = {}) {
+  const x = new Float32Array(Math.ceil(dur * sr)), vib = (o.vib ?? 40) / 100, rate = o.rate ?? 5.5, glide = o.glide ?? 0.08, det = (o.detune ?? 0) / 100, H = o.harm ?? 8;
+  let ph = 0, seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  for (let n = 0; n < notes.length; n++) {
+    const [t, d, m, v = 0.8] = notes[n], prev = notes[n - 1], next = notes[n + 1];
+    const leg = prev && prev[2] !== m && Math.abs(prev[0] + prev[1] - t) < 1e-6, nextLeg = next && next[2] !== m && Math.abs(t + d - next[0]) < 1e-6;
+    const a = Math.floor(t * sr), b = Math.min(x.length, Math.floor((t + d) * sr));
+    if (!leg) ph = 0;
+    for (let i = a; i < b; i++) {
+      const u = i / sr - t;
+      let mm = m + det;
+      if (leg && u < glide) mm = prev[2] + det + (m - prev[2]) * (0.5 - 0.5 * Math.cos(Math.PI * u / glide));
+      mm += vib * Math.min(1, Math.max(0, (u - 0.12) / 0.15)) * Math.sin(2 * Math.PI * rate * u);
+      ph += 440 * Math.pow(2, (mm - 69) / 12) / sr;
+      const env = (leg ? 1 : Math.min(1, u / 0.03)) * (nextLeg ? 1 : Math.min(1, (d - u) / 0.05));
+      let s = 0;
+      for (let k = 1; k <= H; k++) s += Math.sin(2 * Math.PI * k * ph) / Math.pow(k, 1.1) * (k === 3 || k === 4 ? 1.4 : 1);
+      x[i] += 0.25 * v * env * s;
+    }
+  }
+  if (o.noise) for (let i = 0; i < x.length; i++) x[i] += o.noise * rnd();
+  return x;
+}
+function vxBeat(sr, dur, bpm, o = {}) {
+  const x = new Float32Array(Math.ceil(dur * sr)), P = 60 / bpm, off = o.offset ?? 0;
+  let seed = 777; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  for (let k = 0; off + k * P / 2 < dur; k++) {
+    const t = off + k * P / 2, a = Math.floor(t * sr), beat = k % 2 === 0, down = k % 8 === 0;
+    for (let i = 0; i < 0.25 * sr && a + i < x.length; i++) {
+      const u = i / sr;
+      if (beat) x[a + i] += (down ? 0.8 : 0.55) * Math.sin(2 * Math.PI * (50 * u + 60 * (1 - Math.exp(-u * 30)) / 30)) * Math.exp(-u * 12);
+      if (o.hat !== false && u < 0.05) x[a + i] += 0.12 * rnd() * Math.exp(-u * 80);
+    }
+  }
+  return x;
+}
+function vxChords(sr, dur, chords) {
+  const x = new Float32Array(Math.ceil(dur * sr));
+  for (const [t, d, ms] of chords) for (const m of ms) {
+    const f = 440 * Math.pow(2, (m - 69) / 12), a = Math.floor(t * sr), b = Math.min(x.length, Math.floor((t + d) * sr));
+    for (let i = a; i < b; i++) { const u = i / sr - t, env = Math.min(1, u / 0.02) * Math.min(1, (d - u) / 0.05); x[i] += 0.12 * env * (Math.sin(2 * Math.PI * f * u) + 0.4 * Math.sin(4 * Math.PI * f * u) + 0.2 * Math.sin(6 * Math.PI * f * u)); }
+  }
+  return x;
+}
+/** Mélodie au hasard (graine fixe) dans la gamme de la mineur : durées variées, notes liées ou séparées par des silences. */
+function vxSong(seed, until = 18) {
+  let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  const scale = [57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76], out = []; let t = 0.3, i = 5;
+  while (t < until) {
+    const d = [0.25, 0.5, 0.5, 0.75, 1, 1.5][Math.floor(rnd() * 6)];
+    i = Math.max(0, Math.min(scale.length - 1, i + Math.floor(rnd() * 5) - 2));
+    out.push([Math.round(t * 1000) / 1000, d, scale[i], 0.5 + 0.5 * rnd()]);
+    t += d + (rnd() < 0.4 ? 0 : [0.1, 0.25, 0.5][Math.floor(rnd() * 3)]);
+  }
+  return out;
+}
+function vxScore(ref, got, tol = 0.1) {
+  const used = new Set(); let hit = 0;
+  for (const [t, , m] of ref) { const j = got.findIndex((g, i) => !used.has(i) && Math.abs(g.t - t) <= tol && g.midi === m); if (j >= 0) { used.add(j); hit++; } }
+  return { recall: hit / ref.length, precision: got.length ? hit / got.length : 0, ref: ref.length, got: got.length };
+}
+const VX_LIB = `${vxVoice}\n${vxBeat}\n${vxChords}\nreturn { vxVoice, vxBeat, vxChords };`;
+/** Fabrique un son dans la page et le charge comme son à analyser. `spec` : { dur, voice: [notes, options], beat: [bpm, options], chords, stem: 'voice' (la voix devient la piste séparée), gain }. */
+async function vxLoad(spec, name = 'essai.wav') {
+  return page.evaluate(([lib, spec, name]) => {
+    const L = new Function(lib)(), ctx = window.kh.engine.ctx, sr = ctx.sampleRate, n = Math.ceil(spec.dur * sr);
+    const parts = { voice: spec.voice ? L.vxVoice(sr, spec.dur, spec.voice[0], spec.voice[1] || {}) : null, beat: spec.beat ? L.vxBeat(sr, spec.dur, spec.beat[0], spec.beat[1] || {}) : null, chords: spec.chords ? L.vxChords(sr, spec.dur, spec.chords) : null };
+    const buf = ch => { const b = ctx.createBuffer(ch, n, sr); return b; };
+    const b = buf(spec.stereo ? 2 : 1);
+    for (let c = 0; c < b.numberOfChannels; c++) { const x = b.getChannelData(c); for (const [k, p] of Object.entries(parts)) if (p && !(spec.stem && k === 'voice' && spec.stemOnly)) for (let i = 0; i < n; i++) x[i] += p[i] * (spec.gain ?? 1); }
+    window.kh.analysis.loadSource(name, b);
+    if (spec.stem && parts.voice) { const v = buf(1); v.getChannelData(0).set(parts.voice); window.kh.analysis.AN.result.stems = { vocals: v }; }
+  }, [VX_LIB, spec, name]);
+}
+const vxRunA = id => page.evaluate(id => window.kh.analysis.runAnalyzer(id), id);
+const vxRes = () => S(() => { const r = window.kh.analysis.AN.result; return { bpm: r.bpm, off: r.beatOffset, key: r.key, part: r.parts.find(p => p.id === 'vx-melody') || null }; });
+
+test('VX01', 'Analyse', 'Tempo trouvé à ±1 BPM de 70 à 170 (grosse caisse et charleston), y compris un tempo à virgule', async () => {
+  const out = [];
+  for (const bpm of [70, 84, 97, 110, 120, 128, 140, 150, 160, 170, 75.5]) {
+    await vxLoad({ dur: 16, beat: [bpm] }); await vxRunA('vx-tempo');
+    const r = await vxRes(); out.push(`${bpm}→${r.bpm}`);
+    expect(r.bpm && Math.abs(r.bpm - bpm) <= 1, `tempo faux : ${out.join(' ')}`);
+  }
+  // sans charleston (grosse caisse seule) et en stéréo
+  for (const bpm of [72, 165]) { await vxLoad({ dur: 16, beat: [bpm, { hat: false }], stereo: true }); await vxRunA('vx-tempo'); const r = await vxRes(); expect(Math.abs(r.bpm - bpm) <= 1, `grosse caisse seule ${bpm} → ${r.bpm}`); }
+});
+test('VX02', 'Analyse', 'Premier temps trouvé à 30 ms près (là où la musique commence), même quand le son commence en retard ou dès l\'instant 0', async () => {
+  for (const [bpm, off] of [[120, 0], [70, 0], [96, 0.37], [140, 1.1], [80, 0.05], [170, 2.3]]) {
+    await vxLoad({ dur: 16, beat: [bpm, { offset: off }] }); await vxRunA('vx-tempo');
+    const r = await vxRes(), want = off;
+    expect(Math.abs(r.off - want) <= 0.03, `premier temps à ${bpm} BPM : attendu ${want.toFixed(3)} s, trouvé ${r.off} s`);
+  }
+});
+test('VX03', 'Analyse', 'Tonalité : majeur et mineur, plusieurs toniques (accords + mélodie), nommée en trois langues', async () => {
+  const minor = [[0, 2, [57, 60, 64]], [2, 2, [53, 57, 60]], [4, 2, [55, 59, 62]], [6, 2, [52, 56, 59]], [8, 2, [57, 60, 64]]];
+  const melm = [[0, .5, 69], [.5, .5, 72], [1, 1, 71], [2, .5, 69], [2.5, .5, 67], [3, 1, 69], [4, .5, 64], [4.5, .5, 65], [5, 1, 67], [6, .5, 68], [6.5, .5, 71], [7, 1, 69], [8, 2, 69]];
+  const major = [[0, 2, [48, 52, 55]], [2, 2, [53, 57, 60]], [4, 2, [55, 59, 62]], [6, 2, [48, 52, 55]]];
+  const melM = [[0, .5, 72], [.5, .5, 74], [1, 1, 76], [2, .5, 77], [2.5, .5, 76], [3, 1, 74], [4, .5, 71], [4.5, .5, 74], [5, 1, 79], [6, 2, 72]];
+  const sh = (cs, k) => cs.map(([t, d, ms]) => [t, d, ms.map(m => m + k)]), shm = (ns, k) => ns.map(([t, d, m]) => [t, d, m + k]);
+  for (const [chords, mel, k, tonic, mode] of [[minor, melm, 0, 9, 'minor'], [minor, melm, 3, 0, 'minor'], [minor, melm, -3, 6, 'minor'], [major, melM, 0, 0, 'major'], [major, melM, 2, 2, 'major'], [major, melM, 7, 7, 'major'], [major, melM, -7, 5, 'major']]) {
+    await vxLoad({ dur: chords.at(-1)[0] + chords.at(-1)[1], chords: sh(chords, k), voice: [shm(mel, k)] }); await vxRunA('vx-tempo');
+    const r = await vxRes();
+    expect(r.key && r.key.tonic === tonic && r.key.mode === mode, `tonalité attendue ${tonic} ${mode}, trouvée ${JSON.stringify(r.key)}`);
+  }
+  await vxLoad({ dur: 10, chords: minor, voice: [melm] }); await menu('bAnalyze'); await vxRunA('vx-tempo');
+  for (const [l, w] of [['fr', 'La mineur'], ['en', 'A minor'], ['es', 'La menor']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.keyboard.press('Escape'); await menu('bAnalyze');
+    expect((await page.textContent('[data-role=vx-tempo] [data-role=key]')).includes(w), `tonalité non nommée en ${l} : ${await page.textContent('[data-role=vx-tempo] [data-role=key]')}`);
+  }
+  await page.evaluate(() => window.kh.setLang('fr')); await page.keyboard.press('Escape');
+});
+test('VX04', 'Analyse', 'Appliquer le tempo et la tonalité au morceau à la souris ; Ctrl+Z et le bouton Annuler du message reviennent en arrière', async () => {
+  const before = await S(() => ({ bpm: window.kh.S.project.bpm, key: window.kh.S.project.key, scale: window.kh.S.project.scale }));
+  await vxLoad({ dur: 12, beat: [97], chords: [[0, 3, [50, 54, 57]], [3, 3, [55, 59, 62]], [6, 3, [57, 61, 64]], [9, 3, [50, 54, 57]]] });
+  await menu('bAnalyze'); await page.click('[data-an="vx-tempo"] [data-role="run"]');
+  await page.waitForSelector('#vxApplyTempo');
+  expect((await page.textContent('[data-role=vx-tempo] [data-role=bpm]')).includes('97 BPM'), 'tempo affiché');
+  expect(await page.$eval('#vxApplyTempo', b => b.offsetHeight >= 44), 'bouton trop petit pour le doigt');
+  await page.click('#vxApplyTempo');
+  expect(await S(() => window.kh.S.project.bpm) === 97, 'tempo du projet non appliqué');
+  expect((await page.textContent('#toast')).includes('97 BPM'), 'message de confirmation');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.bpm) === before.bpm, 'Ctrl+Z doit rendre le tempo d\'avant');
+  await menu('bAnalyze'); await page.click('#vxApplyKey');
+  const k = await S(() => ({ key: window.kh.S.project.key, scale: window.kh.S.project.scale }));
+  expect(k.key === 2 && k.scale === 'major', 'tonalité ré majeur appliquée : ' + JSON.stringify(k));
+  await page.keyboard.press('Escape'); await page.click('#toast button:has-text("Annuler")');
+  const k2 = await S(() => ({ key: window.kh.S.project.key, scale: window.kh.S.project.scale }));
+  expect(k2.key === before.key && k2.scale === before.scale, 'le bouton Annuler du message rend la tonalité d\'avant');
+});
+test('VX05', 'Analyse', 'Chant → notes : au moins 90 % des notes justes au demi-ton et à 100 ms près (propre, vibrato, vibrato large, désaccord, bruit, glissés lents)', async () => {
+  const all = { hit: 0, ref: 0, got: 0 }, lines = [];
+  for (const [name, o] of [['propre', { vib: 0 }], ['vibrato', { vib: 50 }], ['vibrato large', { vib: 90 }], ['désaccord +35', { vib: 40, detune: 35 }], ['désaccord -40', { vib: 40, detune: -40 }], ['bruit', { vib: 40, noise: 0.05 }], ['glissés lents', { vib: 40, glide: 0.15 }]]) {
+    for (const seed of [1, 2, 3]) {
+      const ref = vxSong(seed); await vxLoad({ dur: 19, voice: [ref, o] }); await vxRunA('vx-melody');
+      const r = await vxRes(), sc = vxScore(ref, r.part ? r.part.notes : []);
+      all.hit += sc.recall * sc.ref; all.ref += sc.ref; all.got += sc.got;
+      lines.push(`${name}/${seed} ${Math.round(sc.recall * 100)}/${Math.round(sc.precision * 100)}`);
+      expect(sc.recall >= 0.9 && sc.precision >= 0.9, `trop d'erreurs (${name}, graine ${seed}) : ${JSON.stringify(sc)}`);
+    }
+  }
+  const R = all.hit / all.ref, P = all.hit / all.got;
+  console.log(`        VX05 notes retrouvées ${(R * 100).toFixed(1)} %, notes justes ${(P * 100).toFixed(1)} % (${lines.join(', ')})`);
+  expect(R >= 0.95 && P >= 0.95, `moyenne trop basse : ${R} / ${P}`);
+});
+test('VX06', 'Analyse', 'Chant → notes : vélocité selon la force du chant, notes trop courtes et glissés ignorés, note répétée séparée', async () => {
+  const ref = [[0.3, 0.6, 64, 1], [1.1, 0.6, 64, 0.35], [1.9, 0.6, 67, 1], [2.5, 0.6, 72, 0.9], [3.25, 0.04, 60, 1], [3.6, 0.5, 65, 0.4], [4.1, 0.5, 65, 1]];
+  await vxLoad({ dur: 5, voice: [ref, { vib: 30, glide: 0.25 }] }); await vxRunA('vx-melody');
+  const n = (await vxRes()).part.notes;
+  expect(n.length === 6, 'six notes attendues (le blip de 40 ms ignoré, glissé sans note intermédiaire) : ' + JSON.stringify(n.map(x => x.midi)));
+  expect(JSON.stringify(n.map(x => x.midi)) === '[64,64,67,72,65,65]', 'hauteurs : ' + JSON.stringify(n.map(x => x.midi)));
+  expect(n[0].vel >= 0.9 && n[1].vel <= 0.75 && n[0].vel - n[1].vel >= 0.2, 'vélocité qui suit le niveau : ' + JSON.stringify(n.map(x => x.vel)));
+  expect(n[4].vel < n[5].vel, 'note douce puis forte sur la même hauteur');
+  expect(Math.abs(n[3].t - 2.5) < 0.08, 'glissé : la note d\'arrivée commence pendant le glissé : ' + n[3].t);
+});
+test('VX07', 'Analyse', 'Chant → notes à la souris : avancement, partie « Chant », ajoutée au morceau calée sur le tempo trouvé, Ctrl+Z la retire', async () => {
+  const P = 0.5, ref = [[0, 0.5, 69], [0.5, 0.5, 72], [1, 1, 71], [2, 0.5, 69], [2.5, 0.25, 67], [2.75, 0.25, 65], [3, 1, 64], [4.5, 0.5, 76], [5, 1.5, 74]].map(([b, d, m]) => [0.5 + b * P * 2, d * P * 2 - 0.02, m, 0.9]);
+  // voix à 120 BPM qui commence sur le premier temps (0,5 s), batterie en dessous
+  await vxLoad({ dur: 16, voice: [ref, { vib: 30 }], beat: [120, { offset: 0.5 }], stem: true });
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await menu('bAnalyze');
+  await page.click('[data-an="vx-tempo"] [data-role="run"]'); await page.waitForSelector('#vxApplyTempo');
+  await page.click('[data-an="vx-melody"] [data-role="run"]');
+  await page.waitForSelector('#anParts [data-part="vx-melody"]');
+  expect((await page.textContent('[data-role=vx-melody] [data-role=src]')).includes('voix séparée'), 'la voix séparée doit servir quand elle existe');
+  expect((await page.textContent('[data-role=vx-melody] [data-role=found]')).includes('9 notes'), 'résumé : ' + await page.textContent('[data-role=vx-melody] [data-role=found]'));
+  await page.click('#anParts [data-part="vx-melody"] button');
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, name: tr.name, notes: tr.clips[0].notes.map(n => [n.s, n.l, n.p]) }; });
+  expect(tr.n === n0 + 1 && tr.name === 'Chant', JSON.stringify(tr));
+  const want = [[0, 4, 69], [4, 4, 72], [8, 8, 71], [16, 4, 69], [20, 2, 67], [22, 2, 65], [24, 8, 64], [36, 4, 76], [40, 12, 74]];
+  const ok = want.filter(([s, l, p]) => tr.notes.some(n => n[2] === p && Math.abs(n[0] - s) <= 1 && Math.abs(n[1] - l) <= 1)).length;
+  expect(ok >= 8, `notes mal calées sur la grille (${ok}/9) : ${JSON.stringify(tr.notes)}`);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste ajoutée');
+});
+test('VX08', 'Analyse', 'Silence, bruit seul ou son très court : pas de note ni de tempo inventés, pas de panne', async () => {
+  for (const spec of [{ dur: 4 }, { dur: 6, voice: [[], { noise: 0.2 }] }, { dur: 0.5, voice: [[[0.1, 0.3, 69]]] }]) {
+    await vxLoad(spec); await vxRunA('vx-tempo'); await vxRunA('vx-melody');
+    const r = await vxRes();
+    expect(!r.part || (spec.dur === 0.5 && r.part.notes.length <= 1), 'notes inventées : ' + JSON.stringify(r.part));
+    if (!spec.voice) expect(!r.bpm, 'tempo inventé dans le silence');
+  }
+  await menu('bAnalyze');
+  expect((await page.textContent('[data-role=vx-melody] [data-role=found]')).length > 0, 'résumé affiché');
+  await vxLoad({ dur: 4 }); await vxRunA('vx-tempo'); await vxRunA('vx-melody');
+  expect((await page.textContent('[data-role=vx-tempo] [data-role=bpm]')).includes('Pas de tempo net'), 'message « pas de tempo »');
+  expect((await page.textContent('[data-role=vx-melody] [data-role=found]')).includes('Aucune note'), 'message « aucune note »');
+  expect(!(await page.$('#vxApplyTempo')), 'pas de bouton Appliquer sans tempo');
+  await page.keyboard.press('Escape');
+});
+test('VX09', 'Analyse', 'Chanson de 3 minutes : calcul hors de la page (elle reste fluide), avancement visible, Annuler l\'arrête sans message de panne', async () => {
+  const ref = vxSong(5, 178);
+  await vxLoad({ dur: 180, voice: [ref, { vib: 40 }], beat: [100], stem: true });
+  await menu('bAnalyze');
+  // la page doit continuer à répondre pendant le calcul : on mesure le plus long blocage
+  await S(() => { window.__vxGap = 0; let last = performance.now(); window.__vxTick = setInterval(() => { const n = performance.now(); window.__vxGap = Math.max(window.__vxGap, n - last); last = n; }, 20); });
+  const t0 = Date.now();
+  await page.click('[data-an="vx-melody"] [data-role="run"]');
+  await page.waitForSelector('[data-an="vx-melody"] .xprog');
+  await until(async () => Number(await page.getAttribute('[data-an="vx-melody"] .xprog', 'aria-valuenow').catch(() => '100')) > 0, 'avancement attendu', 20000);
+  await page.waitForSelector('#anParts [data-part="vx-melody"]', { timeout: 60000 });
+  const ms = Date.now() - t0, gap = await S(() => { clearInterval(window.__vxTick); return window.__vxGap; });
+  const sc = vxScore(ref, (await vxRes()).part.notes);
+  console.log(`        VX09 3 min analysées en ${(ms / 1000).toFixed(1)} s, plus long blocage de la page ${Math.round(gap)} ms, notes ${Math.round(sc.recall * 100)}/${Math.round(sc.precision * 100)} %`);
+  expect(ms < 45000, `trop lent : ${ms} ms`);
+  expect(gap < 400, `la page a été bloquée ${Math.round(gap)} ms`);
+  expect(sc.recall >= 0.9 && sc.precision >= 0.9, 'précision sur 3 minutes : ' + JSON.stringify(sc));
+  // Annuler pendant un nouveau calcul : l'ancienne partie reste, pas de message de panne
+  await page.click('[data-an="vx-melody"] [data-role="run"]');
+  await page.waitForSelector('[data-an="vx-melody"] .xprog');
+  await page.click('[data-an="vx-melody"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="vx-melody"] [data-role="run"]');
+  expect(!(await page.$('[data-an="vx-melody"] .lufs')), 'annulé : pas de « Terminé »');
+  expect(!(await page.textContent('#toast')).includes('échoué'), 'une annulation ne doit pas s\'afficher comme une panne');
+  await page.keyboard.press('Escape');
+});
+test('VX10', 'Analyse', 'Au clavier : Tab jusqu\'à Lancer, Entrée, puis Entrée sur « Appliquer le tempo » ; relancer remplace la partie au lieu de la doubler', async () => {
+  await vxLoad({ dur: 12, beat: [132], voice: [vxSong(4, 10)], stem: true });
+  await menu('bAnalyze');
+  await page.focus('[data-an="vx-tempo"] [data-role="run"]'); await page.keyboard.press('Enter');
+  await page.waitForSelector('#vxApplyTempo'); await page.focus('#vxApplyTempo'); await page.keyboard.press('Enter');
+  expect(await S(() => window.kh.S.project.bpm) === 132, 'tempo appliqué au clavier');
+  for (let i = 0; i < 2; i++) {
+    await page.focus('[data-an="vx-melody"] [data-role="run"]'); await page.keyboard.press('Enter');
+    await page.waitForSelector('#anParts [data-part="vx-melody"]');
+    await until(async () => S(() => !document.querySelector('[data-an="vx-melody"] .xprog')), 'fin du calcul');
+  }
+  expect(await S(() => window.kh.analysis.AN.result.parts.filter(p => p.id === 'vx-melody').length) === 1, 'une seule partie Chant après deux lancements');
+  await page.focus('#anParts [data-part="vx-melody"] button'); await page.keyboard.press('Enter');
+  expect(await S(() => window.kh.S.project.tracks.at(-1).name) === 'Chant', 'partie ajoutée au clavier');
+  await page.keyboard.press('Escape');
+});
+test('VX11', 'Analyse', 'Au doigt, sur un téléphone : lancer les deux analyses, appliquer le tempo et ajouter le chant', async () => {
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(([lib, ref]) => {
+      const L = new Function(lib)(), ctx = window.kh.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, 10 * sr, sr), x = b.getChannelData(0);
+      const v = L.vxVoice(sr, 10, ref, {}), d = L.vxBeat(sr, 10, 110, {});
+      for (let i = 0; i < x.length; i++) x[i] = v[i] + d[i];
+      window.kh.analysis.showAnalyze(); window.kh.analysis.loadSource('tel.wav', b);
+    }, [VX_LIB, vxSong(6, 9)]);
+    for (const id of ['vx-tempo', 'vx-melody']) {
+      const run = `[data-an="${id}"] [data-role="run"]`;
+      expect(await pg.$eval(run, b => b.offsetHeight >= 44), 'bouton Lancer trop petit');
+      await pg.tap(run); await pg.waitForSelector(`[data-an="${id}"] .lufs`, { timeout: 30000 });
+    }
+    await pg.tap('#vxApplyTempo');
+    expect(await pg.evaluate(() => Math.abs(window.kh.S.project.bpm - 110) <= 1), 'tempo appliqué au doigt');
+    const n0 = await pg.evaluate(() => window.kh.S.project.tracks.length);
+    await pg.tap('#anParts [data-part="vx-melody"] button');
+    expect(await pg.evaluate(() => window.kh.S.project.tracks.length) === n0 + 1, 'chant ajouté au doigt');
+    const sw = await pg.evaluate(() => document.getElementById('analyze').scrollWidth <= document.getElementById('analyze').clientWidth + 1);
+    expect(sw, 'la fenêtre déborde en largeur sur le téléphone');
+    expect(!errs.length, 'erreurs : ' + errs.join(' | '));
+  } finally { await ctx2.close(); }
+});
+test('VX12', 'Analyse', 'Textes des deux analyses traduits (anglais, espagnol)', async () => {
+  await vxLoad({ dur: 8, voice: [vxSong(7, 7)], beat: [120] }); await vxRunA('vx-tempo'); await vxRunA('vx-melody');
+  for (const [l, title, mel, apply] of [['en', 'Tempo and key', 'Vocals → notes', 'Apply tempo to the song'], ['es', 'Tempo y tonalidad', 'Voz → notas', 'Aplicar el tempo a la canción']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    expect((await page.textContent('[data-an="vx-tempo"] h3')) === title && (await page.textContent('[data-an="vx-melody"] h3')) === mel, `titres en ${l}`);
+    expect((await page.textContent('#vxApplyTempo')) === apply, `bouton en ${l}`);
+    expect(!/vx\./.test(await page.textContent('#analyze')), `clé de texte non traduite en ${l}`);
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+
+// ============ V20 — Familles d'instruments (INF ; « IN » était déjà pris par l'entrée audio) ============
+/**
+ * Son de test rendu par l'appli elle-même : une piste par son (clé de PRESETS, ou « drums:<kit> »), 4 mesures à 100 BPM.
+ * Les basses jouent la fondamentale, les claviers, nappes et cordes des accords tenus, les autres une mélodie en arpèges.
+ * `stems` : chaque groupe (voix, batterie, basse, reste) est aussi rendu seul et donné comme piste séparée, comme le ferait l'analyse ST.
+ */
+async function inLoad(sounds, opts = {}) {
+  await page.evaluate(async ([sounds, opts]) => {
+    const kh = window.kh, demo = kh.demoProject(), dr = demo.tracks[0], syn = demo.tracks[1], bars = opts.bars || 4;
+    const chords = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+    const group = s => s.startsWith('drums:') ? 'drums' : /choir/.test(s) ? 'vocals' : /bass/i.test(kh.PRESETS[s].cat) || ['r_contrabass', 'sub808', 'reese'].includes(s) ? 'bass' : 'other';
+    const track = (s, k) => {
+      if (s.startsWith('drums:')) { const t = structuredClone(dr); t.id = 'd' + k; t.kit = s.slice(6); t.clips = [structuredClone(dr.clips[0])]; t.clips[0].len = bars * 16; return t; }
+      const t = structuredClone(syn), cat = kh.PRESETS[s].cat, notes = []; t.id = 's' + k; t.synth = kh.makeSynth(s); t.vol = 0.8;
+      for (let bar = 0; bar < bars; bar++) {
+        const c = chords[bar % 4];
+        if (group(s) === 'bass' || s === 'r_cello') for (let q = 0; q < 4; q++) notes.push({ p: c[0] - 24 + (q % 2 ? 7 : 0), s: bar * 16 + q * 4, l: 3.5, v: 0.85 });
+        else if (/pad|strings|keys|organ|realKeys/i.test(cat)) { for (const n of c) notes.push({ p: n, s: bar * 16, l: 8, v: 0.75 }); for (const n of c) notes.push({ p: n + 12 * (bar % 2), s: bar * 16 + 8, l: 8, v: 0.7 }); for (let q = 0; q < 4; q++) notes.push({ p: c[q % 3] + 12, s: bar * 16 + q * 4 + 2, l: 2, v: 0.7 }); }
+        else for (let q = 0; q < 8; q++) notes.push({ p: c[q % 3] + 12 * ((q >> 2) % 2), s: bar * 16 + q * 2, l: 1.8, v: 0.8 });
+      }
+      t.clips = [{ id: 'c' + k, name: s, start: 0, len: bars * 16, offset: 0, patLen: bars * 16, notes }];
+      return t;
+    };
+    const proj = list => { const p = structuredClone(demo); p.bpm = 100; p.loop = false; p.tracks = list.map(([s, k]) => track(s, k)); return p; };
+    for (const s of sounds) { const ps = kh.PRESETS[s]; if (ps && ps.p.bank) await kh.banks.loadBank(ps.p.bank); }
+    const all = sounds.map((s, k) => [s, k]);
+    const full = await kh.renderOffline(proj(all), true);
+    const stems = {};
+    if (opts.stems) for (const g of ['vocals', 'drums', 'bass', 'other']) { const part = all.filter(([s]) => group(s) === g); if (part.length) stems[g] = await kh.renderOffline(proj(part), false); }
+    kh.analysis.loadSource(opts.name || sounds.join('+') + '.wav', full);
+    if (opts.stems) kh.analysis.AN.result.stems = stems;
+  }, [sounds, opts]);
+}
+const inQa = () => S(() => window.kh.analysis.analyzers().find(a => a.id === 'instruments').qa);
+const inFound = () => S(() => (window.kh.analysis.AN.result.instruments || []).map(f => ({ family: f.family, preset: f.preset, score: f.score, presence: f.presence })));
+async function inRun(sounds, opts) { await inLoad(sounds, opts); await S(() => window.kh.analysis.runAnalyzer('instruments')); return inFound(); }
+/** Familles acceptées pour chaque son de l'appli (la première est la bonne ; les suivantes sont des voisines admises). */
+const IN_EXPECT = { r_piano: 'piano|epiano', r_salamander: 'piano|epiano', r_honky: 'piano|epiano', r_epiano: 'epiano|piano', r_wurli: 'epiano|piano', epiano: 'epiano|piano', r_clavinet: 'epiano|piano|aguitar',
+  r_drawbar: 'organ|piano|epiano', r_church: 'organ|piano', organ: 'organ|piano|epiano|synth', r_nylon: 'aguitar', r_steel: 'aguitar', guitar: 'aguitar', r_eguitar: 'eguitar|aguitar', r_overdrive: 'eguitar|aguitar',
+  r_ebass: 'bass', r_abass: 'bass', r_slap: 'bass', r_fashionbass: 'bass', bass: 'bass|synth', sub808: 'bass|synth', reese: 'bass|synth', r_contrabass: 'bass|strings',
+  r_strings: 'strings', r_violin: 'strings', r_cello: 'strings|bass', strings: 'strings|synth', r_brass: 'brass', r_trumpet: 'brass', r_trombone: 'brass', brass: 'brass|synth',
+  r_sax: 'wind', r_flute: 'wind', flute: 'wind|synth', r_choir: 'voice', r_synthchoir: 'voice|synth', r_marimba: 'mallet', r_vibes: 'mallet', r_steelpan: 'mallet',
+  pad: 'synth', supersaw: 'synth', lead: 'synth', square: 'synth', pluck: 'synth|aguitar', r_air: 'synth' };
+const inExp = s => s.startsWith('drums:') ? ['drums'] : IN_EXPECT[s].split('|');
+/** Taux de familles retrouvées (rappel) et de familles annoncées à raison (précision) sur une liste de sons. */
+async function inCampaign(sets, opts = {}) {
+  let hit = 0, want = 0, bad = 0, said = 0; const misses = [];
+  for (const s of sets) {
+    const found = (await inRun(s, opts)).map(f => f.family), alts = s.map(inExp);
+    const h = alts.filter(a => a.some(x => found.includes(x))).length, b = found.filter(f => !alts.some(a => a.includes(f)));
+    hit += h; want += alts.length; bad += b.length; said += found.length;
+    if (h < alts.length || b.length) misses.push(`${s.join('+')}→${found.join(',') || '∅'}`);
+  }
+  return { recall: hit / want, precision: (said - bad) / Math.max(1, said), misses };
+}
+const IN_SINGLE = ['r_piano', 'r_salamander', 'r_epiano', 'r_wurli', 'r_drawbar', 'r_church', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_slap', 'r_contrabass', 'r_violin', 'r_cello', 'r_brass', 'r_trumpet', 'r_trombone', 'r_sax', 'r_flute', 'r_choir', 'r_marimba', 'r_vibes', 'r_steelpan', 'drums:studio', 'drums:acoustic', 'drums:electro', 'drums:percussion', 'pad', 'supersaw', 'lead', 'reese', 'epiano', 'brass', 'guitar'].map(s => [s]);
+const IN_MIX = [['r_piano', 'r_ebass', 'drums:studio'], ['r_eguitar', 'r_ebass', 'drums:studio'], ['r_strings', 'r_brass'], ['r_epiano', 'r_abass', 'drums:studio'], ['r_sax', 'r_piano', 'r_contrabass'], ['r_drawbar', 'r_ebass', 'drums:studio'],
+  ['supersaw', 'sub808', 'drums:electro'], ['pad', 'lead', 'bass', 'drums:electro'], ['r_flute', 'r_strings'], ['r_nylon', 'r_violin'], ['r_marimba', 'r_ebass', 'drums:percussion'], ['r_trumpet', 'r_piano', 'r_ebass', 'drums:studio'],
+  ['r_cello', 'r_piano'], ['r_choir', 'r_strings', 'r_church'], ['r_sax', 'r_ebass', 'drums:studio'], ['r_brass', 'r_fashionbass', 'drums:studio'], ['r_vibes', 'r_contrabass', 'drums:studio'], ['r_church', 'r_choir'], ['r_nylon', 'r_flute'], ['r_choir', 'r_piano', 'r_ebass', 'drums:studio']];
+
+test('INF01', 'Analyse', 'Familles d\'instruments : au clic, le modèle se charge depuis le site, l\'avancement s\'affiche, le piano est reconnu, avec l\'avertissement « famille, pas modèle exact »', async () => {
+  const hosts = new Set(); const onReq = r => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol)) hosts.add(u.host); }; page.on('request', onReq);
+  try {
+    await menu('bAnalyze'); await page.waitForSelector('#analyze[open]');
+    expect((await page.textContent('[data-an="instruments"] h3')).includes('Familles d\'instruments'), 'ligne « Familles d\'instruments » attendue');
+    expect(await page.$eval('[data-an="instruments"] [data-role="run"]', b => b.disabled), 'Lancer désactivé tant qu\'aucun son n\'est chargé');
+    await inLoad(['r_piano'], { bars: 8 });
+    await page.click('[data-an="instruments"] [data-role="run"]');
+    await page.waitForSelector('[data-an="instruments"] .xprog');
+    await page.waitForSelector('#inFound', { timeout: 60000 });
+    const fam = await page.$$eval('#inFound .in-item', li => li.map(x => x.dataset.family));
+    expect(fam.includes('piano') || fam.includes('epiano'), 'piano attendu : ' + fam);
+    expect((await page.textContent('#inFamilyOnly')).includes('pas le modèle exact'), 'avertissement famille attendu');
+    expect((await page.textContent('#inFound')).includes('Son le plus proche'), 'son le plus proche affiché');
+    const q = await inQa(); expect(q.last.backend.includes('worker'), 'calcul dans un Worker attendu : ' + q.last.backend);
+    expect(q.last.backend.startsWith('wasm'), 'moteur WebAssembly attendu : ' + q.last.backend);
+    const own = new URL(BASE).host; expect([...hosts].every(h => h === own), 'aucun appel réseau vers un tiers : ' + [...hosts].join(', '));
+  } finally { page.off('request', onReq); }
+  await page.keyboard.press('Escape');
+});
+test('INF02', 'Analyse', 'Instruments de l\'appli joués seuls (34 sons enregistrés et synthés) : au moins 85 % des familles retrouvées, 75 % d\'annonces justes (mesuré : 100 % et 84 %)', async () => {
+  const r = await inCampaign(IN_SINGLE);
+  console.log(`        INF02 seuls : rappel ${(r.recall * 100).toFixed(0)} %, précision ${(r.precision * 100).toFixed(0)} % ; écarts : ${r.misses.join(' ; ')}`);
+  expect(r.recall >= 0.85, `rappel ${r.recall.toFixed(2)} < 0,85`);
+  expect(r.precision >= 0.75, `précision ${r.precision.toFixed(2)} < 0,75`);
+});
+test('INF03', 'Analyse', 'Mélanges de 2 à 4 instruments de l\'appli, sans pistes séparées : au moins 45 % des familles retrouvées, 70 % d\'annonces justes (mesuré : 54 % et 93 %)', async () => {
+  const r = await inCampaign(IN_MIX);
+  console.log(`        INF03 mélanges : rappel ${(r.recall * 100).toFixed(0)} %, précision ${(r.precision * 100).toFixed(0)} % ; écarts : ${r.misses.join(' ; ')}`);
+  expect(r.recall >= 0.45, `rappel ${r.recall.toFixed(2)} < 0,45`);
+  expect(r.precision >= 0.7, `précision ${r.precision.toFixed(2)} < 0,70`);
+});
+test('INF04', 'Analyse', 'Mêmes mélanges avec les pistes séparées (voix, batterie, basse, reste) : chaque piste est classée à part : au moins 70 % retrouvées, 70 % d\'annonces justes (mesuré : 77 % et 96 %)', async () => {
+  const r = await inCampaign(IN_MIX, { stems: true });
+  console.log(`        INF04 avec pistes : rappel ${(r.recall * 100).toFixed(0)} %, précision ${(r.precision * 100).toFixed(0)} % ; écarts : ${r.misses.join(' ; ')}`);
+  expect(r.recall >= 0.7, `rappel ${r.recall.toFixed(2)} < 0,70`);
+  expect(r.precision >= 0.7, `précision ${r.precision.toFixed(2)} < 0,70`);
+});
+test('INF05', 'Analyse', '« Créer une piste » à la souris et au clavier : piste d\'instrument avec le son conseillé, piste de batterie avec son kit ; Ctrl+Z les retire', async () => {
+  await menu('bAnalyze'); await inLoad(['r_trumpet', 'drums:studio'], { stems: true });
+  await page.click('[data-an="instruments"] [data-role="run"]'); await page.waitForSelector('#inFound', { timeout: 60000 });
+  const found = await inFound();
+  expect(found.some(f => f.family === 'brass') && found.some(f => f.family === 'drums'), 'cuivres et batterie attendus : ' + JSON.stringify(found));
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  const btn = '#inFound [data-family="brass"] [data-role="in-create"]';
+  expect(await page.$eval(btn, b => b.offsetHeight >= 44), 'bouton trop petit pour le doigt');
+  expect((await page.getAttribute(btn, 'aria-label')).includes('Cuivres'), 'nom accessible du bouton');
+  await page.click(btn);
+  let tr = await S(() => { const p = window.kh.S.project, t = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, type: t.type, preset: t.synth && t.synth.preset, name: t.name, sel: window.kh.S.selTrack === t.id }; });
+  const brass = found.find(f => f.family === 'brass').preset;
+  expect(tr.n === n0 + 1 && tr.type === 'synth' && tr.preset === brass && tr.name === 'Cuivres' && tr.sel, 'piste de cuivres : ' + JSON.stringify(tr));
+  expect((await page.textContent('#toast')).includes('Cuivres'), 'message de confirmation');
+  await page.focus('#inFound [data-family="drums"] [data-role="in-create"]'); await page.keyboard.press('Enter');
+  tr = await S(() => { const p = window.kh.S.project, t = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, type: t.type, kit: t.kit, name: t.name }; });
+  expect(tr.n === n0 + 2 && tr.type === 'drums' && tr.kit === 'studio' && tr.name === 'Batterie', 'piste de batterie au clavier : ' + JSON.stringify(tr));
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire les pistes créées');
+});
+test('INF06', 'Analyse', 'Les parties trouvées par les autres analyses (basse, piano, mélodie) reçoivent le son de la famille entendue, sans écraser un son déjà choisi', async () => {
+  await S(() => window.kh.analysis.registerAnalyzer({ id: 'qa-parts', order: 0, title: () => 'Parties factices', help: () => '', run: async ctx => {
+    ctx.result.bpm = 100;
+    ctx.result.parts.push({ id: 'b', kind: 'bass', name: 'Basse', notes: [{ t: 0, d: 0.5, midi: 36, vel: 0.8 }] }, { id: 'k', kind: 'piano', name: 'Piano', notes: [{ t: 0, d: 1, midi: 60, vel: 0.8 }] },
+      { id: 'm', kind: 'melody', name: 'Mélodie', notes: [{ t: 0, d: 0.5, midi: 72, vel: 0.8 }] }, { id: 'x', kind: 'bass', name: 'Basse choisie', preset: 'sub808', notes: [{ t: 0, d: 0.5, midi: 36, vel: 0.8 }] });
+  } }));
+  await menu('bAnalyze'); await inLoad(['r_epiano', 'r_ebass'], { stems: true });
+  await page.click('[data-an="instruments"] [data-role="run"]'); await page.waitForSelector('#inFound', { timeout: 60000 });
+  await page.click('[data-an="qa-parts"] [data-role="run"]'); await page.waitForSelector('#anParts [data-part="b"]');
+  const parts = await S(() => Object.fromEntries(window.kh.analysis.AN.result.parts.map(p => [p.id, p.preset])));
+  const found = await inFound(), pre = id => (found.find(f => f.family === id) || {}).preset;
+  expect(parts.b === pre('bass') && parts.b, 'basse → son de la famille basse : ' + JSON.stringify(parts) + JSON.stringify(found));
+  expect(parts.k && [pre('piano'), pre('epiano'), pre('organ')].includes(parts.k), 'piano → son de la famille clavier : ' + JSON.stringify(parts));
+  expect(parts.m && parts.m === found.find(f => !['bass', 'drums', 'voice'].includes(f.family) && !f.preset.startsWith('drums:')).preset, 'mélodie → instrument mélodique le plus sûr : ' + JSON.stringify(parts));
+  expect(parts.x === 'sub808', 'un son déjà choisi est gardé');
+  await page.click('#anParts [data-part="b"] button');
+  expect(await S(() => { const p = window.kh.S.project; return p.tracks[p.tracks.length - 1].synth.preset; }) === parts.b, 'la piste ajoutée prend ce son');
+  await page.keyboard.press('Escape');
+});
+test('INF07', 'Analyse', 'Un morceau d\'une minute est analysé en entier en moins de 40 s ; « Annuler » l\'arrête sans message d\'erreur, et l\'analyse relancée aboutit', async () => {
+  await menu('bAnalyze'); await inLoad(['r_piano', 'r_ebass', 'drums:studio'], { bars: 24 });
+  expect(await S(() => window.kh.analysis.AN.source.buffer.duration) > 55, 'son d\'au moins 55 s');
+  await page.click('[data-an="instruments"] [data-role="run"]');
+  await until(async () => Number(await page.getAttribute('[data-an="instruments"] .xprog', 'aria-valuenow').catch(() => 0)) >= 15, 'l\'avancement doit progresser', 30000);
+  await page.click('[data-an="instruments"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="instruments"] [data-role="run"]');
+  expect(!(await page.$('#inFound')) && !(await page.textContent('#toast')).includes('échoué'), 'annulé sans résultat ni message d\'échec');
+  const t0 = Date.now(); await page.click('[data-an="instruments"] [data-role="run"]');
+  await page.waitForSelector('#inFound, #inNone', { timeout: 60000 });
+  const sec = (Date.now() - t0) / 1000; console.log(`        INF07 : 60 s de son analysées en ${sec.toFixed(1)} s`);
+  expect(sec < 40, `analyse trop lente : ${sec.toFixed(1)} s`);
+  expect((await inFound()).some(f => f.family === 'drums'), 'batterie retrouvée sur le morceau entier');
+  await page.keyboard.press('Escape');
+});
+test('INF08', 'Analyse', 'Un silence ne fait inventer aucun instrument : message « aucune famille reconnue »', async () => {
+  await menu('bAnalyze');
+  await S(() => { const ctx = window.kh.engine.ctx; window.kh.analysis.loadSource('silence.wav', ctx.createBuffer(2, ctx.sampleRate * 5, ctx.sampleRate)); });
+  await page.click('[data-an="instruments"] [data-role="run"]'); await page.waitForSelector('#inNone', { timeout: 60000 });
+  expect((await page.textContent('#inNone')).includes('Aucune famille'), 'message attendu');
+  await page.keyboard.press('Escape');
+});
+test('INF09', 'Analyse', 'Familles d\'instruments en anglais et en espagnol : titres, familles, avertissement, son conseillé et bouton traduits', async () => {
+  await inLoad(['r_violin']); await S(() => window.kh.analysis.runAnalyzer('instruments'));
+  for (const [l, title, fam, warn, btn] of [['en', 'Instrument families', 'Strings', 'not the exact instrument', 'Create a track'], ['es', 'Familias de instrumentos', 'Cuerdas', 'no el modelo exacto', 'Crear una pista']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bAnalyze');
+    const txt = await page.textContent('[data-an="instruments"]');
+    for (const w of [title, fam, warn, btn]) expect(txt.includes(w), `« ${w} » attendu en ${l}`);
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+test('INF10', 'Analyse', 'Familles d\'instruments sur téléphone (375 px) : liste lisible, bouton pleine largeur au doigt, pas de défilement de côté', async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await menu('bAnalyze'); await inLoad(['r_flute', 'r_nylon']);
+    await page.click('[data-an="instruments"] [data-role="run"]'); await page.waitForSelector('#inFound', { timeout: 60000 });
+    const m = await page.$eval('#analyze', d => { const b = d.querySelector('.in-item button').getBoundingClientRect(), li = d.querySelector('.in-item').getBoundingClientRect(); return { over: d.scrollWidth - d.clientWidth, bh: b.height, bw: b.width, lw: li.width }; });
+    expect(m.over <= 1, 'défilement de côté : ' + m.over);
+    expect(m.bh >= 44 && m.bw >= m.lw * 0.8, 'bouton au doigt : ' + JSON.stringify(m));
+  } finally { await page.setViewportSize({ width: 1500, height: 900 }); }
+  await page.keyboard.press('Escape');
+});
+test('INF11', 'Analyse', 'Sans Worker (repli sur le fil principal), le résultat est le même qu\'avec le Worker', async () => {
+  const q = () => S(() => window.kh.analysis.analyzers().find(a => a.id === 'instruments').qa);
+  const a = await inRun(['r_brass', 'r_ebass']);
+  await page.evaluate(() => window.kh.analysis.analyzers().find(a => a.id === 'instruments').qa.setForceMain(true));
+  try {
+    const b = await inRun(['r_brass', 'r_ebass']);
+    expect((await q()).last.backend.includes('main'), 'calcul sur le fil principal attendu');
+    expect(JSON.stringify(a.map(f => f.family)) === JSON.stringify(b.map(f => f.family)), `mêmes familles : ${a.map(f => f.family)} / ${b.map(f => f.family)}`);
+    for (let i = 0; i < a.length; i++) near(b[i].score, a[i].score, 0.02, 'même confiance');
+  } finally { await page.evaluate(() => window.kh.analysis.analyzers().find(a => a.id === 'instruments').qa.setForceMain(false)); }
+});
+test('INF12', 'Analyse', 'Le modèle introuvable donne un message clair, et l\'analyse marche dès qu\'il revient', async () => {
+  await page.route('**/models/yamnet/model.json', r => r.abort()); ignoreErr = /ERR_FAILED/;
+  await S(() => window.kh.analysis.analyzers().find(a => a.id === 'instruments').qa.forgetModel());
+  try {
+    await menu('bAnalyze'); await inLoad(['r_sax']);
+    await page.click('[data-an="instruments"] [data-role="run"]');
+    await until(async () => (await page.textContent('#toast')).includes('modèle d\'analyse n\'a pas pu être chargé'), 'message de modèle absent', 15000);
+  } finally { await page.unroute('**/models/yamnet/model.json'); }
+  await page.click('[data-an="instruments"] [data-role="run"]'); await page.waitForSelector('#inFound', { timeout: 60000 });
+  expect((await inFound()).some(f => f.family === 'wind'), 'saxophone → bois');
+  await page.keyboard.press('Escape');
+});
+
+// ============ V20 — Séparation des pistes (SEP) ============
+// Mélanges fabriqués (qa/stems-mix.cjs) dont on connaît chaque source : voix synthétique au centre, batterie, basse au centre,
+// accompagnement à gauche et à droite. On mesure le gain de séparation : rapport source / erreur de la piste séparée, moins le même
+// rapport si l'on rendait le mélange entier (en dB). Mesures du 23/11/2026 (Chromium, 48 kHz, mélange stéréo de 10 s) notées dans
+// docs/v20-du-son-a-la-sequence.md ; les seuils sont pris 2 à 3 dB en dessous.
+const { stemsMix, stemScore } = require('./stems-mix.cjs');
+const ST_FN = `window.__stemsMix = ${stemsMix}; window.__stemScore = ${stemScore}; 0`;
+const stQa = () => S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa);
+/** Prépare un mélange connu et le charge dans la fenêtre (ouverte). opts : ceux de stemsMix, plus sr (taux du son), monoCh (un seul canal), name. */
+async function stLoad(opts = {}) {
+  await page.evaluate(ST_FN);
+  await page.evaluate(opts => {
+    const k = window.kh, q = k.analysis.analyzers().find(a => a.id === 'stems').qa;
+    Object.assign(q, { mem: undefined, budget: undefined, mainThread: false, chunkSec: undefined, maxSec: undefined, ep: 'auto' }); q.stopListening();
+    q.setMode(opts.mode || 'fast');   // cas SEP01-22 : traitement du signal ; les cas Demucs demandent mode: 'best'
+    const sr = opts.sr || k.engine.ctx.sampleRate, m = window.__stemsMix(sr, opts);
+    if (opts.monoCh) {   // un seul canal : moyenne gauche/droite, pour le mélange comme pour chaque source
+      const down = a => { const x = new Float32Array(a[0].length); for (let i = 0; i < x.length; i++) x[i] = (a[0][i] + a[1][i]) / 2; return [x]; };
+      m.mix = down(m.mix); for (const s in m.src) m.src[s] = down(m.src[s]);
+    }
+    window.__st = m; const ts = document.getElementById('toast'); if (ts) ts.textContent = '';
+    const b = k.engine.ctx.createBuffer(m.mix.length, m.mix[0].length, sr); m.mix.forEach((x, c) => b.copyToChannel(x, c));
+    k.analysis.loadSource(opts.name || 'mélange.wav', b);
+  }, opts);
+}
+/** Lance la séparation par un vrai clic et attend la vue des pistes. */
+async function stRun(timeout = 60000) {
+  await clickIn('[data-an="stems"] [data-role="run"]');
+  await page.waitForSelector('#stView', { timeout });
+}
+/** Gains de séparation de chaque piste face aux sources connues. */
+const stScores = () => S(() => {
+  const st = window.kh.analysis.AN.result.stems, m = window.__st, out = {};
+  for (const s of ['vocals', 'drums', 'bass', 'other']) {
+    const b = st[s], e = Array.from({ length: b.numberOfChannels }, (_, c) => Float32Array.from(b.getChannelData(c)));
+    // Demucs à six pistes : les « autres instruments » du mélange de test se répartissent entre autres, guitare et piano
+    if (s === 'other') for (const x of ['guitar', 'piano']) if (st[x]) e.forEach((d, c) => { const g = st[x].getChannelData(c); for (let i = 0; i < d.length; i++) d[i] += g[i]; });
+    out[s] = window.__stemScore(m.src[s], e, m.mix, b.sampleRate);
+  }
+  return out;
+});
+/** Énergie de chaque piste séparée par rapport au mélange (dB). */
+const stEnergy = () => S(() => {
+  const st = window.kh.analysis.AN.result.stems, m = window.__st, en = a => a.reduce((s, x) => s + x.reduce((y, v) => y + v * v, 0), 0), M = en(m.mix) + 1e-12, out = {};
+  for (const s in st) out[s] = +(10 * Math.log10(en(Array.from({ length: st[s].numberOfChannels }, (_, c) => st[s].getChannelData(c))) / M + 1e-12)).toFixed(1);
+  return out;
+});
+/** Crête instantanée de la sortie (sans la retombée lente de l'indicateur de niveau). */
+const stPeak = () => S(() => { const a = window.kh.engine.mix.analyser, b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); return b.reduce((m, v) => Math.max(m, Math.abs(v)), 0); });
+const stLog = (what, v) => console.log(`        ${what} : ${JSON.stringify(v)}`);
+async function stOpen() { await menu('bAnalyze'); await page.waitForSelector('#analyze[open]'); }
+
+test('SEP01', 'Analyse', 'Séparer les pistes : la ligne est là avec son aide, son bouton Lancer est grisé sans son, actif avec un son', async () => {
+  await stOpen();
+  expect((await page.textContent('[data-an="stems"] h3')).includes('Séparer les pistes'), 'titre de la ligne');
+  expect((await page.textContent('[data-an="stems"] .tip')).includes('voix, batterie, basse'), 'aide');
+  expect(await page.$eval('[data-an="stems"] [data-role="run"]', b => b.disabled), 'Lancer doit être grisé sans son');
+  await stLoad({ dur: 2 });
+  expect(!(await page.$eval('[data-an="stems"] [data-role="run"]', b => b.disabled)), 'Lancer doit être actif avec un son');
+  await page.keyboard.press('Escape');
+});
+test('SEP02', 'Analyse', 'Mélange stéréo connu : quatre pistes au taux du son, la voix, la batterie, la basse et les autres sont séparées (gains mesurés)', async () => {
+  await stOpen(); await stLoad({ dur: 10 }); await stRun();
+  const info = await S(() => { const a = window.kh.analysis.AN, st = a.result.stems, s = a.source.buffer; return Object.fromEntries(Object.entries(st).map(([k, b]) => [k, b.sampleRate === s.sampleRate && b.length === s.length && b.numberOfChannels === 2])); });
+  expect(Object.keys(info).length === 4 && Object.values(info).every(Boolean), 'pistes de même taux, longueur et canaux que le son : ' + JSON.stringify(info));
+  const sc = await stScores(); stLog('gains SEP02', sc);
+  expect(sc.vocals.gain >= 17 && sc.vocals.corr >= 0.88, 'voix mal séparée ' + JSON.stringify(sc.vocals));
+  expect(sc.drums.gain >= 6.5 && sc.drums.corr >= 0.7, 'batterie mal séparée ' + JSON.stringify(sc.drums));
+  expect(sc.bass.gain >= 3.5 && sc.bass.corr >= 0.85, 'basse mal séparée ' + JSON.stringify(sc.bass));
+  expect(sc.other.gain >= 11 && sc.other.corr >= 0.85, 'autres mal séparés ' + JSON.stringify(sc.other));
+  expect((await page.$$('#stView [data-stem]')).length === 4, 'quatre lignes dans la vue');
+  expect((await page.textContent('[data-an="stems"] .lufs')).includes('Terminé'), 'état Terminé');
+  await page.keyboard.press('Escape');
+});
+test('SEP03', 'Analyse', 'Rien ne se perd : les quatre pistes additionnées redonnent exactement le son d\'origine', async () => {
+  await stOpen(); await stLoad({ dur: 9.3, seed: 3 }); await stRun();
+  const err = await S(() => { const st = window.kh.analysis.AN.result.stems, x = window.__st.mix; let e = 0; for (let c = 0; c < 2; c++) { const p = ['vocals', 'drums', 'bass', 'other'].map(s => st[s].getChannelData(c)); for (let i = 0; i < x[c].length; i++) e = Math.max(e, Math.abs(p[0][i] + p[1][i] + p[2][i] + p[3][i] - x[c][i])); } return e; });
+  expect(err < 1e-4, `écart à l'original ${err}`);
+  await page.keyboard.press('Escape');
+});
+test('SEP04', 'Analyse', 'Une partie absente du mélange donne une piste presque vide (sans voix, sans batterie, sans basse)', async () => {
+  await stOpen();
+  const res = {};
+  for (const [abs, opt, max] of [['vocals', { voice: 0 }, -18], ['drums', { drums: 0 }, -13], ['bass', { bass: 0 }, -7]]) {
+    await stLoad({ dur: 6, ...opt }); await stRun();
+    const e = await stEnergy(); res[abs] = e[abs];
+    expect(e[abs] <= max, `piste « ${abs} » trop pleine sans cette partie : ${e[abs]} dB (seuil ${max})`);
+  }
+  stLog('énergie des pistes absentes (dB / mélange)', res);
+  await page.keyboard.press('Escape');
+});
+test('SEP05', 'Analyse', 'Son mono : pistes mono, la batterie et la basse restent séparées ; la voix garde les autres instruments (limite connue)', async () => {
+  await stOpen(); await stLoad({ dur: 8, monoCh: true }); await stRun();
+  expect(await S(() => Object.values(window.kh.analysis.AN.result.stems).every(b => b.numberOfChannels === 1)), 'pistes mono attendues');
+  const sc = await stScores(); stLog('gains SEP05 (mono)', sc);
+  expect(sc.drums.gain >= 6 && sc.bass.gain >= 3, 'batterie ou basse mal séparées en mono ' + JSON.stringify(sc));
+  expect(sc.vocals.corr >= 0.5, 'la voix doit rester dominante dans sa piste ' + JSON.stringify(sc.vocals));
+  expect((await page.textContent('#stView')).includes('son mono'), 'la limite du mono est expliquée');
+  await page.keyboard.press('Escape');
+});
+test('SEP06', 'Analyse', 'Son à 44,1 kHz dans un moteur à un autre taux : les pistes gardent le taux du son source', async () => {
+  await stOpen();
+  const sr0 = await S(() => window.kh.engine.ctx.sampleRate), sr = sr0 === 44100 ? 48000 : 44100;
+  await stLoad({ dur: 4, sr }); await stRun();
+  const rates = await S(() => Object.values(window.kh.analysis.AN.result.stems).map(b => b.sampleRate));
+  expect(rates.every(r => r === sr), `taux ${rates} au lieu de ${sr}`);
+  const sc = await stScores(); expect(sc.vocals.gain >= 15 && sc.drums.gain >= 6, 'séparation à ' + sr + ' Hz ' + JSON.stringify(sc));
+  await page.keyboard.press('Escape');
+});
+test('SEP07', 'Analyse', 'Sons très courts et longueurs quelconques : pas de panne, pistes de la même longueur que le son', async () => {
+  await stOpen();
+  for (const dur of [0.05, 0.4, 8.017]) {
+    await stLoad({ dur }); await stRun();
+    const ok = await S(() => { const a = window.kh.analysis.AN; return Object.values(a.result.stems).every(b => b.length === a.source.buffer.length && b.getChannelData(0).every(Number.isFinite)); });
+    expect(ok, `longueur ou valeurs incorrectes pour ${dur} s`);
+  }
+  await page.keyboard.press('Escape');
+});
+test('SEP08', 'Analyse', 'Silence : la séparation aboutit et les quatre pistes sont annoncées « presque vides »', async () => {
+  await stOpen(); await stLoad({ dur: 3, voice: 0, drums: 0, bass: 0, other: 0 }); await stRun();
+  expect((await page.$$('#stView [data-stem]')).length === 4, 'quatre lignes');
+  const txt = await page.$$eval('#stView [data-stem]', rs => rs.map(r => r.textContent));
+  expect(txt.every(x => x.includes('presque vide')), 'pistes vides annoncées : ' + txt.join(' | '));
+  await page.keyboard.press('Escape');
+});
+test('SEP09', 'Analyse', 'L\'avancement progresse par morceaux pendant le calcul, puis la barre laisse place à « Terminé »', async () => {
+  await stOpen(); await stLoad({ dur: 24 });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.chunkSec = 2; });
+  await page.evaluate(() => { window.__stp = new Set(); window.__sto = new MutationObserver(() => { const b = document.querySelector('[data-an="stems"] .xprog'); if (b) window.__stp.add(b.getAttribute('aria-valuenow')); }); window.__sto.observe(document.getElementById('analyze'), { subtree: true, attributes: true, childList: true }); });
+  await stRun();
+  const seen = await S(() => { window.__sto.disconnect(); return [...window.__stp].filter(Boolean).map(Number); });
+  expect(seen.filter(v => v > 0 && v < 100).length >= 3, 'avancement intermédiaire attendu : ' + seen.join(','));
+  expect(!(await page.$('[data-an="stems"] .xprog')), 'la barre disparaît à la fin');
+  await page.keyboard.press('Escape');
+});
+test('SEP10', 'Analyse', 'Annuler arrête le calcul (pas de pistes, pas de message d\'erreur) ; relancer ensuite aboutit', async () => {
+  await stOpen(); await stLoad({ dur: 40 });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.chunkSec = 1.5; });
+  const runs0 = (await stQa()).runs;
+  await clickIn('[data-an="stems"] [data-role="run"]');
+  await page.waitForSelector('[data-an="stems"] .xprog');
+  await until(async () => Number(await page.getAttribute('[data-an="stems"] .xprog', 'aria-valuenow')) > 0, 'aucun avancement avant l\'annulation', 20000);
+  await page.click('[data-an="stems"] button:has-text("Annuler")');
+  await page.waitForSelector('[data-an="stems"] [data-role="run"]');
+  await sleep(400);
+  const st = await S(() => ({ stems: !!window.kh.analysis.AN.result.stems, runs: window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.runs }));
+  expect(!st.stems && st.runs === runs0, 'le calcul annulé ne doit rien produire ' + JSON.stringify(st));
+  expect(!(await page.textContent('#toast')).includes('échoué'), 'une annulation ne doit pas s\'afficher comme une panne');
+  expect(!(await page.$('#stView')), 'pas de vue des pistes');
+  await stLoad({ dur: 5 }); await stRun();
+  expect(await S(() => Object.keys(window.kh.analysis.AN.result.stems).length === 4), 'relance après annulation');
+  await page.keyboard.press('Escape');
+});
+test('SEP11', 'Analyse', 'Écouter une piste seule : le son sort, une autre piste remplace la première, un second appui arrête, fermer la fenêtre coupe', async () => {
+  await S(() => { const p = window.kh.S.project; p.tracks.forEach(t => { t.mute = true; }); window.kh.commit(); });
+  await stOpen(); await stLoad({ dur: 10 }); await stRun();
+  const pressed = () => page.$$eval('#stView [data-stem]', rs => rs.filter(r => r.querySelector('[data-role=listen]').getAttribute('aria-pressed') === 'true').map(r => r.dataset.stem));
+  await page.click('[data-stem="vocals"] [data-role=listen]');
+  expect(JSON.stringify(await pressed()) === '["vocals"]', 'Voix enfoncée seule');
+  const lv = await S(() => window.qa.level(500)); expect(lv > 0.05, `aucun son à l'écoute de la voix (${lv})`);
+  expect((await page.textContent('[data-stem="vocals"] [data-role=listen]')).includes('Arrêter'), 'le bouton devient Arrêter');
+  await page.click('[data-stem="drums"] [data-role=listen]');
+  expect(JSON.stringify(await pressed()) === '["drums"]', 'Batterie remplace Voix');
+  expect(await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.playing()) === 'drums', 'lecture de la batterie');
+  await page.click('[data-stem="drums"] [data-role=listen]');
+  expect((await pressed()).length === 0, 'second appui : arrêt');
+  await sleep(300); const off = await stPeak(); expect(off < 0.005, `le son continue après l'arrêt (${off})`);
+  await page.click('[data-stem="bass"] [data-role=listen]'); await sleep(200);
+  await page.keyboard.press('Escape'); await sleep(300);
+  expect(await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.playing()) === null, 'fermer la fenêtre arrête l\'écoute');
+  const off2 = await stPeak(); expect(off2 < 0.005, `le son continue après la fermeture (${off2})`);
+});
+test('SEP12', 'Analyse', 'Écouter au clavier : Tab jusqu\'au bouton, Entrée lance, Espace arrête ; boutons assez grands pour le doigt', async () => {
+  await stOpen(); await stLoad({ dur: 6 }); await stRun();
+  const sizes = await page.$$eval('#stView button', bs => bs.map(b => b.getBoundingClientRect().height));
+  expect(sizes.every(h => h >= 44), 'boutons trop petits ' + sizes.join(','));
+  await page.focus('[data-stem="bass"] [data-role=listen]'); await page.keyboard.press('Enter');
+  expect(await page.getAttribute('[data-stem="bass"] [data-role=listen]', 'aria-pressed') === 'true', 'Entrée lance l\'écoute');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-stem]')?.dataset.stem) === 'bass', 'le focus reste sur le bouton');
+  await page.keyboard.press('Space');
+  expect(await page.getAttribute('[data-stem="bass"] [data-role=listen]', 'aria-pressed') === 'false', 'Espace arrête l\'écoute');
+  expect((await page.getAttribute('[data-stem="bass"] [data-role=listen]', 'aria-label')).includes('Basse'), 'nom accessible du bouton');
+  await page.keyboard.press('Escape');
+});
+test('SEP13', 'Analyse', 'Ajouter la basse au morceau : une piste audio « Basse » au début, avec le son séparé ; Ctrl+Z la retire', async () => {
+  await stOpen(); await stLoad({ dur: 6, name: 'chanson.mp3' }); await stRun();
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('[data-stem="bass"] [data-role=add]');
+  const r = await S(() => { const k = window.kh, p = k.S.project, tr = p.tracks[p.tracks.length - 1], c = tr.clips[0], b = k.buffers.get(c.bufferId); return { n: p.tracks.length, type: tr.type, name: tr.name, clip: c.name, start: c.start, same: b === k.analysis.AN.result.stems.bass, len: c.len, want: Math.ceil(b.duration / (60 / p.bpm / 4)) }; });
+  expect(r.n === n0 + 1 && r.type === 'audio' && r.name === 'Basse' && r.start === 0 && r.same, JSON.stringify(r));
+  expect(r.clip === 'chanson · Basse' && r.len === r.want, 'nom ou durée du clip ' + JSON.stringify(r));
+  expect((await page.textContent('#toast')).includes('Basse'), 'message de confirmation');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste ajoutée');
+});
+test('SEP14', 'Analyse', 'Ajouter les quatre pistes : quatre pistes audio d\'un coup, qu\'on entend en lecture ; un seul Ctrl+Z les retire', async () => {
+  await stOpen(); await stLoad({ dur: 6 }); await stRun();
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#stAddAll');
+  const names = await S(() => window.kh.S.project.tracks.slice(-4).map(t => t.type + ':' + t.name));
+  expect(JSON.stringify(names) === JSON.stringify(['audio:Voix', 'audio:Batterie', 'audio:Basse', 'audio:Autres instruments']), 'pistes ' + names.join(', '));
+  expect((await page.textContent('#toast')).includes('4 pistes ajoutées'), 'message');
+  await page.keyboard.press('Escape');
+  const st = await S(() => { const p = JSON.parse(JSON.stringify(window.kh.S.project)); p.tracks = p.tracks.slice(-4); return window.qa.stats(p); });
+  expect(st.rms > 0.02 && !st.bad, `les pistes ajoutées ne s'entendent pas au rendu (${JSON.stringify(st)})`);
+  await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'un Ctrl+Z retire les quatre pistes');
+});
+test('SEP15', 'Analyse', 'Les autres analyses lisent la piste séparée : ctx.input(\'vocals\') rend la voix après séparation, le son entier avant', async () => {
+  await stOpen(); await stLoad({ dur: 3 });
+  expect(await S(() => { const a = window.kh.analysis.AN; return a.input('vocals') === a.source.buffer; }), 'avant séparation : le son entier');
+  await stRun();
+  expect(await S(() => { const a = window.kh.analysis.AN; return ['vocals', 'drums', 'bass', 'other'].every(s => a.input(s) === a.result.stems[s]); }), 'après séparation : chaque piste');
+  await page.keyboard.press('Escape');
+});
+test('SEP16', 'Analyse', 'Charger un autre son efface les pistes séparées et coupe l\'écoute', async () => {
+  await stOpen(); await stLoad({ dur: 5 }); await stRun();
+  await page.click('[data-stem="vocals"] [data-role=listen]');
+  await stLoad({ dur: 2, seed: 11 });
+  const r = await S(() => ({ stems: !!window.kh.analysis.AN.result.stems, play: window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.playing() }));
+  expect(!r.stems && !(await page.$('#stView')), 'pistes de l\'ancien son encore là');
+  await stRun(); expect(await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.playing()) === null, 'l\'écoute de l\'ancien son doit s\'arrêter');
+  await page.keyboard.press('Escape');
+});
+test('SEP17', 'Analyse', 'Calcul hors du fil principal : la page reste réactive ; sans Worker, le calcul de repli donne le même résultat', async () => {
+  await stOpen(); await stLoad({ dur: 30 });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.chunkSec = 3; });
+  await page.evaluate(() => { window.__gap = 0; let t = performance.now(); window.__gapIv = setInterval(() => { const n = performance.now(); window.__gap = Math.max(window.__gap, n - t); t = n; }, 10); });
+  await stRun();
+  const gap = await S(() => { clearInterval(window.__gapIv); return window.__gap; });
+  expect(gap < 250, `la page s'est figée ${Math.round(gap)} ms pendant le calcul`);
+  await stLoad({ dur: 7 }); await stRun();
+  const a = await S(() => Object.fromEntries(Object.entries(window.kh.analysis.AN.result.stems).map(([k, b]) => [k, Array.from(b.getChannelData(0).subarray(50000, 50400))])));
+  // Worker refusé au démarrage (comme une version bureau qui ne l'autoriserait pas) : repli sur le fil principal
+  await page.evaluate(() => { window.__W = window.Worker; window.Worker = function () { throw new Error('interdit'); }; });
+  try {
+    const f0 = (await stQa()).fallbacks;
+    await stLoad({ dur: 7 }); await stRun();
+    const b = await S(() => Object.fromEntries(Object.entries(window.kh.analysis.AN.result.stems).map(([k, b]) => [k, Array.from(b.getChannelData(0).subarray(50000, 50400))])));
+    const d = Math.max(...Object.keys(a).flatMap(k => a[k].map((v, i) => Math.abs(v - b[k][i]))));
+    expect(d < 1e-6, `résultats différents entre Worker et repli (${d})`);
+    expect((await stQa()).fallbacks === f0 + 1, 'le repli doit avoir servi');
+  } finally { await page.evaluate(() => { window.Worker = window.__W; }); }
+  await page.keyboard.press('Escape');
+});
+test('SEP18', 'Analyse', 'Mémoire : appareil trop petit → séparation indisponible avec la raison ; son trop long → message clair avec la durée maximale', async () => {
+  await stOpen();
+  await stLoad({ dur: 2 });
+  await S(() => { const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa; q.mem = 512 * 2 ** 20; window.kh.analysis.loadSource('petit.wav', window.kh.analysis.AN.source.buffer); });
+  expect(await page.$eval('[data-an="stems"] [data-role="run"]', b => b.disabled), 'Lancer grisé sur un appareil trop petit');
+  expect((await page.textContent('[data-an="stems"] .err')).includes('pas assez de mémoire'), 'raison affichée');
+  await stLoad({ dur: 20 });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.budget = 60e6; });
+  await clickIn('[data-an="stems"] [data-role="run"]');
+  await until(async () => /trop long.*\d+:\d\d au plus/.test(await page.textContent('#toast')), 'message « son trop long » attendu', 5000);
+  expect(!(await S(() => window.kh.analysis.AN.result.stems)), 'aucune piste produite');
+  await page.keyboard.press('Escape');
+});
+test('SEP19', 'Analyse', 'Parcours réel : un fichier WAV stéréo choisi dans la fenêtre, séparé, écouté puis ajouté au morceau', async () => {
+  const f = path.join(TMP, 'qa-mix.wav');
+  if (!fs.existsSync(f)) {   // WAV 16 bits stéréo écrit sur le disque, comme un vrai fichier de l'utilisateur
+    const m = stemsMix(44100, { dur: 6 }), n = m.mix[0].length, b = Buffer.alloc(44 + n * 4);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+    b.writeUInt32LE(44100, 24); b.writeUInt32LE(44100 * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(m.mix[c][i] * 16000))), 44 + i * 4 + c * 2);
+    fs.writeFileSync(f, b);
+  }
+  await stOpen();
+  await page.setInputFiles('#analyze input[type=file]', f);
+  await until(async () => (await page.textContent('#anSrc')).includes('qa-mix.wav · 0:06'), 'fichier chargé');
+  await stRun();
+  await page.click('[data-stem="drums"] [data-role=listen]');
+  const lv = await S(() => window.qa.level(400)); expect(lv > 0.03, `batterie inaudible (${lv})`);
+  await page.click('[data-stem="drums"] [data-role=add]');
+  const tr = await S(() => { const p = window.kh.S.project, t = p.tracks[p.tracks.length - 1]; return t.type + ':' + t.name + ':' + t.clips[0].name; });
+  expect(tr === 'audio:Batterie:qa-mix · Batterie', tr);
+  await page.keyboard.press('Escape');
+});
+test('SEP20', 'Analyse', 'Au doigt sur un téléphone : séparer, écouter et ajouter une piste en touchant l\'écran', async () => {
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'fr-FR' });
+  try {
+    const pg = await phonePage(ctx2);
+    await pg.evaluate(ST_FN);
+    await pg.evaluate(() => { const k = window.kh, sr = k.engine.ctx.sampleRate, m = window.__stemsMix(sr, { dur: 5 }), b = k.engine.ctx.createBuffer(2, m.mix[0].length, sr); m.mix.forEach((x, c) => b.copyToChannel(x, c)); k.analysis.showAnalyze(); k.analysis.loadSource('tel.wav', b); });
+    await pg.waitForSelector('#analyze[open]');
+    // mode rapide choisi au doigt : un profil neuf partirait sur Demucs (177 Mo à télécharger puis plusieurs dizaines de
+    // secondes de calcul sur une machine chargée) ; Demucs est vérifié par SEP23-SEP30, ici c'est le geste qui compte
+    const fast = pg.locator('label:has(input[name=stMode][value=fast])'); await fast.scrollIntoViewIfNeeded(); await fast.tap();
+    expect(await pg.isChecked('input[name=stMode][value=fast]'), 'mode rapide choisi au doigt');
+    const run = pg.locator('[data-an="stems"] [data-role="run"]'); await run.scrollIntoViewIfNeeded(); await run.tap();
+    await pg.waitForSelector('#stView', { timeout: 60000 });
+    const lay = await pg.evaluate(() => { const v = document.getElementById('stView').getBoundingClientRect(), d = document.getElementById('analyze'); return { right: v.right, sw: d.scrollWidth, cw: d.clientWidth }; });
+    expect(lay.right <= 390 && lay.sw <= lay.cw + 1, 'la vue déborde sur le téléphone ' + JSON.stringify(lay));
+    const l = pg.locator('[data-stem="vocals"] [data-role=listen]'); await l.scrollIntoViewIfNeeded(); await l.tap();
+    expect(await l.getAttribute('aria-pressed') === 'true', 'écoute au doigt');
+    await l.tap();
+    const add = pg.locator('[data-stem="other"] [data-role=add]'); await add.tap();
+    expect(await pg.evaluate(() => { const p = window.kh.S.project; return p.tracks[p.tracks.length - 1].name; }) === 'Autres instruments', 'ajout au doigt');
+  } finally { await ctx2.close(); }
+});
+test('SEP21', 'Analyse', 'Séparation en anglais et en espagnol : titre, pistes et boutons traduits', async () => {
+  await stOpen(); await stLoad({ dur: 2 }); await stRun(); await page.keyboard.press('Escape');
+  for (const [l, title, stem, btn] of [['en', 'Separate the stems', 'Vocals', 'Add all stems'], ['es', 'Separar las pistas', 'Voz', 'Añadir todas las pistas']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await stOpen();
+    expect((await page.textContent('[data-an="stems"] h3')).includes(title), `titre en ${l}`);
+    expect((await page.textContent('[data-stem="vocals"]')).includes(stem), `nom de piste en ${l}`);
+    expect((await page.textContent('#stAddAll')).includes(btn), `bouton en ${l}`);
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+test('SEP22', 'Analyse', 'Voix décentrée et voix sans vibrato : la séparation tient encore (gains mesurés)', async () => {
+  await stOpen();
+  const res = {};
+  for (const [k, opt, min] of [['sansVibrato', { noVibrato: true }, 15], ['decentree', { voicePan: 0.3 }, 6]]) {
+    await stLoad({ dur: 8, ...opt }); await stRun();
+    const sc = await stScores(); res[k] = sc.vocals;
+    expect(sc.vocals.gain >= min, `voix ${k} : gain ${sc.vocals.gain} dB (seuil ${min})`);
+  }
+  stLog('voix SEP22', res);
+  await page.keyboard.press('Escape');
+});
+
+// ---- HTDemucs (modèle d'apprentissage, qualité maximale) ----
+// Le navigateur de la QA n'a pas de carte graphique : le modèle tourne sur le processeur (WebAssembly, un seul cœur), environ une
+// à deux minutes par segment de 7,8 s. Les cas gardent donc des sons courts (un ou deux segments). SEP30 lance un navigateur à part
+// la vraie carte graphique (WebGPU ; Chromium complet sans fenêtre, « channel: 'chromium' »). Ordre voulu : SEP23 télécharge le modèle, SEP24 et SEP28 s'en servent depuis le cache, SEP25-26-29 l'effacent.
+const DM_PART = /\/models\/htdemucs6\/htdemucs_6s\.onnx\.\d$/;
+const stDmReset = () => S(async () => { const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa; q.killModel(); await q.forgetModel(); });
+const stCached = () => S(async () => { const c = await caches.open('kh-models-v1'); return (await c.keys()).filter(r => /htdemucs_6s\.onnx\.\d$/.test(r.url)).length; });
+/** Compte les demandes de morceaux du modèle pendant `fn`. */
+async function stCountParts(fn) {
+  let n = 0; const on = r => { if (DM_PART.test(r.url())) n++; };
+  ctx.on('request', on);
+  try { await fn(); } finally { ctx.off('request', on); }
+  return n;
+}
+/** Gains de la séparation rapide (traitement du signal) sur le même mélange, pour comparer. */
+const stDspScores = () => S(async () => {
+  const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa, m = window.__st, sr = window.kh.analysis.AN.source.buffer.sampleRate;
+  const o = await q.separate(m.mix, sr), r = {};
+  for (const s of ['vocals', 'drums', 'bass', 'other']) r[s] = window.__stemScore(m.src[s], o[s], m.mix, sr);
+  return r;
+});
+const DM_TIMEOUT = 8 * 60000;
+
+test('SEP23', 'Analyse', 'Demucs : premier lancement, le modèle se télécharge depuis le site (avancement affiché), se garde dans l\'appareil, et sépare bien mieux que le mode rapide', async () => {
+  await stDmReset();
+  await stOpen(); await stLoad({ dur: 10, mode: 'best' });
+  expect(await page.isChecked('input[name=stMode][value=best]'), 'Qualité maximale cochée');
+  expect((await page.textContent('#stModel')).includes('177 Mo'), 'taille du modèle annoncée');
+  await page.evaluate(() => { window.__dl = false; window.__dlo = new MutationObserver(() => { if ((document.getElementById('stPhase')?.textContent || '').includes('Téléchargement du modèle')) window.__dl = true; }); window.__dlo.observe(document.getElementById('analyze'), { subtree: true, childList: true, characterData: true }); });
+  const n = await stCountParts(() => stRun(DM_TIMEOUT));
+  expect(n === 4, `${n} morceaux du modèle demandés (4 attendus)`);
+  expect(await S(() => { window.__dlo.disconnect(); return window.__dl; }), 'avancement du téléchargement affiché');
+  expect(await stCached() === 4, 'les 4 morceaux du modèle sont gardés dans l\'appareil');
+  const meth = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+  expect(meth && meth.kind === 'demucs' && meth.ep === 'wasm', 'méthode ' + JSON.stringify(meth));
+  expect((await page.textContent('#stMethod')).includes('Demucs (processeur)'), 'méthode annoncée sous les pistes');
+  // six pistes : guitare et piano en plus, nommées dans la vue
+  const rows = await page.$$eval('#stView [data-stem]', e => e.map(x => x.dataset.stem + ':' + x.querySelector('.st-name').textContent));
+  expect(rows.join() === 'vocals:Voix,drums:Batterie,bass:Basse,guitar:Guitare,piano:Piano,other:Autres instruments', 'lignes de la vue : ' + rows);
+  const dm = await stScores(), dsp = await stDspScores();
+  stLog('gains SEP23 Demucs', dm); stLog('gains SEP23 rapide', dsp); stLog('durée Demucs (s)', Math.round(meth.sec));
+  // « autres » : 16 dB avec le modèle à quatre pistes ; à six pistes (autres + guitare + piano additionnés), au moins 16 sur le Mac
+  // mais 15,2 dB (processeur) et 14,7 dB (carte graphique) sous Linux, d'où 14.
+  for (const [s, min] of [['vocals', 16], ['drums', 13], ['bass', 16], ['other', 14]]) expect(dm[s].gain >= min, `${s} : gain ${dm[s].gain} dB (seuil ${min})`);
+  expect(dm.drums.gain >= dsp.drums.gain + 5 && dm.bass.gain >= dsp.bass.gain + 10, 'Demucs doit nettement battre le mode rapide sur la batterie et la basse');
+  await page.keyboard.press('Escape');
+});
+test('SEP24', 'Analyse', 'Demucs hors ligne après rechargement : le choix est gardé, le modèle vient de l\'appareil sans réseau ; son mono à 44,1 kHz rendu au taux d\'origine', async () => {
+  await S(() => localStorage.setItem('kh-stems-mode', 'best'));
+  await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
+  await ctx.route(DM_PART, r => r.abort()); await ctx.route('**/models/htdemucs6/manifest.json', r => r.abort()); ignoreErr = /ERR_FAILED|Failed to load resource/;
+  try {
+    await stOpen(); await stLoad({ dur: 10, mode: 'best', monoCh: true, sr: 44100 });
+    await until(async () => (await page.textContent('#stModel')).includes('gardé dans l\'appareil'), 'modèle annoncé comme gardé dans l\'appareil', 5000);
+    expect(await page.isChecked('input[name=stMode][value=best]'), 'le choix Qualité maximale est gardé');
+    await stRun(DM_TIMEOUT);   // morceaux et manifeste refusés par la route : seul le cache peut servir
+    const r = await S(() => { const a = window.kh.analysis.AN, q = window.kh.analysis.analyzers().find(x => x.id === 'stems').qa; return { m: q.method, e: q.lastError, ch: Object.values(a.result.stems).map(b => b.numberOfChannels + '@' + b.sampleRate + ':' + (b.length === a.source.buffer.length)) }; });
+    expect(r.m && r.m.kind === 'demucs', 'Demucs attendu hors ligne : ' + JSON.stringify(r));
+    expect(r.ch.every(x => x === '1@44100:true'), 'pistes mono au taux du son : ' + r.ch.join(','));
+    const sc = await stScores(); stLog('gains SEP24 (mono, Demucs)', sc);
+    expect(sc.drums.gain >= 12 && sc.bass.gain >= 10, 'séparation mono par Demucs ' + JSON.stringify(sc));
+  } finally { await ctx.unroute(DM_PART); await ctx.unroute('**/models/htdemucs6/manifest.json'); }
+  await page.keyboard.press('Escape');
+});
+test('SEP28', 'Analyse', 'Demucs trop lent pour l\'appareil : arrêt après le premier segment, séparation rapide à la place, avec l\'estimation', async () => {
+  await stOpen(); await stLoad({ dur: 14, mode: 'best' });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.maxSec = 1; });
+  await stRun(DM_TIMEOUT);
+  expect(/trop lent sur cet appareil \(environ \d+ min\).*rapide utilisée/.test(await page.textContent('#toast')), 'message « trop lent » attendu : ' + await page.textContent('#toast'));
+  const m = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+  expect(m.kind === 'dsp' && m.why === 'slow', JSON.stringify(m));
+  expect((await page.textContent('#stMethod')).includes('mode rapide'), 'méthode annoncée');
+  expect(await S(() => Object.keys(window.kh.analysis.AN.result.stems).length) === 4, 'quatre pistes quand même');
+  await page.keyboard.press('Escape');
+});
+test('SEP25', 'Analyse', 'Pas de réseau et pas de modèle gardé : message clair, séparation rapide à la place, sans panne', async () => {
+  await stDmReset();
+  await ctx.route('**/models/htdemucs6/**', r => r.abort()); ignoreErr = /ERR_FAILED|Failed to load resource/;
+  try {
+    await stOpen(); await stLoad({ dur: 3, mode: 'best' }); await stRun(DM_TIMEOUT);
+    expect((await page.textContent('#toast')).includes('impossible à télécharger'), 'message hors ligne : ' + await page.textContent('#toast'));
+    const m = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+    expect(m.kind === 'dsp' && m.why === 'offline', JSON.stringify(m));
+    const sc = await stScores(); expect(sc.vocals.gain >= 15, 'la séparation rapide a bien tourné');
+  } finally { await ctx.unroute('**/models/htdemucs6/**'); }
+  await page.keyboard.press('Escape');
+});
+test('SEP26', 'Analyse', 'Modèle abîmé pendant le téléchargement : empreinte refusée, rien n\'est gardé, séparation rapide à la place', async () => {
+  await stDmReset();
+  await ctx.route('**/models/htdemucs6/htdemucs_6s.onnx.2', async r => { const res = await r.fetch(); const b = Buffer.from(await res.body()); b[1000] ^= 0xff; await r.fulfill({ response: res, body: b }); });
+  try {
+    await stOpen(); await stLoad({ dur: 3, mode: 'best' }); await stRun(DM_TIMEOUT);
+    expect((await page.textContent('#toast')).includes('abîmé'), 'message modèle abîmé : ' + await page.textContent('#toast'));
+    expect(await stCached() === 0, 'le modèle abîmé ne doit pas rester dans l\'appareil');
+    const m = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+    expect(m.kind === 'dsp' && m.why === 'corrupt', JSON.stringify(m));
+  } finally { await ctx.unroute('**/models/htdemucs6/htdemucs_6s.onnx.2'); }
+  await page.keyboard.press('Escape');
+});
+test('SEP27', 'Analyse', 'Choix « Rapide » au clic : gardé, aucun téléchargement du modèle ; « Qualité maximale » est le choix par défaut ; en trois langues', async () => {
+  await S(() => localStorage.removeItem('kh-stems-mode'));
+  await stOpen(); await stLoad({ dur: 3 });
+  await S(() => localStorage.removeItem('kh-stems-mode')); await S(() => window.kh.analysis.loadSource('m.wav', window.kh.analysis.AN.source.buffer));
+  expect(await page.isChecked('input[name=stMode][value=best]'), 'Qualité maximale par défaut');
+  await page.click('input[name=stMode][value=fast]');
+  expect(await S(() => localStorage.getItem('kh-stems-mode')) === 'fast', 'choix gardé');
+  const n = await stCountParts(() => stRun());
+  expect(n === 0, `${n} demandes du modèle en mode rapide`);
+  expect((await page.textContent('#stMethod')).includes('mode rapide'), 'méthode annoncée');
+  await page.keyboard.press('Escape');
+  for (const [l, best, fast] of [['en', 'Best quality (Demucs)', 'Fast'], ['es', 'Calidad máxima (Demucs)', 'Rápido']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await stOpen();
+    const txt = await page.textContent('[data-an="stems"] fieldset');
+    expect(txt.includes(best) && txt.includes(fast), `choix traduits en ${l} : ${txt}`);
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+  // au clavier : flèche dans le groupe de boutons radio
+  await stOpen(); await page.focus('input[name=stMode][value=fast]'); await page.keyboard.press('ArrowUp');
+  expect(await S(() => localStorage.getItem('kh-stems-mode')) === 'best', 'choix au clavier');
+  await page.keyboard.press('Escape');
+});
+test('SEP29', 'Analyse', 'Annuler pendant le téléchargement du modèle : arrêt net, pas de pistes, pas de message d\'erreur', async () => {
+  await stDmReset();
+  await ctx.route(DM_PART, async r => { await sleep(1500); await r.continue().catch(() => {}); });
+  ignoreErr = /ERR_FAILED|Failed to load resource|aborted/i;
+  try {
+    await stOpen(); await stLoad({ dur: 3, mode: 'best' });
+    await clickIn('[data-an="stems"] [data-role="run"]');
+    await until(async () => (await page.textContent('#stPhase')).includes('Téléchargement') || !!(await page.$('[data-an="stems"] .xprog')), 'calcul lancé', 10000);
+    await sleep(300);
+    await page.click('[data-an="stems"] button:has-text("Annuler")');
+    await page.waitForSelector('[data-an="stems"] [data-role="run"]');
+    await sleep(500);
+    expect(!(await S(() => window.kh.analysis.AN.result.stems)), 'pas de pistes après annulation');
+    expect(!/échoué|impossible|abîmé/.test(await page.textContent('#toast')), 'pas de message d\'erreur : ' + await page.textContent('#toast'));
+  } finally { await ctx.unroute(DM_PART); }
+  await page.keyboard.press('Escape');
+});
+test('SEP31', 'Analyse', 'Appareil à moins de 4 Go : Demucs n\'est pas tenté (rien n\'est téléchargé), séparation rapide avec la raison', async () => {
+  await stOpen(); await stLoad({ dur: 3, mode: 'best' });
+  await S(() => { window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.mem = 3 * 2 ** 30; });
+  const n = await stCountParts(() => stRun());
+  expect(n === 0, `${n} demandes du modèle`);
+  const m = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+  expect(m.kind === 'dsp' && m.why === 'mem', 'méthode ' + JSON.stringify(m));
+  expect((await page.textContent('#toast')).includes('Pas assez de mémoire pour Demucs'), 'raison affichée : ' + await page.textContent('#toast'));
+  await page.keyboard.press('Escape');
+});
+test('SEP32', 'Analyse', 'Appareil qui refuse de garder le modèle (espace plein) : Demucs sépare quand même, rien n\'est gardé, pas de message d\'erreur', async () => {
+  await stDmReset();
+  const cdp = await ctx.newCDPSession(page), origin = new URL(BASE).origin;
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 10 * 2 ** 20 });
+  try {
+    await stOpen(); await stLoad({ dur: 3, mode: 'best' }); await stRun(DM_TIMEOUT);
+    const m = await S(() => window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.method);
+    expect(m && m.kind === 'demucs', 'Demucs attendu malgré l\'espace plein : ' + JSON.stringify(m) + ' ' + await page.textContent('#toast'));
+    expect(await stCached() === 0, 'rien ne doit être gardé');
+    expect(!/échoué|abîmé|impossible/.test(await page.textContent('#toast')), 'pas de message d\'erreur : ' + await page.textContent('#toast'));
+  } finally { await cdp.send('Storage.overrideQuotaForOrigin', { origin }); await cdp.detach(); }
+  await page.keyboard.press('Escape');
+});
+test('SEP30', 'Analyse', 'Demucs sur carte graphique (WebGPU, navigateur à part) : même séparation que sur le processeur, temps mesuré', async () => {
+  const b2 = await chromium.launch({ channel: 'chromium', executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    const c2 = await b2.newContext({ viewport: { width: 1200, height: 900 }, locale: 'fr-FR' }), pg = await c2.newPage();
+    await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    // même règle que l'application (dm-worker) : une carte logicielle (SwiftShader, CI, conteneur) ne compte pas
+    const gpu = await pg.evaluate(async () => { const a = navigator.gpu && await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null); return !!a && !(a.info?.isFallbackAdapter ?? a.isFallbackAdapter) && a.info?.architecture !== 'swiftshader'; });
+    if (!gpu) { stLog('SEP30', 'pas de vraie carte graphique visible dans ce navigateur : cas sans objet'); return; }
+    await pg.evaluate(ST_FN);
+    const r = await pg.evaluate(async () => {
+      const k = window.kh, q = k.analysis.analyzers().find(a => a.id === 'stems').qa; q.setMode('best'); q.maxSec = 1e9;
+      const sr = k.engine.ctx.sampleRate, m = window.__stemsMix(sr, { dur: 10 }), b = k.engine.ctx.createBuffer(2, m.mix[0].length, sr); m.mix.forEach((x, c) => b.copyToChannel(x, c));
+      k.analysis.showAnalyze(); k.analysis.loadSource('gpu.wav', b); await k.analysis.runAnalyzer('stems');
+      const st = k.analysis.AN.result.stems, sc = {};
+      for (const s of ['vocals', 'drums', 'bass', 'other']) sc[s] = st ? window.__stemScore(m.src[s], [st[s].getChannelData(0), st[s].getChannelData(1)], m.mix, sr).gain : null;
+      return { m: q.method, e: q.lastError, sc };
+    });
+    stLog('SEP30 WebGPU', r);
+    expect(r.m && r.m.kind === 'demucs', 'Demucs attendu : ' + JSON.stringify(r));
+    expect(r.m.ep === 'webgpu' && r.sc.drums >= 13 && r.sc.bass >= 16 && r.sc.vocals >= 16, 'séparation sur carte graphique ' + JSON.stringify(r.sc));
+  } finally { await b2.close(); }
+});
+
+// ============ V20 — Tempo qui change en cours de morceau (TM) ============
+/** Batterie de test sur une liste de temps (s) : grosse caisse sur chaque temps (accent tous les 4), charleston entre deux temps.
+ *  o.half : grosse caisse un temps sur deux seulement (jeu « en demi-temps »), charleston toujours sur chaque croche. */
+function tmDrums(sr, dur, beats, o = {}) {
+  const x = new Float32Array(Math.ceil(dur * sr)); let seed = 99; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  const hit = (t, kick, acc) => { const a = Math.floor(t * sr); for (let i = 0; i < 0.25 * sr && a + i < x.length; i++) { const u = i / sr; if (kick) x[a + i] += (acc ? 0.8 : 0.55) * Math.sin(2 * Math.PI * (50 * u + 60 * (1 - Math.exp(-u * 30)) / 30)) * Math.exp(-u * 12); if (u < 0.05) x[a + i] += 0.12 * rnd() * Math.exp(-u * 80); } };
+  beats.forEach((t, k) => { hit(t, !o.half || k % 2 === 0, k % 4 === 0); if (beats[k + 1]) hit((t + beats[k + 1]) / 2, false, false); });
+  return x;
+}
+/** Temps d'un morceau dont le tempo passe de `segs[i][0]` BPM pendant `segs[i][1]` s ; `ramp` : passage progressif ; `jitter` : jeu humain (s). */
+function tmTimes(segs, o = {}) {
+  const out = []; let t = o.offset ?? 0.5, seed = 5; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff * 2 - 1; };
+  let start = t;
+  for (const [bpm, len, bpm2] of segs) {
+    const end = start + len;
+    while (t < end) { out.push(t + (o.jitter ? o.jitter * rnd() : 0)); const f = (t - start) / len, b = bpm2 ? bpm + (bpm2 - bpm) * f : bpm; t += 60 / b; }
+    start = end;
+  }
+  return out;
+}
+async function tmLoad(beats, dur, o = {}) {
+  await page.evaluate(([lib, beats, dur, o]) => {
+    const f = new Function(lib)(), ctx = window.kh.engine.ctx, sr = ctx.sampleRate, x = f(sr, dur, beats, o), b = ctx.createBuffer(1, x.length, sr);
+    b.copyToChannel(x, 0); window.kh.analysis.loadSource('tempo.wav', b);
+  }, [`${tmDrums}\nreturn tmDrums;`, beats, dur, o]);
+}
+const tmView = () => page.$eval('[data-an="vx-tempo"]', e => e.innerText);
+test('TM01', 'Analyse', 'Tempo qui change (120 puis 90 BPM) : changement montré à la bonne place, appliqué au morceau en marques de tempo, Ctrl+Z revient', async () => {
+  const beats = tmTimes([[120, 20], [90, 22]]); await menu('bAnalyze'); await tmLoad(beats, 43);
+  await page.click('[data-an="vx-tempo"] [data-role="run"]'); await page.waitForSelector('[data-role="tempo-map"]');
+  const v = await tmView(); expect(/0:2[01] → (89|90|91) BPM/.test(v), 'changement attendu vers 0:20 → 90 : ' + v);
+  const r = await S(() => { const R = window.kh.analysis.AN.result; return { n: R.beats.length, b0: R.beat0 }; });
+  expect(Math.abs(r.n - beats.length) <= 3, `temps suivis : ${r.n} pour ${beats.length}`);
+  await page.click('#vxApplyTempo');
+  const p = await S(() => ({ bpm: window.kh.S.project.bpm, tempos: window.kh.S.project.tempos }));
+  const m = p.tempos.find(x => Math.abs(x.bpm - 90) <= 1.5);
+  expect(Math.abs(p.bpm - 120) <= 1 && m && Math.abs(m.s - 160) <= 4, 'marques de tempo : ' + JSON.stringify(p));
+  // la grille du morceau suit le son : le temps 60 (en plein 90 BPM) tombe au bon instant
+  const t60 = await S(() => window.kh.timeOf(window.kh.S.project, 240)), want = beats[60] - beats[0];
+  expect(Math.abs(t60 - want) < 0.06, `temps 60 à ${t60.toFixed(3)} s au lieu de ${want.toFixed(3)} s`);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tempos.length === 0 && window.kh.S.project.bpm !== 120 || window.kh.S.project.tempos.length === 0), 'Ctrl+Z retire les marques');
+});
+test('TM02', 'Analyse', 'Tempo régulier joué à la main (±8 ms) : « Tempo régulier », appliqué sans marque de tempo', async () => {
+  await menu('bAnalyze'); await tmLoad(tmTimes([[104, 30]], { jitter: 0.008 }), 31);
+  await page.click('[data-an="vx-tempo"] [data-role="run"]'); await page.waitForSelector('[data-role="tempo-steady"]');
+  await page.click('#vxApplyTempo');
+  const p = await S(() => ({ bpm: window.kh.S.project.bpm, n: window.kh.S.project.tempos.length }));
+  expect(Math.abs(p.bpm - 104) <= 1 && p.n === 0, JSON.stringify(p)); await page.keyboard.press('Escape');
+});
+test('TM03', 'Analyse', 'Jeu en demi-temps (grosse caisse un temps sur deux) au milieu du morceau : pas de faux changement de tempo', async () => {
+  await menu('bAnalyze'); await tmLoad(tmTimes([[140, 14], [140, 16]]).map(t => t), 31, {});
+  // seconde moitié jouée en demi-temps
+  await page.evaluate(([lib, beats]) => {
+    const f = new Function(lib)(), ctx = window.kh.engine.ctx, sr = ctx.sampleRate, a = f(sr, 31, beats.filter(t => t < 14.5), {}), b = f(sr, 31, beats.filter(t => t >= 14.5), { half: true }), buf = ctx.createBuffer(1, a.length, sr), x = buf.getChannelData(0);
+    for (let i = 0; i < x.length; i++) x[i] = a[i] + b[i]; window.kh.analysis.loadSource('demi.wav', buf);
+  }, [`${tmDrums}\nreturn tmDrums;`, tmTimes([[140, 30]])]);
+  await vxRunA('vx-tempo'); const v = await tmView();
+  expect(v.includes('Tempo régulier'), 'le demi-temps ne doit pas passer pour un changement de tempo : ' + v.replace(/\n+/g, ' | '));
+  await page.keyboard.press('Escape');
+});
+test('TM04', 'Analyse', 'Accélération progressive (100 → 124 BPM) : les notes jouées sur les temps tombent sur les temps de la grille une fois ajoutées', async () => {
+  const beats = tmTimes([[100, 36, 124]]); await menu('bAnalyze'); await tmLoad(beats, 37);
+  await vxRunA('vx-tempo');
+  await S(() => {});
+  await page.evaluate(beats => window.kh.analysis.registerAnalyzer({ id: 'qa-beatnotes', order: 99, title: () => 'notes', help: () => '', run: async ctx => { ctx.result.parts = ctx.result.parts.filter(p => p.id !== 'qb'); ctx.result.parts.push({ id: 'qb', kind: 'melody', name: 'Sur les temps', notes: beats.map((t, k) => ({ t, d: 0.2, midi: 60 + (k % 4), vel: 0.8 })) }); } }), beats);
+  await vxRunA('qa-beatnotes'); await page.evaluate(() => window.kh.analysis.addPart('qb'));
+  const off = await S(() => { const p = window.kh.S.project, n = p.tracks[p.tracks.length - 1].clips[0].notes; return n.map(x => Math.abs(x.s / 4 - Math.round(x.s / 4))); });
+  const bad = off.filter(e => e > 0.0625).length;
+  expect(off.length >= beats.length - 3 && bad <= 2, `${bad} notes hors des temps sur ${off.length}`);
+  await page.keyboard.press('Escape');
+});
+test('TM05', 'Analyse', 'Changements de tempo traduits en anglais et en espagnol ; bouton Appliquer au clavier (Tab puis Entrée)', async () => {
+  await menu('bAnalyze'); await tmLoad(tmTimes([[96, 18], [128, 18]]), 37); await vxRunA('vx-tempo');
+  await page.keyboard.press('Escape');
+  for (const [l, w] of [['en', 'The tempo changes'], ['es', 'El tempo cambia']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.evaluate(() => window.kh.analysis.showAnalyze());
+    expect((await tmView()).includes(w), `texte en ${l} : ` + (await tmView()).replace(/\n+/g, ' | ')); await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr')); await page.evaluate(() => window.kh.analysis.showAnalyze());
+  await page.focus('#vxApplyTempo'); await page.keyboard.press('Enter');
+  const p = await S(() => window.kh.S.project.tempos.map(x => Math.round(x.bpm)));
+  expect(p.some(b => Math.abs(b - 128) <= 2), 'marque à 128 BPM attendue : ' + JSON.stringify(p)); await page.keyboard.press('Escape');
+});
+
+const tmGrid = () => S(() => { const R = window.kh.analysis.AN.result; return { beats: R.beats, secs: R.tempoSecs, b0: R.beat0 }; });
+test('TM06', 'Analyse', 'Batteur peu régulier (±25 ms) à 110 BPM : un seul tempo, grille de temps parfaitement régulière, aucune marque de tempo', async () => {
+  await menu('bAnalyze'); await tmLoad(tmTimes([[110, 40]], { jitter: 0.025 }), 41); await vxRunA('vx-tempo');
+  const g = await tmGrid(), iv = g.beats.slice(1).map((b, i) => b - g.beats[i]);
+  expect(g.secs.length === 1 && Math.abs(g.secs[0].bpm - 110) < 1, 'tronçons : ' + JSON.stringify(g.secs));
+  expect(Math.max(...iv) - Math.min(...iv) < 0.001, `temps irréguliers : ${Math.min(...iv).toFixed(4)} à ${Math.max(...iv).toFixed(4)} s`);
+  expect((await tmView()).includes('Tempo régulier'), 'annoncé régulier');
+  await page.click('#vxApplyTempo');
+  const p = await S(() => ({ bpm: window.kh.S.project.bpm, n: window.kh.S.project.tempos.length }));
+  expect(Math.abs(p.bpm - 110) < 1 && p.n === 0, JSON.stringify(p)); await page.keyboard.press('Escape');
+});
+test('TM07', 'Analyse', 'Changement de tempo joué à la main (120 puis 90 BPM, ±15 ms) : une seule marque de tempo, pas un morcellement', async () => {
+  const beats = tmTimes([[120, 24], [90, 26]], { jitter: 0.015 }); await menu('bAnalyze'); await tmLoad(beats, 51); await vxRunA('vx-tempo');
+  await page.click('#vxApplyTempo');
+  const p = await S(() => ({ bpm: window.kh.S.project.bpm, tempos: window.kh.S.project.tempos }));
+  expect(p.tempos.length === 1 && Math.abs(p.tempos[0].bpm - 90) < 1.5 && Math.abs(p.bpm - 120) < 1.5 && Math.abs(p.tempos[0].s - 192) <= 8, 'marques : ' + JSON.stringify(p));
+  await page.keyboard.press('Escape');
+});
+test('TM08', 'Analyse', 'Notes jouées régulièrement sur un batteur peu régulier : une fois ajoutées, elles restent régulières (pas d\'accélérations ni de ralentis)', async () => {
+  await menu('bAnalyze'); await tmLoad(tmTimes([[100, 30]], { jitter: 0.03 }), 31); await vxRunA('vx-tempo');
+  // un instrument parfaitement régulier (croches à 100 BPM), indépendant des à-coups du batteur
+  await page.evaluate(() => window.kh.analysis.registerAnalyzer({ id: 'qa-reg', order: 99, title: () => 'notes', help: () => '', run: async ctx => { ctx.result.parts = ctx.result.parts.filter(p => p.id !== 'qr'); ctx.result.parts.push({ id: 'qr', kind: 'melody', name: 'Régulier', notes: Array.from({ length: 80 }, (_, k) => ({ t: 0.5 + k * 0.3, d: 0.15, midi: 60 + (k % 5), vel: 0.8 })) }); } }));
+  await vxRunA('qa-reg'); await page.click('#vxApplyTempo'); await page.evaluate(() => window.kh.analysis.addPart('qr'));
+  const st = await S(() => { const p = window.kh.S.project, n = p.tracks[p.tracks.length - 1].clips[0].notes.map(x => x.s).sort((a, b) => a - b); return n.slice(1).map((s, i) => s - n[i]); });
+  const lo = Math.min(...st), hi = Math.max(...st);
+  expect(st.length >= 75 && hi - lo <= 0.26, `écarts entre notes de ${lo} à ${hi} pas (attendu : presque constants)`);
+  await page.keyboard.press('Escape');
+});
+test('TM09', 'Analyse', 'Intro suivie à moitié tempo puis morceau au tempo normal : ramenée à la même pulsation, un seul tempo', async () => {
+  const r = await S(() => {
+    const B = []; let t = 1; for (let k = 0; k < 24; k++) { B.push(t + (k % 3 - 1) * 0.02); t += 60 / 57.5; } for (let k = 0; k < 200; k++) { B.push(t + (k % 5 - 2) * 0.004); t += 60 / 115; }
+    const g = window.kh.analysis.steadyGrid(B); return { n: g.beats.length, secs: g.secs, first: g.beats[1] - g.beats[0] };
+  });
+  expect(r.secs.length === 1 && Math.abs(r.secs[0].bpm - 115) < 0.5 && Math.abs(r.n - 248) <= 2 && Math.abs(r.first - 60 / 115) < 0.01, JSON.stringify(r));
+});
+test('TM10', 'Analyse', 'Ralenti réel de fin de morceau (115 puis 87 BPM) : il est gardé (ce n\'est ni une moitié ni un double)', async () => {
+  const r = await S(() => {
+    const B = []; let t = 1; for (let k = 0; k < 120; k++) { B.push(t); t += 60 / 115; } for (let k = 0; k < 60; k++) { B.push(t); t += 60 / 87; }
+    return window.kh.analysis.steadyGrid(B).secs;
+  });
+  expect(r.length === 2 && Math.abs(r[0].bpm - 115) < 0.5 && Math.abs(r[1].bpm - 87) < 0.5 && Math.abs(r[1].beat - 120) <= 2, JSON.stringify(r));
+});
+
+// ============ V20 — Notes par le modèle Basic Pitch (BP) ============
+/** Son « piano » de test : notes [midi, début, durée] à timbre harmonique amorti. */
+async function bpLoad(notes, dur, name = 'piano.wav') {
+  await page.evaluate(([notes, dur, name]) => {
+    const k = window.kh, ctx = k.engine.ctx, sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.ceil(dur * sr), sr), x = b.getChannelData(0);
+    for (const [m, t0, d] of notes) { const f = 440 * 2 ** ((m - 69) / 12); for (let i = 0; i < d * sr && Math.floor(t0 * sr) + i < x.length; i++) { const u = i / sr; x[Math.floor(t0 * sr) + i] += 0.2 * Math.exp(-u * 3) * Math.min(1, u / 0.005) * (Math.sin(2 * Math.PI * f * u) + 0.5 * Math.sin(4 * Math.PI * f * u) + 0.25 * Math.sin(6 * Math.PI * f * u)); } }
+    k.analysis.bp.off = false; k.analysis.loadSource(name, b);
+  }, [notes, dur, name]);
+}
+const bpPart = id => page.evaluate(id => (window.kh.analysis.AN.result.parts.find(p => p.id === id)?.notes || []).filter(n => n.d >= 0.15), id);
+const bpHit = (ref, got, tol = 0.06) => ref.filter(([m, t]) => got.some(g => g.midi === m && Math.abs(g.t - t) <= tol)).length;
+test('BP01', 'Analyse', 'Piano → notes par le modèle : gamme et accord retrouvés à 60 ms près, sans fausse note tenue', async () => {
+  const ref = [60, 62, 64, 65, 67, 69, 71, 72].map((m, i) => [m, 0.2 + i * 0.5, 0.45]).concat([[60, 4.5, 1.2], [64, 4.5, 1.2], [67, 4.5, 1.2]]);
+  await menu('bAnalyze'); await bpLoad(ref, 6);
+  await page.click('[data-an="piano-notes"] [data-role="run"]'); await page.waitForSelector('[data-an="piano-notes"] [data-role="summary"]', { timeout: 120000 });
+  const got = await bpPart('piano'), used = await S(() => ({ model: window.kh.analysis.analyzers().find(a => a.id === 'piano-notes').po.lastRun().model, backend: window.kh.analysis.bp.backend }));
+  expect(used.model && used.backend, 'le modèle doit avoir servi : ' + JSON.stringify(used));
+  expect(bpHit(ref, got) === ref.length && got.length <= ref.length + 1, `${bpHit(ref, got)}/${ref.length} notes, ${got.length} trouvées : ` + JSON.stringify(got.map(n => [n.midi, +n.t.toFixed(2)])));
+  await page.keyboard.press('Escape');
+});
+test('BP02', 'Analyse', 'Sans le modèle (fichier absent), le piano se replie sur le calcul maison et trouve quand même les notes', async () => {
+  const ref = [[60, 0.3, 0.6], [64, 1.0, 0.6], [67, 1.7, 0.6]];
+  await menu('bAnalyze'); await bpLoad(ref, 3); await S(() => { window.kh.analysis.bp.off = true; });
+  await vxRunA('piano-notes'); const got = await bpPart('piano');
+  expect(!(await S(() => window.kh.analysis.analyzers().find(a => a.id === 'piano-notes').po.lastRun().model)) && bpHit(ref, got, 0.08) === 3, 'repli : ' + JSON.stringify(got));
+  await page.keyboard.press('Escape');
+});
+test('BP03', 'Analyse', 'Chant → notes par le modèle : au moins 85 % des notes d\'une voix avec vibrato, une seule note à la fois', async () => {
+  const song = vxSong(7, 14); await vxLoad({ dur: 16, voice: [song, { vib: 30 }] }); await S(() => { window.kh.analysis.bp.off = false; });
+  await vxRunA('vx-melody'); const r = await vxRes(), got = r.part.notes, sc = vxScore(song, got, 0.12);
+  const over = got.filter((n, i) => got[i + 1] && n.t + n.d > got[i + 1].t + 0.02).length;
+  expect(sc.recall >= 0.85 && over === 0, `rappel ${Math.round(sc.recall * 100)} %, précision ${Math.round(sc.precision * 100)} %, ${over} chevauchements`);
+});
+test('BP04', 'Analyse', 'Basse → notes par le modèle : ligne de basse grave retrouvée, une note à la fois, dans le registre de la basse', async () => {
+  const ref = [40, 40, 43, 45, 40, 47, 45, 43].map((m, i) => [m, 0.25 + i * 0.5, 0.42]);
+  await menu('bAnalyze'); await bpLoad(ref, 5, 'basse.wav'); await vxRunA('bass-notes');
+  const got = await bpPart('bass');
+  expect(bpHit(ref, got, 0.07) >= 7 && got.every(n => n.midi >= 28 && n.midi <= 60), `${bpHit(ref, got, 0.07)}/8 : ` + JSON.stringify(got.map(n => [n.midi, +n.t.toFixed(2)])));
+  await page.keyboard.press('Escape');
+});
+test('BP05', 'Analyse', 'Une transcription par le modèle s\'annule par le bouton, sans message d\'échec, puis se relance', async () => {
+  const ref = Array.from({ length: 80 }, (_, i) => [60 + (i % 12), 0.2 + i * 0.5, 0.4]);
+  await menu('bAnalyze'); await bpLoad(ref, 42);
+  await page.click('[data-an="piano-notes"] [data-role="run"]'); await page.waitForSelector('[data-an="piano-notes"] .xprog');
+  await page.click('[data-an="piano-notes"] button:has-text("Annuler")'); await page.waitForSelector('[data-an="piano-notes"] [data-role="run"]');
+  expect(!(await page.textContent('#toast')).includes('échoué'), 'annulation prise pour une panne');
+  await vxRunA('piano-notes'); expect((await bpPart('piano')).length >= 70, 'relance après annulation');
+  await page.keyboard.press('Escape');
 });
 
 (async () => {

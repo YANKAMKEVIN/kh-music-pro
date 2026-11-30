@@ -6,6 +6,7 @@ import { S, commit, emit, redo, undo } from '../store';
 import { clamp, h, toast } from './dom';
 import { keyLabel } from './editor';
 import { showAudio } from './audio';
+import { showAnalyze } from './analyze';
 import { showLibrary, showVersions } from './library';
 import { startTour } from './tour';
 import { icon } from './icons';
@@ -110,7 +111,7 @@ export function buildTop(onLang: () => void) {
   const menu = drop('menu', [t('top.project') + ' ▾'], t('top.project'),
     item('bRename', t('top.rename'), renameProject),
     item('bNew', t('top.new'), showLibrary), item('bLib', t('top.lib'), showLibrary), item('bVersions', t('ver.menu'), showVersions), item('bOpen', t('top.open'), openProjectFile),
-    item('bSave', t('top.save'), saveFile), ...(desk ? [item('bSaveAs', t('file.saveAs'), saveFileAs)] : []), item('bImport', t('top.import'), () => pickAudio()),
+    item('bSave', t('top.save'), saveFile), ...(desk ? [item('bSaveAs', t('file.saveAs'), saveFileAs)] : []), item('bImport', t('top.import'), () => pickAudio()), item('bAnalyze', '🎧 ' + t('an.menu'), showAnalyze),
     ...(desk ? [recent] : []), item('bMidiIn', t('top.midiIn'), () => $('fMidi').click()));
   menu.addEventListener('toggle', () => { if (menu.open) fillRecent(); });
 
@@ -271,7 +272,7 @@ function buildHelp() {
       <div><h3>${t('help.keys')}</h3><table>${rows.map(([a, key]) => `<tr><td>${a}</td><td>${t('help.k.' + key)}</td></tr>`).join('')}</table></div>
     </div>
     <p class="tip credits">${t('help.credits')}</p>
-    <p class="tip credits"><a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> · <a href="https://versilian-studios.com/virtuosity-drums/" target="_blank" rel="noopener">Virtuosity Drums</a> · <a href="https://github.com/sfzinstruments/GregSullivan.E-Pianos" target="_blank" rel="noopener">Greg Sullivan E-Pianos</a> · <a href="https://github.com/sfzinstruments/karoryfer.fashionbass" target="_blank" rel="noopener">Fashionbass</a> · <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">VCSL</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></p>
+    <p class="tip credits"><a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noopener">Salamander Grand Piano</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> · <a href="https://versilian-studios.com/virtuosity-drums/" target="_blank" rel="noopener">Virtuosity Drums</a> · <a href="https://github.com/sfzinstruments/GregSullivan.E-Pianos" target="_blank" rel="noopener">Greg Sullivan E-Pianos</a> · <a href="https://github.com/sfzinstruments/karoryfer.fashionbass" target="_blank" rel="noopener">Fashionbass</a> · <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">VCSL</a> · <a href="https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html" target="_blank" rel="noopener">FreePats FSBS</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></p>
     <form method="dialog"><button class="pill" id="bTour" value="tour">🧭 ${t('tour.start')}</button><button class="pill accent" autofocus>${t('help.go')}</button></form>`;
   $('bTour').onclick = () => setTimeout(startTour, 50);
 }

@@ -1,36 +1,36 @@
 {
- "date": "2026-11-16",
- "machine": "Apple M3 (8 cœurs)",
+ "date": "2026-11-26",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.30GHz (4 cœurs)",
  "full": {
   "load": {
-   "ratio": 3.627875,
-   "ms": 14511.5,
+   "ratio": 1.445100000000035,
+   "ms": 5780.40000000014,
    "sec": 4,
    "tracks": 40,
    "inserts": 120
   },
-  "redraw": 20.680000019073486,
-  "mixer": 36.5,
+  "redraw": 27.399999999906868,
+  "mixer": 47.4000000001397,
   "export": {
-   "ms": 158957.39999961853,
+   "ms": 21242.399999999907,
    "sec": 18.5
   },
   "play": {
-   "steps": 44,
+   "steps": 33,
    "late": 0,
-   "underruns": 1891,
+   "underruns": 3879,
    "longest": 0,
    "longTasks": 0
   }
  },
  "frozen": {
-  "before": 5.259549999952316,
-  "after": 1.6636749999523164,
+  "before": 1.1899500000000116,
+  "after": 0.5907999999999883,
   "play": {
    "steps": 33,
    "late": 0,
-   "underruns": 2832,
-   "lvl": 0.8915014827987853
+   "underruns": 7533,
+   "lvl": 0.8740169415656726
   }
  }
 }

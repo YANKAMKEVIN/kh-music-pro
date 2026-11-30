@@ -28,3 +28,8 @@ export function t(key: string, ...a: (string | number)[]): string {
 
 /** Textes par langue (src/i18n/fr.ts, en.ts, es.ts). */
 const D: Record<Lang, Record<string, string>> = { fr, en, es };
+
+/** Textes d'un module à part (V20, du son à la séquence) : chaque analyse garde ses textes dans son propre fichier, [français, english, español]. */
+export function addTexts(extra: Record<string, [string, string, string]>) {
+  for (const [k, [a, b, c]] of Object.entries(extra)) { (fr as Record<string, string>)[k] = a; (en as Record<string, string>)[k] = b; (es as Record<string, string>)[k] = c; }
+}

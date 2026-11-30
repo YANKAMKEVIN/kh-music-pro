@@ -5,6 +5,7 @@ import StudioDrums from './expressive/studio_drums';
 import Wurli from './expressive/wurli';
 import Fashionbass from './expressive/fashionbass';
 import Percussion from './expressive/percussion';
+import FsbsGuitar from './expressive/fsbs_guitar';
 export type { ExpressiveBank, ExpressiveEntry } from './expressive/types';
 
 /** Banques expressives (nuances et répétitions réellement enregistrées), une par fichier dans ./expressive. */
@@ -14,4 +15,5 @@ export const EXPRESSIVE: Record<string, ExpressiveBank> = {
   wurli: Wurli,
   fashionbass: Fashionbass,
   percussion: Percussion,
+  fsbs_guitar: FsbsGuitar,
 };

@@ -712,6 +712,7 @@ export const es: Record<Key, string> = {
   'perc.14': 'Güiro',
   'perc.15': 'Triángulo',
   'ins.r_salamander': 'Piano de cola expresivo · Salamander',
+  'ins.r_fsbsguitar': 'Guitarra eléctrica expresiva · FSBS',
   'kit.studio': 'Acústica expresiva · Studio',
   'syn.recordedLayers': 'Cuatro matices grabados · piano estéreo',
   'kit.acoustic': 'Acústica',

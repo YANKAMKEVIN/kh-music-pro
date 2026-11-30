@@ -1,7 +1,7 @@
 {
   "name": "kh-music-pro",
   "private": true,
-  "version": "0.19.5",
+  "version": "0.20.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,7 +28,12 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
-    "@webaudiomodules/sdk": "^0.0.12"
+    "@tensorflow/tfjs-backend-cpu": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "@webaudiomodules/sdk": "^0.0.12",
+    "onnxruntime-web": "1.31.1"
   },
   "description": "Studio de musique : beatmaking, enregistrement, mixage et live.",
   "author": "KH Music Pro",

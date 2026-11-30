@@ -711,6 +711,7 @@ export const fr = {
   'perc.14': 'Guiro',
   'perc.15': 'Triangle',
   'ins.r_salamander': 'Piano à queue expressif · Salamander',
+  'ins.r_fsbsguitar': 'Guitare électrique expressive · FSBS',
   'kit.studio': 'Acoustique expressive · Studio',
   'syn.recordedLayers': 'Quatre nuances enregistrées · piano stéréo',
   'kit.acoustic': 'Acoustique',

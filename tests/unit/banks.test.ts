@@ -4,9 +4,9 @@ import { BANKS, drumBank, recordedDynamics, usedBanks } from '../../src/audio/ba
 import { PRESETS, blankProject, makeSynth } from '../../src/types';
 
 describe('manifeste des banques expressives', () => {
-  it('544 échantillons répartis dans les cinq banques', () => {
+  it('620 échantillons répartis dans les six banques', () => {
     const counts = Object.fromEntries(Object.entries(EXPRESSIVE).map(([k, b]) => [k, b.samples.length]));
-    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72 });
+    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76 });
   });
 
   it('chaque fichier est rangé dans le dossier de sa banque, sans doublon', () => {

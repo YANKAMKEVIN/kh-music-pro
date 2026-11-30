@@ -712,6 +712,7 @@ export const en: Record<Key, string> = {
   'perc.14': 'Guiro',
   'perc.15': 'Triangle',
   'ins.r_salamander': 'Expressive grand piano · Salamander',
+  'ins.r_fsbsguitar': 'Expressive electric guitar · FSBS',
   'kit.studio': 'Expressive acoustic · Studio',
   'syn.recordedLayers': 'Four recorded dynamic layers · stereo piano',
   'kit.acoustic': 'Acoustic',
