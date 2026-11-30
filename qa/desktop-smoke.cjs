@@ -15,7 +15,9 @@ const path = require('path');
     await win.waitForSelector('.clip', { timeout: 30000 });
     // Premier lancement (profil neuf) : l'accueil (UX15) remplace la notice d'aide et s'ouvre par-dessus l'application ;
     // « Commencer » le referme en gardant le morceau d'exemple, comme le fait la campagne web (closeWelcome).
-    if (await win.$('#welcome')) { await win.click('#bWelGo'); await win.waitForSelector('#welcome', { state: 'detached' }); }
+    // L'accueil s'ouvre un instant après les clips : on l'attend (au plus 10 s) au lieu de regarder une seule fois,
+    // sinon il s'ouvre après coup et intercepte les clics suivants (échec de la CI de main du 28/11).
+    if (await win.waitForSelector('#welcome[open]', { timeout: 10000 }).catch(() => null)) { await win.click('#bWelGo'); await win.waitForSelector('#welcome', { state: 'detached' }); }
     const r = await win.evaluate(async () => {
       const k = window.kh, b = await k.renderOffline(k.S.project), d = b.getChannelData(0); let e = 0;
       for (const v of d) e += v * v;
