@@ -24,7 +24,7 @@ for row in provenance['samples']:
     seen.add(signature)
     entry = {k: row[k] for k in ['key', 'layer', 'rr', 'file', 'off', 'gain','lo','hi','tune'] if k in row}
     assert entry in manifest[row['bank']]['samples'], file
-assert sum(len(b['samples']) for b in manifest.values()) == len(seen) == 544
+assert sum(len(b['samples']) for b in manifest.values()) == len(seen) == 620
 for key in range(21, 109, 3):
     for layer in range(4):
         assert ('salamander', key, layer, 0) in seen
@@ -38,11 +38,12 @@ for bank, definition in manifest.items():
         for layer in layers:
             variants = sorted(s['rr'] for s in entries if s['layer'] == layer)
             assert variants == list(range(len(variants)))
-    assert len(definition['samples']) == {'salamander':120,'studio_drums':115,'wurli':47,'fashionbass':190,'percussion':72}[bank]
-    if bank in ('wurli','fashionbass'):
+    assert len(definition['samples']) == {'salamander':120,'studio_drums':115,'wurli':47,'fashionbass':190,'percussion':72,'fsbs_guitar':76}[bank]
+    if bank in ('wurli','fashionbass','fsbs_guitar'):
         for s in definition['samples']: assert s['lo'] <= s['key'] <= s['hi']
         ends = definition['velocityEnds']; assert ends == sorted(set(ends)) and ends[-1] == 1
 for bank in manifest:
-    assert (base / bank / 'SOURCE-LICENSE').is_file()
-    assert (base / bank / 'SOURCE-README.md').is_file()
-print('544/544 samples: hashes, provenance, notes, layers, variants, offsets and licenses OK.')
+    # FreePats publie licence et notice en .txt : gardées telles quelles
+    assert any((base / bank / f).is_file() for f in ('SOURCE-LICENSE', 'SOURCE-LICENSE.txt')), bank
+    assert any((base / bank / f).is_file() for f in ('SOURCE-README.md', 'SOURCE-README.txt')), bank
+print('620/620 samples: hashes, provenance, notes, layers, variants, offsets and licenses OK.')
