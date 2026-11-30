@@ -29,4 +29,9 @@ const csp = (): Plugin => ({
 });
 
 // Chemins relatifs : la version construite fonctionne à la racine d'un site comme dans un sous-dossier (GitHub Pages).
-export default defineConfig({ base: './', plugins: [csp()] });
+// Dépendances des Workers d'analyse (V20) préparées dès le démarrage du serveur de développement : découvertes en cours de
+// route, elles font recharger la page par Vite au milieu d'une séparation ou d'une transcription (cas SEP23-SEP24).
+export default defineConfig({
+  base: './', plugins: [csp()],
+  optimizeDeps: { include: ['onnxruntime-web/webgpu', '@tensorflow/tfjs-core', '@tensorflow/tfjs-converter', '@tensorflow/tfjs-backend-wasm', '@tensorflow/tfjs-backend-cpu'] },
+});
