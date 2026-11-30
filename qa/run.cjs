@@ -7983,6 +7983,10 @@ test('SEP20', 'Analyse', 'Au doigt sur un téléphone : séparer, écouter et aj
     await pg.evaluate(ST_FN);
     await pg.evaluate(() => { const k = window.kh, sr = k.engine.ctx.sampleRate, m = window.__stemsMix(sr, { dur: 5 }), b = k.engine.ctx.createBuffer(2, m.mix[0].length, sr); m.mix.forEach((x, c) => b.copyToChannel(x, c)); k.analysis.showAnalyze(); k.analysis.loadSource('tel.wav', b); });
     await pg.waitForSelector('#analyze[open]');
+    // mode rapide choisi au doigt : un profil neuf partirait sur Demucs (177 Mo à télécharger puis plusieurs dizaines de
+    // secondes de calcul sur une machine chargée) ; Demucs est vérifié par SEP23-SEP30, ici c'est le geste qui compte
+    const fast = pg.locator('label:has(input[name=stMode][value=fast])'); await fast.scrollIntoViewIfNeeded(); await fast.tap();
+    expect(await pg.isChecked('input[name=stMode][value=fast]'), 'mode rapide choisi au doigt');
     const run = pg.locator('[data-an="stems"] [data-role="run"]'); await run.scrollIntoViewIfNeeded(); await run.tap();
     await pg.waitForSelector('#stView', { timeout: 60000 });
     const lay = await pg.evaluate(() => { const v = document.getElementById('stView').getBoundingClientRect(), d = document.getElementById('analyze'); return { right: v.right, sw: d.scrollWidth, cw: d.clientWidth }; });

@@ -26,7 +26,7 @@ export interface DrumHit {
 export interface DrumScan { hits: DrumHit[]; hop: number; sr: number; frames: number; debug?: { refs: number[]; present: boolean[]; cand: number[]; leak: number[][] } }
 
 export function detectDrums(x: Float32Array, sr: number, report?: (f: number) => void): DrumScan {
-  const KICK_MAX_HZ = 100, GHOST_HAT = 0.5, SNARE_HOLD = 0.5, KICK_HAT_SNARE = 0.6;   // au-dessus, un fût grave est un tom (mesuré par la QA, cas DR)
+  const KICK_MAX_HZ = 100, GHOST_HAT = 0.5, SNARE_HOLD = 0.5, KICK_HAT_SNARE = 0.6, LEAK_MAX = 3;   // au-dessus, un fût grave est un tom (mesuré par la QA, cas DR)
   const N = 2048, HOP = 256, half = N / 2;
   // silence ajouté avant et après : un coup au tout début du son a lui aussi une montée
   const PAD = N, xs = new Float32Array(x.length + 2 * PAD); xs.set(x, PAD); x = xs;
@@ -173,7 +173,7 @@ export function detectDrums(x: Float32Array, sr: number, report?: (f: number) =>
         q.push(m / Math.max(1e-9, Hk(c, y.f)));
       }
       q.sort((a, b) => a - b);
-      return q.length >= 3 ? Math.min(3, q[q.length >> 1]) : 0;
+      return q.length >= 3 ? Math.min(LEAK_MAX, q[q.length >> 1]) : 0;
     }));
     for (let k = 0; k < 3; k++) kept[k] = kept[k].filter(x => {
       let e = 0;
@@ -198,7 +198,11 @@ export function detectDrums(x: Float32Array, sr: number, report?: (f: number) =>
     if (own.length >= 4) {
       for (let b = 0; b < B; b++) { if (!W0[b * K + 2]) continue; const v = own.map(r => r[b]).sort((p, q) => p - q); W[b * K + 2] = v[v.length >> 1] + 0.02; }
       normW();
-      ({ kept, refs, leak, present, cand } = pass(false));
+      // Garde-fou : si, avec ce gabarit, la caisse claire double presque chaque coup de métal (fuite mesurée au plafond),
+      // c'est elle qui a pris le charleston et non l'inverse : la première passe est gardée. Ce basculement tient à
+      // très peu de chose (même kit acoustique rendu à 44,1 kHz au lieu de 48 kHz, cas DR02).
+      const second = pass(false);
+      if (second.leak[1][2] < LEAK_MAX) ({ kept, refs, leak, present, cand } = second);
     }
   }
   const all = kept.flat().map(x => x.f).sort((a, b) => a - b);
