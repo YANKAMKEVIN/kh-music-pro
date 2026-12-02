@@ -9,6 +9,7 @@ Station de travail audio (DAW) dans le navigateur, en TypeScript sans framework.
 - **Trois langues** : tout texte d'interface va dans `src/i18n/fr.ts`, `en.ts` et `es.ts` (mêmes clés, même ordre ; la vérification des types et `tests/unit/i18n.test.ts` refusent une clé manquante).
 - **Interface** : accessible, intuitive, futuriste ; utilisable au clavier et au doigt.
 - **Franchise** : dire ce qui a été vérifié et ce qui ne l'a pas été (micro et MIDI réels, écoute à l'oreille, Windows).
+- **Feuille de route** : `docs/FEUILLE-DE-ROUTE.md` liste les versions V21 à V31 pour atteindre le niveau d'Ableton Live et de Logic Pro. Toute PR qui livre une fonction de la liste coche sa case et note la version ; le statut de la version (à faire, en cours, livrée) est tenu à jour. Lire ce fichier avant de choisir la prochaine version.
 
 ## Commandes
 
