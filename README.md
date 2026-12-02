@@ -16,6 +16,25 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.21.0 (02/12/2026)
+
+**Mixage de pro** :
+- **Égaliseur 8 bandes** : coupe-bas et coupe-haut (12 ou 48 dB/oct), plateaux, cloches, encoche. On règle les bandes à la souris ou au doigt sur la courbe : glisser une poignée change la fréquence et le gain, la molette change la largeur, un double-clic allume ou éteint la bande. Au clavier : 1 à 8, les flèches, Page ↑/↓ et Entrée. Pendant la lecture, le spectre du son s'affiche derrière la courbe.
+- **Effets de studio**, dans le menu « Studio » de la fenêtre Effets :
+  - compresseur de bus « glue », avec dosage parallèle ;
+  - compresseur multibande à trois bandes ;
+  - porte de bruit ;
+  - limiteur à anticipation, à placer où l'on veut (sa latence est compensée sur tout le mixage) ;
+  - utilitaire : gain, largeur, mono, phase de chaque canal, balance.
+
+  La réduction de gain de ces effets s'affiche pendant la lecture.
+- **Groupes de pistes** :
+  - Ctrl+G, ou le menu ⋯ d'une piste, la range dans un groupe ;
+  - un groupe peut se replier et s'imbriquer dans un autre ;
+  - chaque groupe a sa propre tranche : volume, muet, solo de toutes ses pistes, effets.
+- **Couleurs au choix** : un nuancier de 12 couleurs dans le menu ⋯, pour une piste ou pour un groupe et toutes ses pistes.
+- **Vumètres** : une barre RMS sous la crête, et le volume perçu en LUFS sur le général (momentané, court terme, intégré, crête) avec un repère de cible.
+
 ## Version 0.20.0 (30/11/2026)
 
 **Du son à la séquence** : charger une chanson, la séparer en six pistes (voix, batterie, basse, guitare, piano, autres) et en tirer des parties jouables (chant, basse, piano, guitare, batterie) calées sur son tempo, avec les nuances et le volume de la vraie piste. Une partie guitare ou piano qui a sa propre piste séparée s'ajoute avec cette vraie piste, plus juste, et la partie rejouée en sourdine. Nouveaux instruments enregistrés : piano Salamander (piano des parties trouvées) et guitare acoustique FSBS. Tout se calcule dans l'appareil.
