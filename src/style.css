@@ -502,7 +502,8 @@ dialog form { gap: 8px; }
 /* ================= V12 ================= */
 .eqc { width: 100%; height: 46px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 8px; color: var(--c); }
 .strip.bus { border-top-style: double; background: rgba(192, 132, 252, .07); }
-.strip.bus .tname { flex: 1; min-width: 0; }
+.strip.bus .tname { flex: 1; min-width: 0; width: 0; }   /* largeur 0 + étirement : le nom ne pousse jamais le bouton ✕ hors de la tranche */
+.strip .shead, .strip .sout { align-self: stretch; min-width: 0; }
 .gr { font-size: 11px; color: var(--a2); min-height: 14px; }
 .shead select.mpreset { width: 96px; }
 
@@ -840,3 +841,5 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .mbband legend { font-size: 11px; color: var(--dim); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .fxsw { gap: 6px; }
 .insgr { align-self: center; }
+.shead .sname:has(> .ico:only-child) { flex: none; }
+.strip .sout { display: flex; gap: 6px; } .strip .sout select { flex: 1; min-width: 0; width: 0; }

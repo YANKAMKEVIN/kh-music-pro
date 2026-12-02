@@ -135,8 +135,16 @@ function bindPeq(cv: HTMLCanvasElement, tr: Track, ins: Insert) {
   cv.onpointerdown = e => {
     const [x, y] = pos(e), n = near(x, y);
     if (!n) return;
-    e.preventDefault(); cv.setPointerCapture?.(e.pointerId); sel.set(ins.id, n);
-    if (!peqBand(ins.p, n).on) ins.p[`o${n}`] = 1;
+    e.preventDefault(); cv.setPointerCapture?.(e.pointerId);
+    // Double-clic ou double-tape sur une poignée : allume ou éteint la bande (détecté ici, car la fenêtre est redessinée entre les deux).
+    const now = performance.now(), wasOn = peqBand(ins.p, n).on;
+    if (lastTap && lastTap.ins === ins.id && lastTap.n === n && now - lastTap.t < 400) {
+      ins.p[`o${n}`] = lastTap.on ? 0 : 1; lastTap = null; sel.set(ins.id, n); engine.sync(); commit(); return;
+    }
+    lastTap = { ins: ins.id, n, t: now, on: wasOn };
+    const changed = !wasOn || sel.get(ins.id) !== n;
+    sel.set(ins.id, n);
+    if (!wasOn) ins.p[`o${n}`] = 1;
     let moved = false;
     cv.onpointermove = ev => {
       const [mx, my] = pos(ev), b = peqBand(ins.p, n);
@@ -144,11 +152,10 @@ function bindPeq(cv: HTMLCanvasElement, tr: Track, ins: Insert) {
       if (typeHasGain(b.type)) ins.p[`g${n}`] = Math.round(Math.max(-DBR, Math.min(DBR, (cv.height / 2 - my) / (cv.height / 2 - 12) * DBR)) * 10) / 10;
       moved = true; live();
     };
-    const up = () => { cv.onpointermove = null; cv.onpointerup = cv.onpointercancel = null; commit(); void moved; };
+    const up = () => { cv.onpointermove = null; cv.onpointerup = cv.onpointercancel = null; if (moved) lastTap = null; if (moved || changed) commit(); else drawPeq(cv); };
     cv.onpointerup = up; cv.onpointercancel = up;
     live();
   };
-  cv.ondblclick = e => { const [x, y] = pos(e), n = near(x, y); if (n) { ins.p[`o${n}`] = peqBand(ins.p, n).on ? 0 : 1; engine.sync(); commit(); } };
   cv.onwheel = e => {
     const [x, y] = pos(e), n = near(x, y) || (sel.get(ins.id) ?? 3), b = peqBand(ins.p, n);
     if (!typeHasQ(b.type)) return;
@@ -170,6 +177,7 @@ function bindPeq(cv: HTMLCanvasElement, tr: Track, ins: Insert) {
   };
 }
 let wheelT = 0;
+let lastTap: { ins: string; n: number; t: number; on: boolean } | null = null;
 /** Après un redessin de la fenêtre, le focus revient sur la courbe de cet égaliseur. */
 let focusPeq = '';
 const refocus = (_tr: Track, ins: Insert) => { focusPeq = ins.id; };

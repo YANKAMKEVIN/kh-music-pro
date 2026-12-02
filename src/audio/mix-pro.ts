@@ -3,7 +3,7 @@
  * utilitaire) et processeurs audio (AudioWorklet) de la porte, du limiteur et de la mesure LUFS. Même code à l'écoute et à
  * l'export : les processeurs se chargent une fois par contexte audio (le rendu hors-ligne les attend avant de construire le graphe).
  */
-import { bandStages, crossoverStages, Stage } from './dsp-math';
+import { autoMakeup, bandStages, crossoverStages, Stage } from './dsp-math';
 import { kWeighting } from './loudness';
 import { Insert, PEQ_BANDS, lookaheadSamples, peqBand, peqBandActive } from '../types';
 
@@ -63,7 +63,7 @@ export function buildProFx(c: BaseAudioContext, type: string, input: GainNode, o
     input.connect(dry).connect(out); input.connect(cp).connect(mk).connect(wet).connect(out);
     return { in: input, out, gr: () => [cp.reduction], set: (i, set) => {
       set(cp.threshold, i.p.thr); set(cp.ratio, i.p.ratio); set(cp.attack, i.p.att / 1000); set(cp.release, i.p.rel / 1000);
-      set(mk.gain, Math.pow(10, i.p.makeup / 20)); set(wet.gain, i.p.mix); set(dry.gain, 1 - i.p.mix);
+      set(mk.gain, Math.pow(10, i.p.makeup / 20) / autoMakeup(i.p.thr, 6, i.p.ratio)); set(wet.gain, i.p.mix); set(dry.gain, 1 - i.p.mix);
     } };
   }
   if (type === 'mbcomp') {
@@ -78,7 +78,7 @@ export function buildProFx(c: BaseAudioContext, type: string, input: GainNode, o
       const st = crossoverStages(i.p.x1, Math.max(i.p.x2, i.p.x1 * 1.5));
       bands.forEach((b, k) => {
         st[k].forEach((s, j) => set(b.f[j].frequency, s.f));
-        set(b.cp.threshold, i.p[`t${k + 1}`]); set(b.cp.ratio, i.p[`r${k + 1}`]); set(b.g.gain, Math.pow(10, i.p[`g${k + 1}`] / 20));
+        set(b.cp.threshold, i.p[`t${k + 1}`]); set(b.cp.ratio, i.p[`r${k + 1}`]); set(b.g.gain, Math.pow(10, i.p[`g${k + 1}`] / 20) / autoMakeup(i.p[`t${k + 1}`], 6, i.p[`r${k + 1}`]));
       });
     } };
   }
@@ -127,7 +127,7 @@ function peq(c: BaseAudioContext, input: GainNode, out: GainNode, env: ProEnv): 
   const gain = c.createGain(); let sig = '';
   gain.connect(out);
   const an = env.live ? c.createAnalyser() : undefined;
-  if (an) { an.fftSize = 4096; an.smoothingTimeConstant = 0.8; out.connect(an); }
+  if (an) { an.fftSize = 4096; an.smoothingTimeConstant = 0.8; gain.connect(an); }   // depuis le gain interne : la chaîne débranche `out` quand elle se recâble
   const used: BiquadFilterNode[] = [];
   const node: ProNode = { in: input, out, an, bq: used, set: (i, set, auto) => {
     const st: Stage[][] = [];

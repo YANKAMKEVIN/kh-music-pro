@@ -112,8 +112,10 @@ function strip(tr: Track, i: number, bus = false, depth = 0) {
   const del = grp ? h('button', { class: 'mini del', data: { act: 'ungroup' }, title: t('grp.ungroup'), 'aria-label': `${t('grp.ungroup')} – ${tr.name}`, onclick: () => ungroup(tr.id) }, '✕')
     : h('button', { class: 'mini del', data: { act: 'busdel' }, title: t('bus.del'), 'aria-label': `${t('bus.del')} – ${tr.name}`, onclick: () => deleteBus(tr.id) }, '✕');
   return h('div', { class: 'strip' + (grp ? ' bus grp' : bus ? ' bus' : S.selTrack === tr.id ? ' sel' : '') + (depth ? ' ingrp' : ''), data: { id: tr.id }, style: `--c:${tr.color};--d:${depth}`, onpointerdown: () => { if (!bus) select(tr.id, S.selTrack === tr.id ? S.selClip : ''); } },
-    bus ? h('div', { class: 'shead' }, fold, h('span', { class: 'sname' }, icon(grp ? 'folder' : 'bus')), bname, mark, out, preset, del)
+    bus ? h('div', { class: 'shead' }, fold, h('span', { class: 'sname' }, icon(grp ? 'folder' : 'bus')), bname, mark, del)
       : h('div', { class: 'shead' }, h('div', { class: 'sname', title: tr.name }, typeIcon(tr.type), ' ' + tr.name), mark, out, preset),
+    // Sortie et préréglage d'un bus ou d'un groupe (V21) : sur leur propre ligne, sous l'en-tête, pour laisser la place au nom.
+    bus && h('div', { class: 'srow sout' }, out, preset),
     h('canvas', { class: 'eqc', width: 280, height: 46, data: { eq: tr.id }, role: 'img', 'aria-label': `${t('mix.eqCurve')} – ${tr.name}`, title: t('mix.eqCurve') }),
     h('div', { class: 'sbody' },
       h('div', { class: 'scol' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LoudnessMeter, bandStages, coefs, crossoverStages, lufsOf, meterPos, rmsStep, stagesDb, sumDb } from '../../src/audio/dsp-math';
+import { LoudnessMeter, autoMakeup, bandStages, coefs, crossoverStages, lufsOf, meterPos, rmsStep, stagesDb, sumDb } from '../../src/audio/dsp-math';
 import { FX, PEQ_BANDS, PRO_FX, fxAutomatable, isSwitchParam, newInsert, peqBand, peqBandActive } from '../../src/types';
 
 const SR = 48000;
@@ -106,5 +106,19 @@ describe('définitions des effets de studio', () => {
       expect(def, `${type}.${k}`).toBeGreaterThanOrEqual(min); expect(def, `${type}.${k}`).toBeLessThanOrEqual(max);
       expect(FX[type]).toBe(defs);
     }
+  });
+});
+
+describe('compensation automatique du compresseur du navigateur', () => {
+  it('nulle quand le compresseur ne comprime pas (ratio 1)', () => {
+    expect(autoMakeup(-30, 6, 1)).toBeCloseTo(1, 2);
+  });
+  it('genou dur : 0,6 × la réduction à 0 dBFS', () => {
+    const want = Math.pow(10, (0.6 * 27) / 20);   // seuil -30, ratio 10 : 0 dBFS ressort à -27 dB
+    expect(Math.abs(autoMakeup(-30, 0, 10) / want - 1)).toBeLessThan(0.02);
+  });
+  it('croît avec le seuil plus bas et le ratio plus fort', () => {
+    expect(autoMakeup(-40, 6, 4)).toBeGreaterThan(autoMakeup(-20, 6, 4));
+    expect(autoMakeup(-30, 6, 8)).toBeGreaterThan(autoMakeup(-30, 6, 2));
   });
 });

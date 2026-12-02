@@ -111,3 +111,20 @@ export class LoudnessMeter {
 export const rmsStep = (prevMs: number, ms: number, dt: number, tau = 0.3) => prevMs + (ms - prevMs) * (1 - Math.exp(-Math.max(0, dt) / tau));
 /** Échelle des vumètres de KH Music Pro : -54 dB → 0, +3 dB → 1. */
 export const meterPos = (amp: number) => (amp > 0.0005 ? Math.max(0, Math.min(1, (20 * Math.log10(amp) + 54) / 57)) : 0);
+
+/**
+ * Gain de compensation automatique (linéaire) que le compresseur intégré du navigateur (DynamicsCompressorNode) ajoute de lui-même.
+ * Même courbe que Chrome, Firefox et Safari (code d'origine commun) : genou exponentiel puis pente 1/ratio, compensation =
+ * (1 / gain de la courbe à 0 dBFS)^0,6. Nos compresseurs le divisent pour que le seuil réduise vraiment le son et que seul le
+ * « gain de compensation » réglé par l'utilisateur le remonte.
+ */
+export function autoMakeup(thrDb: number, kneeDb: number, ratio: number): number {
+  const lin = (d: number) => Math.pow(10, d / 20), dB = (x: number) => 20 * Math.log10(Math.max(x, 1e-12));
+  const lt = lin(thrDb), kneeThrDb = thrDb + kneeDb, kt = lin(kneeThrDb), slope = 1 / ratio;
+  const knee = (x: number, k: number) => (x < lt ? x : lt + (1 - Math.exp(-k * (x - lt))) / k);
+  const slopeAt = (x: number, k: number) => { if (x < lt) return 1; const x2 = x * 1.001; return (dB(knee(x2, k)) - dB(knee(x, k))) / (dB(x2) - dB(x)); };
+  let lo = 0.1, hi = 10000, k = 5;
+  for (let i = 0; i < 15; i++) { if (slopeAt(kt, k) < slope) hi = k; else lo = k; k = Math.sqrt(lo * hi); }
+  const sat = (x: number) => (x < kt ? knee(x, k) : lin(dB(knee(kt, k)) + slope * (dB(x) - kneeThrDb)));
+  return Math.pow(1 / sat(1), 0.6);
+}
