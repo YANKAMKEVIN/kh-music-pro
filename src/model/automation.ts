@@ -1,6 +1,7 @@
 /** Automation et effets : courbes, contrôles joués, réglages d'effets normalisés, tranche fixe automatisable. */
 import type { AutoParam, CtlKind, Insert, Pt, SynthParams, Track } from '../types';
 import { uid } from './ids';
+import { PRO_FX, isSwitchParam } from './profx';
 
 export const CTL_KINDS: CtlKind[] = ['pb', 'mod', 'at'];
 /** Valeur de repos de chaque contrôle. */
@@ -33,6 +34,8 @@ export const FX: Record<string, [string, number, number, number, number][]> = {
   trem: [['depth', 0, 1, 0.01, 0.5]],
   eq3: [['low', -15, 15, 0.5, 0], ['mid', -15, 15, 0.5, 0], ['freq', 200, 8000, 10, 1000], ['high', -15, 15, 0.5, 0]],
   comp: [['thr', -60, 0, 1, -24], ['ratio', 1, 20, 0.5, 4]],
+  // Mixage de pro (V21) : égaliseur 8 bandes, compresseurs glue et multibande, porte, limiteur, utilitaire.
+  ...PRO_FX,
   wam: [],
 };
 /**
@@ -52,7 +55,7 @@ export const insKey = (id: string, k: string) => `ins:${id}:${k}`;
 export function parseInsKey(key: string): { id: string; k: string } | null { const m = /^ins:([^:]+):(.+)$/.exec(key); return m ? { id: m[1], k: m[2] } : null; }
 /** La taille de la réverbération reconstruit sa réponse à chaque changement : elle n'est pas automatisable ; la saturation et le lo-fi
  *  (courbes recalculées) non plus, comme dans la tranche fixe. */
-export const fxAutomatable = (type: string, k: string) => !!FX[type]?.some(d => d[0] === k) && !(type === 'reverb' && k === 'size') && !((type === 'drive' || type === 'lofi') && k === 'amt');
+export const fxAutomatable = (type: string, k: string) => !!FX[type]?.some(d => d[0] === k) && !(type === 'reverb' && k === 'size') && !((type === 'drive' || type === 'lofi') && k === 'amt') && !isSwitchParam(type, k);
 const fxDef = (type: string, k: string) => FX[type]?.find(d => d[0] === k);
 const isLogRange = (min: number, max: number) => min > 0 && max / min >= 20;
 export function fxFromNorm(type: string, k: string, v: number): number {

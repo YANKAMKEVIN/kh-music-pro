@@ -5,6 +5,7 @@ import { uid } from './ids';
 import { BAR } from './timing';
 import { COLORS, NPADS } from './music';
 import { SYNTH_BASE, makeSynth } from './presets';
+import { validOut } from './groups';
 
 export const defaultExport = (): ExportOpts => ({ range: 'all', from: 1, to: 4, tail: true, bits: 16, rate: 44100 });
 export const emptyDrums = (len: number) => Array.from({ length: NPADS }, () => new Array(len).fill(0));
@@ -54,7 +55,9 @@ const OLD_PRESETS: Record<string, string> = { Lead: 'lead', Basse: 'bass', Nappe
 export function migrate(p: Project): Project {
   p.swing ??= 0; p.countIn ??= false; p.filter ??= 0;
   p.revSize ??= 2.4; p.dlySteps ??= 3; p.dlyFb ??= 0.38; p.key ??= 0; p.scale ??= 'off'; p.markers ??= []; p.mLow ??= 0; p.mMid ??= 0; p.mHigh ??= 0; p.width ??= 1; p.target ??= 0; p.notes ??= ''; p.punch ??= false; p.buses ??= []; p.tempos ??= []; p.sig ??= 4; p.den = p.den === 8 ? 8 : 4; p.liveQ ??= 0; p.liveLen ??= 2; p.exp = { ...defaultExport(), ...p.exp };
-  for (const b of p.buses) { b.eqMidF ??= 1000; b.compThr ??= -24; b.compRatio ??= 4; b.out = ''; b.inserts ??= []; b.strip = b.strip === 'chaine' ? 'chaine' : 'fixe'; }
+  for (const b of p.buses) { b.eqMidF ??= 1000; b.compThr ??= -24; b.compRatio ??= 4; b.out ??= ''; b.inserts ??= []; b.strip = b.strip === 'chaine' ? 'chaine' : 'fixe'; if (b.grp !== true) delete b.grp; if (!b.grp || b.fold !== true) delete b.fold; }
+  // Groupes (V21) : un bus peut sortir dans un autre bus ou un groupe ; une sortie inconnue ou qui ferait une boucle revient au général.
+  for (const b of p.buses) b.out = validOut(p, b);
   for (const tr of p.tracks) {
     tr.drive ??= 0; tr.filter ??= 0; tr.duck ??= 0; tr.chorus ??= 0; tr.trem ??= 0; tr.crush ??= 0; tr.eqMidF ??= 1000; tr.compThr ??= -24; tr.compRatio ??= 4; tr.inserts ??= [];
     tr.strip = tr.strip === 'chaine' ? 'chaine' : 'fixe';   // chaînes d'effets : un ancien projet garde sa tranche fixe (son identique)

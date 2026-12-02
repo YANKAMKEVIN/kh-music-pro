@@ -8,7 +8,7 @@ import { PIANO, padOf, pianoNote } from './keymap';
 import './style.css';
 import './ui/savealert.css';
 import { watchSaveHealth } from './ui/savealert';
-import { cancelExport, copyClip, deleteClip, duplicateClip, exportJob, jobPct, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord } from './actions';
+import { cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, jobPct, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord } from './actions';
 import { encodeWav, engine, lastRender, measureLoad, renderGroups, renderOffline, renderOpts } from './audio/engine';
 import { auBridge, createAu, createAuInstrument } from './audio/au';
 import { ioBridge } from './audio/native-io';
@@ -100,7 +100,7 @@ addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (el.tagName !== 'INPUT' && notesKey(e)) { e.preventDefault(); return; }
   if (mod) {
-    const fn = ({ z: e.shiftKey ? redo : undo, y: redo, d: duplicateClip, e: splitClip, s: e.shiftKey ? saveFileAs : saveFile, o: openProjectFile } as Record<string, () => void>)[k];
+    const fn = ({ z: e.shiftKey ? redo : undo, y: redo, d: duplicateClip, e: splitClip, s: e.shiftKey ? saveFileAs : saveFile, o: openProjectFile, g: groupSelected } as Record<string, () => void>)[k];
     if (fn) { e.preventDefault(); fn(); }
     else if (k === 'c' && !getSelection()?.toString()) { if (copyClip()) e.preventDefault(); }
     else if (k === 'v') { if (pasteClip()) e.preventDefault(); }

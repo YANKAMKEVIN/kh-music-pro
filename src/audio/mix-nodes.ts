@@ -2,6 +2,8 @@
 import { WamInstance, createWam } from './wam';
 import { AuInstrument, createAu } from './au';
 import { Insert, Project, stepDur as sd } from '../types';
+import { buildProFx, lufsTap, PRO_WORKLET } from './mix-pro';
+import { LoudnessMeter } from './dsp-math';
 
 /** Plugin d'une chaîne d'effets : web (WAM) ou, dans la version bureau native, Audio Unit. */
 export const isPlugin = (i: Insert) => (i.type === 'wam' || i.type === 'au') && !!i.url;
@@ -41,6 +43,8 @@ export interface InsNode {
   wam?: WamInstance; loading?: boolean;
   /** Étages de tranche en chaîne : filtres affichés dans la courbe d'égaliseur du mixeur, compresseur dont on lit la réduction. */
   bq?: BiquadFilterNode[]; dyn?: DynamicsCompressorNode;
+  /** Mixage de pro (V21) : analyseur de l'égaliseur 8 bandes, réductions de gain lues, latence ajoutée (limiteur). */
+  an?: AnalyserNode; gr?: () => number[]; lat?: number;
 }
 export interface Voice { release(at: number): void }
 export type Buffers = Map<string, AudioBuffer>;
@@ -158,6 +162,22 @@ y[k]=-amt*Math.min(1,Math.max(0,(this.e-0.02)/0.2))}return true}}registerProcess
     return (this.envLoading ??= this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => { this.envReady = true; }));
   }
 
+  // ---------- Mixage de pro (V21) : processeurs de la porte, du limiteur et de la mesure LUFS ----------
+  proReady = false;
+  protected proLoading?: Promise<void>;
+  /** Charge les processeurs une fois par contexte (le rendu hors-ligne l'attend avant de construire le graphe). */
+  initPro(): Promise<void> {
+    return (this.proLoading ??= this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([PRO_WORKLET], { type: 'text/javascript' }))).then(() => { this.proReady = true; }));
+  }
+  /** Une porte ou un limiteur attend ses processeurs : ils se chargent, puis le graphe est resynchronisé (défini par Mix). */
+  protected needPro() { if (!this.proLoading) this.initPro().then(() => this.resync(), () => { /* navigateur sans AudioWorklet : le son passe tel quel */ }); }
+  protected resync() { /* Mix */ }
+  /** Volume perçu du général, mesuré en direct (LUFS momentané, court terme, intégré depuis le début de la lecture). */
+  loud = new LoudnessMeter();
+  private lufsNode?: AudioWorkletNode;
+  /** Branche la mesure LUFS à la sortie du général (écoute seulement, une fois). */
+  attachLufs() { if (this.live && this.proReady && !this.lufsNode) this.lufsNode = lufsTap(this.ctx, this.limiter, (p, pk) => this.loud.push(p, pk)); }
+
   /** Insère le bégaiement (boucle des derniers instants) juste avant le limiteur. */
   async initStutter() {
     if (this.stutter || !this.live) return;
@@ -201,6 +221,8 @@ process(i,o){const a=i[0],out=o[0],N=out[0].length;for(let k=0;k<N;k++){if(this.
       return { in: input, out, set: (i, _p, set) => { set(f.frequency, i.p.freq); set(f.gain, i.p.gain); set(f.Q, i.p.q); } };
     }
     if (type === 'gain') { input.connect(out); return { in: input, out, set: (i, _p, set) => { set(out.gain, Math.pow(10, i.p.gain / 20)); } }; }
+    const pro = buildProFx(c, type, input, out, { live: this.live, ready: () => this.proReady, need: () => this.needPro() });
+    if (pro) return { ...pro, set: (i, _p, set, auto) => pro.set(i, set, auto) };
     const strip = this.buildStripFx(type, input, out);
     if (strip) return strip;
     input.connect(out); // plugin web : le son passe tel quel tant que le plugin n'est pas chargé

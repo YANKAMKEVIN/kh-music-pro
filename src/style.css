@@ -785,3 +785,58 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 #analyze .xprog { border-radius: 10px; border-right: 1px solid var(--a1); }
 #analyze .an-parts > .fxfoot { justify-content: space-between; padding: 4px 0; }
 #analyze button { min-height: 44px; }
+
+/* ---------- Mixage de pro (V21) ---------- */
+/* Groupes de pistes : tête en dégradé de la couleur du groupe, membres décalés, ligne de résumé des clips. */
+.head.ingrp { padding-left: calc(14px + var(--d) * 14px); }
+.head.ingrp::after { content: ''; position: absolute; left: calc(6px + (var(--d) - 1) * 14px); top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--c) 45%, transparent); }
+.ghead { height: 64px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), rgba(255, 255, 255, .02)); padding-left: calc(10px + var(--d) * 14px); }
+.ghead .tname { font-weight: 750; letter-spacing: .01em; }
+.ghead .gfold { min-width: 26px; padding: 0 4px; font-size: 13px; }
+.ghead.folded { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--c) 55%, transparent); }
+.gcount { font: 700 10.5px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+.glane { height: 64px; position: relative; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .01)); }
+.gclip { position: absolute; top: 14px; height: 36px; border-radius: 6px; background: color-mix(in srgb, var(--c) 45%, transparent); border: 1px solid color-mix(in srgb, var(--c) 80%, transparent); opacity: .8; pointer-events: none; }
+.strip.grp { border-top-style: solid; border-top-width: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, transparent), var(--panel) 40%); }
+.strip.ingrp { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c) 40%, transparent); }
+.strip .gfold { min-width: 28px; padding: 0 5px; }
+
+/* Nuancier de couleurs (menu ⋯ d'une piste ou d'un groupe). */
+.swatches { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.swlbl { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.swrow { display: grid; grid-template-columns: repeat(6, 28px); gap: 6px; }
+.menu-list .sw, .sw { width: 28px; height: 28px; min-width: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .15); background: var(--sw); box-shadow: 0 0 10px color-mix(in srgb, var(--sw) 45%, transparent); }
+.sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg), 0 0 14px var(--sw); }
+.sw:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.swkids { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+@media (pointer: coarse) { .swrow { grid-template-columns: repeat(6, 40px); } .sw, .menu-list .sw { width: 40px; height: 40px; } }
+
+/* Vumètres : barre RMS (moyenne lissée) au cœur de la barre de crête. */
+.mrms { position: absolute; left: 25%; right: 25%; bottom: 0; height: 100%; transform-origin: bottom; transform: scaleY(0); background: rgba(255, 255, 255, .55); border-radius: 2px; pointer-events: none; mix-blend-mode: screen; }
+/* Volume perçu du général. */
+.loud { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.loud .lrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.loud .lcell { display: flex; flex-direction: column; align-items: center; padding: 3px 0; border-radius: 7px; background: rgba(255, 255, 255, .04); }
+.loud .lcell small { font-size: 10px; color: var(--dim); font-weight: 700; letter-spacing: .05em; }
+.loud .lcell b { font: 700 14px ui-monospace, monospace; color: var(--a1); font-variant-numeric: tabular-nums; }
+.loud .lcell[data-loud=i] b { color: #f0abfc; }
+.loud .lbar { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.loud .lbar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #34d399, #fbbf24 80%, #ff4d6d); }
+.loud .lbar u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff; text-decoration: none; }
+
+/* Égaliseur 8 bandes : courbe, onglets des bandes, réglages de la bande choisie. */
+.fxbody.peq { flex-direction: column; align-items: stretch; gap: 8px; }
+.peqc { width: 100%; max-width: 640px; aspect-ratio: 640 / 220; border-radius: 12px; background: radial-gradient(120% 140% at 50% 0%, rgba(34, 211, 238, .10), rgba(4, 8, 20, .9)); border: 1px solid var(--line); touch-action: none; cursor: crosshair; }
+.peqc:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.peqhelp { margin: 0; }
+.peqtabs { display: flex; gap: 5px; flex-wrap: wrap; }
+.peqtab { min-width: 36px; border-color: color-mix(in srgb, var(--bc) 60%, transparent); color: var(--dim); }
+.peqtab.on { color: var(--txt); background: color-mix(in srgb, var(--bc) 22%, transparent); }
+.peqtab.sel { box-shadow: 0 0 0 2px var(--bc); color: #fff; }
+.peqband { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.peqband .sl { width: 170px; }
+.fxbody.mb { align-items: flex-start; }
+.mbband { border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px 8px; margin: 0; }
+.mbband legend { font-size: 11px; color: var(--dim); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.fxsw { gap: 6px; }
+.insgr { align-self: center; }

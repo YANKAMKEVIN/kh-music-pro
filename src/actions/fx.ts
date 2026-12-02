@@ -95,8 +95,10 @@ export function addBus() {
 }
 export function deleteBus(id: string) {
   const p = S.project;
+  const gone = p.buses.find(b => b.id === id);
   p.buses = p.buses.filter(b => b.id !== id);
-  for (const tr of p.tracks) { if (tr.out === id) tr.out = ''; if (tr.sends) tr.sends = tr.sends.filter(sd => sd.bus !== id); } // les pistes qui y sortaient reviennent au général ; leurs envois vers ce bus disparaissent
+  // Les tranches qui y sortaient reviennent là où il sortait (le général, ou son groupe) ; leurs envois vers ce bus disparaissent.
+  for (const tr of [...p.tracks, ...p.buses]) { if (tr.out === id) tr.out = gone?.out ?? ''; if (tr.sends) tr.sends = tr.sends.filter(sd => sd.bus !== id); }
   commit();
 }
 /** Envoi libre (V19) : nouvel envoi de la piste vers le premier bus (créé s'il n'en existe aucun), après le volume. */

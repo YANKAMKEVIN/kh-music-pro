@@ -9,6 +9,8 @@ export * from './model/timing';
 export * from './model/music';
 export * from './model/presets';
 export * from './model/project';
+export * from './model/profx';
+export * from './model/groups';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
 export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au';
@@ -96,7 +98,7 @@ export interface Track {
   chorus: number; trem: number; crush: number; // modulation : chorus, trémolo (à la croche), lo-fi, 0..1
   eqMidF: number;                    // fréquence de la bande médium (Hz)
   compThr: number; compRatio: number; // compresseur : seuil (dB) et taux
-  out: string;                       // sortie : '' = général, sinon identifiant d'un bus
+  out: string;                       // sortie : '' = général, sinon identifiant d'un bus (V21 : un bus peut sortir dans un groupe)
   inserts: Insert[];                 // chaîne d'effets ajoutés, dans l'ordre, après l'égaliseur et le compresseur
   /** Chaînes d'effets (21/11/2026) : 'fixe' = tranche fixe puis chaîne (comme avant) ; 'chaine' = la chaîne seule, la tranche fixe est débranchée. */
   strip: 'fixe' | 'chaine';
@@ -106,6 +108,9 @@ export interface Track {
   /** Gel (V17) : `frozen` = piste transformée en audio (coupée, gardée pour la dégeler) ; `frozenFrom` = la piste audio qui la remplace. */
   frozen?: boolean;
   frozenFrom?: string;
+  /** Groupes (V21) : ce bus est un groupe de pistes (ses membres sont les tranches qui y sortent) ; `fold` = membres cachés. */
+  grp?: boolean;
+  fold?: boolean;
   synth?: SynthParams;
   kit?: string;
   pads?: (Pad | null)[];

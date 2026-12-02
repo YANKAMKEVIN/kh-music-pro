@@ -2,12 +2,13 @@ import { addTrack, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTr
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { buffers, commit, emit, findTrack, revert, S, select } from '../store';
-import { BAR, BEAT, Clip, compSlice, contentEnd, newPatternClip, srcStep, Track, TrackType } from '../types';
+import { BAR, BEAT, Clip, compSlice, contentEnd, groupRows, newPatternClip, srcStep, Track, TrackType } from '../types';
 import { clamp, followDrag, h, popMenu, resettable } from './dom';
 import { meter } from './meters';
 import { typeIcon } from './icons';
 import { drawPreview } from './arr/waves';
 import { ahead, alane } from './arr/auto';
+import { groupHead, groupItems, groupLane, swatches } from './arr/groups';
 export * from './arr/waves';
 export * from './arr/auto';
 export * from './arr/zoom';
@@ -18,7 +19,11 @@ const TRACK_H = 84;
 export function addBtn(type: TrackType) {
   return h('button', { class: 'add', data: { add: type }, title: t('track.add', t('type.' + type)), onclick: () => addTrack(type) }, '＋ ', typeIcon(type, 16), h('span', {}, t('type.' + type)));
 }
-function head(tr: Track) {
+/** Fabrique des entrées du menu ⋯ d'une tête (piste ou groupe) : chaque entrée referme le menu avant d'agir. */
+const menuAct = (tmenu: HTMLDetailsElement) => (cls: string, txt: string, label: string, fn: () => void, extra: Record<string, unknown> = {}) => h('button', {
+  class: cls, title: label, 'aria-label': label, ...extra, onclick: (e: Event) => { e.stopPropagation(); tmenu.open = false; fn(); },
+}, txt, ' ', label);
+function head(tr: Track, depth = 0) {
   const name = h('input', { class: 'tname', value: tr.name, title: tr.name, 'aria-label': t('track.name'), spellcheck: false });
   name.onchange = () => { tr.name = name.value.trim() || tr.name; commit(); };
   name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
@@ -35,6 +40,8 @@ function head(tr: Track) {
   tmenu.append(h('summary', { class: 'mini tmore', title: t('track.menu'), 'aria-label': `${t('track.menu')} – ${tr.name}` }, '⋯'), h('div', { class: 'menu-list' },
     act('tup', '▲', t('track.up'), () => moveTrack(tr.id, -1)), act('tdown', '▼', t('track.down'), () => moveTrack(tr.id, 1)),
     act('tdup', '⧉', t('track.dup'), () => duplicateTrack(tr.id)),
+    // Groupes et couleur (V21).
+    ...groupItems(tr, menuAct(tmenu)), swatches(tr, () => { tmenu.open = false; }),
     ...(tr.type !== 'audio' ? [act('tfrz' + (tr.frozen ? ' on' : ''), '❄', t(frz), () => { if (tr.frozen) unfreezeTrack(tr.id); else freezeTrack(tr.id); }, { data: { act: 'freeze' }, 'aria-pressed': String(!!tr.frozen) })] : []),
     h('hr', {}), act('del danger', '✕', t('track.delete'), () => deleteTrack(tr.id))));
   const hasAuto = Object.values(tr.auto ?? {}).some(l => l?.length);
@@ -44,7 +51,7 @@ function head(tr: Track) {
   vol.onchange = () => commit();
   resettable(vol, 0.8, v => { tr.vol = v; engine.sync(); }, commit, t('sl.resetTip'));
   return h('div', {
-    class: 'head' + (S.selTrack === tr.id ? ' sel' : '') + (tr.frozen ? ' frozen' : ''), data: { id: tr.id }, style: `--c:${tr.color}`,
+    class: 'head' + (S.selTrack === tr.id ? ' sel' : '') + (tr.frozen ? ' frozen' : '') + (depth ? ' ingrp' : ''), data: { id: tr.id }, style: `--c:${tr.color};--d:${depth}`,
     onpointerdown: () => { if (S.selTrack !== tr.id) select(tr.id, ''); },
   },
     h('div', { class: 'hrow' }, h('span', { class: 'ticon', title: t('type.' + tr.type) }, typeIcon(tr.type)), name,
@@ -267,8 +274,11 @@ export function renderArr() {
   };
   lanes.append(ruler);
 
-  for (const tr of p.tracks) {
-    heads.append(head(tr)); lanes.append(lane(tr));
+  // Pistes et groupes (V21) : un groupe à la place de sa première piste, ses membres en dessous (cachés s'il est replié).
+  for (const r of groupRows(p)) {
+    if (r.kind === 'group') { heads.append(groupHead(r.t, r.depth, menuAct)); lanes.append(groupLane(r.t)); continue; }
+    const tr = r.t;
+    heads.append(head(tr, r.depth)); lanes.append(lane(tr));
     if (tr.autoShow) { heads.append(ahead(tr)); lanes.append(alane(tr, total)); }
   }
   if (!p.tracks.length) lanes.append(h('div', { class: 'empty' }, t('hint.noTracks')));

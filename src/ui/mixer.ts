@@ -1,13 +1,13 @@
-import { addBus, addSend, analyzeMix, applyMixPreset, deleteBus, removeSend } from '../actions';
+import { addBus, addSend, analyzeMix, applyMixPreset, deleteBus, removeSend, toggleFold, ungroup } from '../actions';
 import { engine, measureLoad } from '../audio/engine';
 import { t } from '../i18n';
 import { clearMidiMap, ccOf, learn } from '../input';
 import { S, commit, emit, select } from '../store';
-import { MIX_PRESETS, Project, Track, blankProject, newTrack } from '../types';
+import { MIX_PRESETS, Project, Track, blankProject, canRoute, groupRows, isGroup, newTrack } from '../types';
 import { StripField, stripGet, stripSet } from '../chain';
 import { icon, typeIcon } from './icons';
 import { showRack } from './rack';
-import { meter, updateLevels } from './meters';
+import { loudBox, meter, updateLevels, updateLoudness } from './meters';
 import { db, h, pct, resettable, slider } from './dom';
 
 /** Valeurs d'origine d'une tranche et du général : là où reviennent les curseurs sur un double-clic. */
@@ -70,7 +70,17 @@ function sect(key: Sect, active: boolean, ...kids: (Node | false | null | undefi
 
 export const filterFmt = (v: number) => Math.abs(v) < 0.02 ? '—' : (v < 0 ? 'LP ' : 'HP ') + Math.round(Math.abs(v) * 100);
 
-function strip(tr: Track, i: number, bus = false) {
+/** Sortie d'une tranche : le général, ou un bus ou un groupe ; pour un bus ou un groupe, seulement ceux qui ne le contiennent pas (V21). */
+function outSel(tr: Track, bus: boolean) {
+  const p = S.project, list = p.buses.filter(b => b.id !== tr.id && (!bus || canRoute(p, tr.id, b.id)));
+  if (!list.length) return null;
+  const sel = h('select', { class: 'mpreset', 'aria-label': `${t('bus.out')} – ${tr.name}`, title: t(bus ? 'grp.outTip' : 'bus.outTip'), data: { role: 'out' } },
+    h('option', { value: '', selected: !tr.out }, '→ ' + t('mix.master')), ...list.map(b => h('option', { value: b.id, selected: tr.out === b.id }, (isGroup(b) ? '→ ▤ ' : '→ ') + b.name)));
+  sel.onchange = () => { tr.out = sel.value; commit(); };
+  return sel;
+}
+
+function strip(tr: Track, i: number, bus = false, depth = 0) {
   const f = fader(`${t('mix.volume')} – ${tr.name}`, tr.vol, v => tr.vol = v, defTrack().vol);
   const tog = (key: 'mute' | 'solo' | 'comp', txt: string) => h('button', {
     class: `mini ${key} ${tr[key] ? 'on' : ''}`, title: t('mix.' + key), 'aria-pressed': String(tr[key]), data: { tog: key }, onclick: () => { tr[key] = !tr[key]; commit(); },
@@ -78,11 +88,9 @@ function strip(tr: Track, i: number, bus = false) {
   const preset = h('select', { class: 'mpreset', 'aria-label': `${t('mp.title')} – ${tr.name}`, title: t('mp.tip'), data: { role: 'mixpreset' } },
     h('option', { value: '' }, t('mp.title') + '…'), ...Object.keys(MIX_PRESETS).map(k => h('option', { value: k }, t('mp.' + k))));
   preset.onchange = () => { if (preset.value) applyMixPreset(tr, preset.value); };
-  // Sortie de la piste : le général, ou un bus qui regroupe plusieurs pistes.
-  const out = !bus && S.project.buses.length > 0 && h('select', { class: 'mpreset', 'aria-label': `${t('bus.out')} – ${tr.name}`, title: t('bus.outTip'), data: { role: 'out' } },
-    h('option', { value: '', selected: !tr.out }, '→ ' + t('mix.master')), ...S.project.buses.map(b => h('option', { value: b.id, selected: tr.out === b.id }, '→ ' + b.name)));
-  if (out) out.onchange = () => { tr.out = out.value; commit(); };
-  const bname = bus && h('input', { class: 'tname', value: tr.name, 'aria-label': t('bus.name'), spellcheck: false });
+  // Sortie de la piste : le général, ou un bus (ou un groupe) qui regroupe plusieurs pistes.
+  const out = outSel(tr, bus), grp = bus && isGroup(tr);
+  const bname = bus && h('input', { class: 'tname', value: tr.name, 'aria-label': t(grp ? 'grp.name' : 'bus.name'), spellcheck: false });
   if (bname) { bname.onchange = () => { tr.name = bname.value.trim() || tr.name; commit(); }; bname.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') bname.blur(); }; }
   const hz = (v: number) => (v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz');
   const panFmt = (v: number) => v === 0 ? t('mix.center') : (v < 0 ? t('mix.left') : t('mix.right')) + ' ' + Math.round(Math.abs(v) * 100);
@@ -99,9 +107,12 @@ function strip(tr: Track, i: number, bus = false) {
     class: `mini comp ${compOn ? 'on' : ''}`, title: t('mix.comp'), 'aria-pressed': String(compOn), data: { tog: 'comp' }, onclick: () => { stripSet(tr, 'comp', !compOn); commit(); },
   }, t('mix.comp'));
   const mark = chain && h('button', { class: 'mini chainmode', data: { role: 'chainmode' }, title: t('chain.modeTip'), onclick: () => showRack(tr.id) }, t('chain.mode'));
-  return h('div', { class: 'strip' + (bus ? ' bus' : S.selTrack === tr.id ? ' sel' : ''), data: { id: tr.id }, style: `--c:${tr.color}`, onpointerdown: () => { if (!bus) select(tr.id, S.selTrack === tr.id ? S.selClip : ''); } },
-    bus ? h('div', { class: 'shead' }, h('span', { class: 'sname' }, icon('bus')), bname, mark, preset,
-      h('button', { class: 'mini del', data: { act: 'busdel' }, title: t('bus.del'), 'aria-label': `${t('bus.del')} – ${tr.name}`, onclick: () => deleteBus(tr.id) }, '✕'))
+  // Groupe (V21) : bouton pour replier ses membres, solo qui vaut pour tous ses membres, « Dégrouper » au lieu de supprimer.
+  const fold = grp && h('button', { class: 'mini gfold', data: { act: 'gfold' }, 'aria-expanded': String(!tr.fold), title: t(tr.fold ? 'grp.unfold' : 'grp.fold'), 'aria-label': `${t(tr.fold ? 'grp.unfold' : 'grp.fold')} – ${tr.name}`, onclick: () => toggleFold(tr.id) }, tr.fold ? '▸' : '▾');
+  const del = grp ? h('button', { class: 'mini del', data: { act: 'ungroup' }, title: t('grp.ungroup'), 'aria-label': `${t('grp.ungroup')} – ${tr.name}`, onclick: () => ungroup(tr.id) }, '✕')
+    : h('button', { class: 'mini del', data: { act: 'busdel' }, title: t('bus.del'), 'aria-label': `${t('bus.del')} – ${tr.name}`, onclick: () => deleteBus(tr.id) }, '✕');
+  return h('div', { class: 'strip' + (grp ? ' bus grp' : bus ? ' bus' : S.selTrack === tr.id ? ' sel' : '') + (depth ? ' ingrp' : ''), data: { id: tr.id }, style: `--c:${tr.color};--d:${depth}`, onpointerdown: () => { if (!bus) select(tr.id, S.selTrack === tr.id ? S.selClip : ''); } },
+    bus ? h('div', { class: 'shead' }, fold, h('span', { class: 'sname' }, icon(grp ? 'folder' : 'bus')), bname, mark, out, preset, del)
       : h('div', { class: 'shead' }, h('div', { class: 'sname', title: tr.name }, typeIcon(tr.type), ' ' + tr.name), mark, out, preset),
     h('canvas', { class: 'eqc', width: 280, height: 46, data: { eq: tr.id }, role: 'img', 'aria-label': `${t('mix.eqCurve')} – ${tr.name}`, title: t('mix.eqCurve') }),
     h('div', { class: 'sbody' },
@@ -133,7 +144,7 @@ function strip(tr: Track, i: number, bus = false) {
         T(slider(t('mix.pan'), -1, 1, 0.01, tr.pan, v => tr.pan = v, panFmt, 'panc', false, D.pan), 'pan'),
         h('div', { class: 'fwrap' }, meter(tr.id, tr.name), bus ? f.inp : tag(f.inp, `${i}:vol`)),
         f.out,
-        h('div', { class: 'srow' }, tog('mute', 'M'), !bus && tog('solo', 'S')))));
+        h('div', { class: 'srow' }, tog('mute', 'M'), (!bus || grp) && tog('solo', 'S')))));
 }
 
 // ---------- Sidechain et envois libres (V19) ----------
@@ -174,7 +185,9 @@ export function renderMixer(): HTMLElement {
       h('button', { class: 'pill', data: { act: 'busadd' }, title: t('bus.addTip'), onclick: addBus }, '＋ ' + t('bus.add')),
       loadBtn(),
       h('canvas', { class: 'spec', width: 150, height: 70, role: 'img', 'aria-label': t('mix.spectrum'), title: t('mix.spectrum') })),
-    ...p.tracks.map((tr, i) => strip(tr, i)), ...p.buses.map((b, i) => strip(b, i, true)),
+    // Pistes et groupes dans l'ordre de l'arrangement (V21) : un groupe avant ses membres, cachés quand il est replié ; puis les bus.
+    ...groupRows(p).map(r => (r.kind === 'group' ? strip(r.t, 0, true, r.depth) : strip(r.t, p.tracks.indexOf(r.t), false, r.depth))),
+    ...p.buses.filter(b => !isGroup(b)).map((b, i) => strip(b, i, true)),
     h('div', { class: 'strip master', style: '--c:#fff' },
       h('div', { class: 'sname' }, icon('speaker'), ' ' + t('mix.master')),
       h('div', { class: 'sbody' },
@@ -189,6 +202,7 @@ export function renderMixer(): HTMLElement {
           slider(t('mix.mid'), -12, 12, 0.5, p.mMid, v => p.mMid = v, db, '', false, DP.mMid),
           slider(t('mix.low'), -12, 12, 0.5, p.mLow, v => p.mLow = v, db, '', false, DP.mLow),
           slider(t('mix.width'), 0, 2, 0.01, p.width, v => p.width = Math.abs(v - 1) < 0.04 ? 1 : v, pct, '', false, DP.width),
+          loudBox(p.target),
           h('span', { class: 'sect' }, t('mix.export')), target,
           h('button', { class: 'mini', data: { act: 'analyze' }, title: t('mix.analyzeTip'), onclick: async () => { lastResult = await analyzeMix(); result.textContent = lastResult; } }, icon('bars', 15), ' ' + t('mix.analyze')), result),
         h('div', { class: 'fcol' },
@@ -236,7 +250,7 @@ function drawEq() {
 }
 
 export function updateMeters() {
-  drawSpectrum(); drawEq(); updateLevels();
+  drawSpectrum(); drawEq(); updateLevels(); updateLoudness();
 }
 
 // ---------- Indicateur de charge (V17) ----------
