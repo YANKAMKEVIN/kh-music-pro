@@ -18,7 +18,9 @@ const NATIVE = !!MODULE;
 // KH_RT=1 : calcul audio de Chromium en priorité temps réel (option d'essai, effet non démontré).
 if (NATIVE) app.commandLine.appendSwitch('enable-features', process.env.KH_RT === '1' ? 'SharedArrayBuffer,AudioWorkletRealtimeThread' : 'SharedArrayBuffer');
 
-const ICON = path.join(__dirname, '..', 'dist', 'icon-512.png');
+// Icônes arrondies fabriquées par scripts/make-icons.py (jamais le carré plein du site).
+const ICON = path.join(__dirname, 'icon.png');
+const MAC_ICON = path.join(__dirname, 'icon-mac.png');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -35,7 +37,8 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') app.dock?.setIcon(ICON);
+  // Paquet Mac : le Dock prend icon.icns (gabarit Apple). On ne le remplace qu'en développement.
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(MAC_ICON);
   // L'application n'a besoin que du micro et du MIDI ; tout le reste est refusé.
   const allowed = new Set(['media', 'midi', 'midiSysex']);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(allowed.has(permission)));
