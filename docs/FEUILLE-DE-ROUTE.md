@@ -1,0 +1,123 @@
+# Feuille de route — au niveau d'Ableton Live et de Logic Pro
+
+Établie le 03/12/2026 à partir des deux comparatifs fonction par fonction :
+
+- [KHMP face à Ableton](https://claude.ai/artifact/7nr72iDJEJo6ze765ZPERf)
+- [KHMP face à Logic](https://claude.ai/artifact/WzHm4vVhrJNJ6kKD3G2owh)
+
+Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les fonctions partielles des deux comparatifs.
+
+## Comment la suivre
+
+- Chaque version a sa branche (`vNN`) et sa PR. Quand une fonction est livrée (code, cas de QA, textes en trois langues, CI verte), on coche sa case **dans la même PR** et on note la version (par exemple « fait en 0.21.0 »).
+- Une fonction abandonnée ou repoussée reste dans la liste, barrée ou déplacée, avec une ligne qui dit pourquoi.
+- Le statut de chaque version : `à faire`, `en cours`, `livrée (0.NN.0, date)`.
+- Tailles estimées : **M** une à deux semaines, **L** davantage.
+
+## Ordre et raisons
+
+1. Mixage et effets d'abord : ils améliorent chaque morceau, y compris les anciens.
+2. Vue Session et racks : l'identité d'Ableton.
+3. Accompagnement et voix : les forces propres de Logic, que la V20 aide à rattraper.
+4. Connexions et moteur : la scène et les gros projets.
+5. Écriture et formats : en dernier.
+
+---
+
+## V21 · Mixage de pro — M — en cours
+
+- [ ] Égaliseur paramétrique 8 bandes, courbe et analyseur en direct
+- [ ] Compresseur de bus (type « glue »)
+- [ ] Compresseur multibande
+- [ ] Gate / expandeur
+- [ ] Limiteur placé où l'on veut dans une chaîne
+- [ ] Utilitaire : gain, mono, inversion de phase, largeur
+- [ ] Groupes de pistes repliables et imbriqués, avec leur tranche
+- [ ] Dossiers et piles de pistes (sommation)
+- [ ] Couleurs de piste au choix
+- [ ] Faders VCA
+- [ ] Vumètres RMS et LUFS pendant la lecture
+
+## V22 · Effets de studio — M — à faire
+
+- [ ] Saturation avancée et simulations d'amplis / pédales
+- [ ] Réverb à convolution (réponses impulsionnelles)
+- [ ] Échos à bande et ping-pong
+- [ ] Chorus d'ensemble, flanger
+- [ ] Assistant de mastering
+- [ ] Compensation de latence sur tout le mixage
+
+## V23 · Vue Session et Live Loops — L — à faire
+
+- [ ] Grille de clips indépendante de l'arrangement, glisser d'une vue à l'autre
+- [ ] Enchaînements automatiques (follow actions)
+- [ ] Modes de lancement : gate, bascule, répétition, legato
+- [ ] Tempo et signature portés par une scène
+- [ ] Enregistrer une performance Session dans l'arrangement
+
+## V24 · Racks et batterie — L — à faire
+
+- [ ] Pads avec leur chaîne d'instrument et d'effets (Drum Rack / Drum Machine Designer), groupes d'étouffement
+- [ ] Racks à chaînes parallèles avec 8 macros, préréglages de rack
+- [ ] Sampler complet : one-shot, découpage, warp, enveloppes (Simpler / Quick Sampler)
+- [ ] Modulateurs LFO et enveloppes branchables sur tout réglage
+
+## V25 · Synthés et bibliothèque — L — à faire
+
+- [ ] Synthé wavetable
+- [ ] Synthé granulaire
+- [ ] Synthé à modélisation physique
+- [ ] Orgue et piano électrique modélisés
+- [ ] Bibliothèque de boucles
+- [ ] Navigateur de sons avec tags et recherche par ressemblance
+
+## V26 · Accompagnement intelligent — L — à faire
+
+- [ ] Piste d'accords, remplie à la main
+- [ ] Accords reconnus dans une chanson (suite de la V20)
+- [ ] Batteur virtuel qui suit le morceau (style, intensité, complexité)
+- [ ] Bassiste virtuel qui suit les accords
+- [ ] Pianiste virtuel qui suit les accords
+- [ ] Variations régénérables, parties modifiables dans le piano roll
+
+## V27 · Voix et audio fin — L — à faire
+
+- [ ] Notes d'une voix enregistrée affichées et éditables (hauteur, durée, vibrato), type Flex Pitch
+- [ ] Marqueurs de warp à la main, transitoires visibles
+- [ ] Choix de l'algorithme d'étirement (batterie, tonal, complexe)
+- [ ] Consolider une sélection en audio
+- [ ] Enveloppes de clip
+- [ ] Vocoder, transformateur de voix, dé-esseur
+
+## V28 · MIDI créatif — M — à faire
+
+- [ ] Groove pool, groove tiré d'un clip
+- [ ] Capture MIDI après coup
+- [ ] Outils MIDI qui génèrent ou transforment : strum, rythmes, variations, Chord Trigger, randomizer
+- [ ] Séquenceur pas à pas pour toutes les pistes
+- [ ] MPE
+- [ ] Plusieurs instruments depuis un clavier (canaux, zones, armement multiple)
+- [ ] Assignation MIDI de n'importe quel réglage
+
+## V29 · Connexions — M — à faire
+
+- [ ] Sortie MIDI vers un synthé ou le DGX-670, instrument externe
+- [ ] Horloge MIDI maître et esclave
+- [ ] Ableton Link (version bureau)
+- [ ] Profils de surfaces de contrôle (Launchpad, Launchkey, Push, APC)
+- [ ] Télécommande depuis une tablette
+- [ ] Piste vidéo
+
+## V30 · Moteur et plateformes — L — à faire
+
+- [ ] Calcul audio réparti sur plusieurs cœurs
+- [ ] VST3 et plugins sous Windows
+- [ ] Installateurs signés
+- [ ] Mise à jour automatique
+
+## V31 · Écriture et formats — M — à faire
+
+- [ ] Changements de signature en cours de morceau
+- [ ] Partition des pistes d'instrument, export PDF et MusicXML
+- [ ] Alternatives de piste
+- [ ] Dolby Atmos et surround (priorité faible)

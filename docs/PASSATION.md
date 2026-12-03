@@ -459,6 +459,8 @@ Profiter de la machine réelle pour lever la section 3 : écouter la démo et le
 
 ## 6. Feuille de route
 
+→ Feuille de route V21 à V31 (niveau Ableton Live et Logic Pro) : [FEUILLE-DE-ROUTE.md](FEUILLE-DE-ROUTE.md).
+
 - **Faites** : V1 à V13, V14a (chaînes d'effets, latence, plugins web), puis **0.16.0** (15/11/2026) = V14b + V15 à V15.2.
 - **En cours** : V14b (ci-dessus), étapes 0 à 5 faites les 12 et 13/11/2026 sur la branche `v14b-prototype-natif`, puis une séance d'écoute : craquements sur un Mac en usage normal. Recherche de la cause (13-14/11) : non reproduits sous charge artificielle ; le navigateur décroche aux mêmes épisodes. Seconde séance avec le témoin (14/11, à l'arrêt) : hoquets du Mac communs aux deux chemins, plus des rafales propres au natif (réserve de 8 ms trop juste). Réserve passée à 16 ms (75 ms d'aller-retour, 0 manque en 60 s) ; troisième séance : prise réussie, quatre défauts du mode natif trouvés et corrigés (suivi des écouteurs, micro des EarPods, débranchement, micro capté en permanence). Écouteurs vérifiés par le propriétaire (coupure courte) ; micro des EarPods ouvert, prise à écouter. **15/11 : intégré à l'interface de la version bureau** (réglage « moteur audio natif », plugins du Mac dans la chaîne d'effets, pont isolé, module dans l'installateur macOS) : **en ligne dans la version 0.16.0**, à écouter.
 - **En attente** : la phase de QA humaine du propriétaire (écoute, vrai matériel) ; décisions de Kevin du 21/11/2026 appliquées (section 18) : moteur natif activé par défaut sur Mac ; batterie à plusieurs nuances (Virtuosity Drums) déjà présente comme kit Studio.
