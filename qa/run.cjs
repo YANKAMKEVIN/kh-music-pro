@@ -6558,6 +6558,9 @@ test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) 
   await menu('bAnalyze'); await poRun('piano-notes');
   const chips = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
   expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : La m | Mesure 3 : Fa | Mesure 4 : Sol 7', 'accords : ' + chips.join(' | '));
+  // V26 : la grille trouvée devient la piste d’accords du morceau.
+  await page.click('[data-po="piano"] [data-act=po-tochords]');
+  expect((await S(() => window.kh.S.project.chords.slice(0, 4).map(c => c.s + ':' + window.kh.v26.chordLabel(c)))).join(' ') === '0:C 16:Am 32:F 48:G7', 'vers la piste d’accords');
   await page.keyboard.press('Escape'); await page.evaluate(() => window.kh.setLang('en')); await menu('bAnalyze');
   const en = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
   expect(en.slice(0, 4).join(' | ') === 'Bar 1: C | Bar 2: Am | Bar 3: F | Bar 4: G7', 'accords en anglais : ' + en.join(' | '));
@@ -9850,6 +9853,157 @@ test('V25L', 'Synthés (V25)', 'Trois langues et accès au doigt : réglages des
     await pg.evaluate(() => document.getElementById('bLoops').click()); await pg.waitForSelector('#loops[open]'); await pg.waitForTimeout(450);
     const tiny = await pg.$$eval('#loops button, #loops select, #loops input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20)));
     expect(!tiny.length, 'boucles : commandes trop petites : ' + tiny.slice(0, 3));
+  } finally { await ctx2.close(); }
+});
+
+// ============ Accompagnement (V26) ============
+const bandOpen = async () => { await clickIn('#bBand'); await page.waitForSelector('#band[open]'); };
+const chordsOf = () => S(() => (window.kh.S.project.chords || []).map(c => c.s + ':' + window.kh.v26.chordLabel(c)));
+test('AC01', 'Accompagnement (V26)', 'Grille d’accords écrite d’un trait, puis retouchée mesure par mesure ; erreur claire, annulable', async () => {
+  await bandOpen();
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.dataset.role === 'band-prog'), 'le curseur est dans la saisie de la grille');
+  near(await page.$$eval('#band .band-grid input', e => e.length), 4, 0, 'quatre mesures vides au départ');
+  expect(await page.$$eval('#band [data-act=band-play]', b => b.every(x => x.disabled)), 'les musiciens attendent une grille');
+  await page.fill('[data-role=band-prog]', 'C G Am F'); await page.keyboard.press('Enter');
+  expect((await chordsOf()).join(' ') === '0:C 16:G 32:Am 48:F', 'grille : ' + await chordsOf());
+  expect((await page.textContent('#band .band-status')).includes('4 accords'), 'message « grille écrite »');
+  // Deux accords dans une mesure : chacun sa moitié.
+  await page.fill('#band [data-bar="1"]', 'Dm7 G7'); await page.press('#band [data-bar="1"]', 'Enter');
+  expect((await chordsOf()).join(' ') === '0:C 16:Dm7 24:G7 32:Am 48:F', 'mesure 2 en deux : ' + await chordsOf());
+  expect(await page.evaluate(() => document.activeElement.dataset.bar === '2'), 'Entrée passe à la mesure suivante');
+  // Accord illisible : signalé, rien ne change.
+  const before = await chordsOf();
+  await page.fill('#band [data-bar="2"]', 'Xq9'); await page.press('#band [data-bar="2"]', 'Tab');
+  expect(await page.$eval('#band [data-bar="2"]', e => e.getAttribute('aria-invalid') === 'true'), 'case marquée en erreur');
+  expect((await page.textContent('#band .band-status')).includes('Xq9'), 'message d’erreur');
+  expect((await chordsOf()).join() === before.join(), 'la grille a changé malgré l’erreur');
+  // Vider une case : l’accord précédent continue (affiché « % »).
+  await page.fill('#band [data-bar="3"]', ''); await page.press('#band [data-bar="3"]', 'Tab');
+  expect(await page.$eval('#band [data-bar="3"]', e => e.placeholder) === '%', 'case vide = même accord');
+  await page.click('#band [data-act=band-bar]'); near(await page.$$eval('#band .band-grid input', e => e.length), 5, 0, '+ Mesure');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#band', { state: 'detached' });
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id === 'bBand'), 'le focus revient au bouton');
+  await page.keyboard.press('Control+z'); expect((await chordsOf()).length === 5, 'Annuler rend la mesure 4');
+  await bandOpen(); await page.click('#band [data-act=band-clear]'); expect(!(await S(() => window.kh.S.project.chords)), 'grille effacée');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); expect((await chordsOf()).length === 5, 'Annuler rend la grille');
+});
+test('AC02', 'Accompagnement (V26)', 'Saisie en solfège, altérations, renversements et « % »', async () => {
+  await bandOpen();
+  await page.fill('[data-role=band-prog]', 'Do Rém7 % Sol7 Lam/Do Sib Fa#m'); await page.click('#band [data-act=band-write]');
+  expect((await chordsOf()).join(' ') === '0:C 16:Dm7 48:G7 64:Am/C 80:Bb 96:F#m', 'solfège : ' + await chordsOf());
+  expect(await page.$eval('#band [data-bar="2"]', e => e.value === '' && e.placeholder === '%'), 'mesure 3 reprend Ré m7');
+  await page.fill('[data-role=band-prog]', '% C'); await page.click('#band [data-act=band-write]');
+  expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).length === 6, '« % » sans accord avant refusé');
+  await page.keyboard.press('Escape');
+});
+test('AC03', 'Accompagnement (V26)', 'Reconnaître la grille dans mes pistes (piste d’accords de la démo) ; rien à reconnaître dans un projet vide', async () => {
+  await bandOpen(); await page.click('#band [data-act=band-detect]');
+  const l = await chordsOf();
+  expect(l.slice(0, 4).map(x => x.split(':')[1]).join(' ') === 'Am F C G', 'grille de la démo : ' + l.join(' '));
+  expect(await page.$eval('#band [data-bar="0"]', e => e.value) === 'Am', 'la grille s’affiche');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { const k = window.kh, p = k.S.project; p.tracks = p.tracks.filter(t => t.type !== 'synth'); delete p.chords; k.commit(); });
+  await bandOpen(); await page.click('#band [data-act=band-detect]');
+  expect(await page.$eval('#band .band-status', e => e.classList.contains('err') && e.textContent.length > 10) && !(await S(() => window.kh.S.project.chords)), 'message « aucun accord »');
+  await page.keyboard.press('Escape');
+});
+test('AC04', 'Accompagnement (V26)', 'Batteur, bassiste et pianiste jouent la grille : trois pistes modifiables, rendu sonore propre, annulable', async () => {
+  await page.evaluate(() => { const k = window.kh; k.v26.writeProgression('C G Am F C G F C'); k.commit(); });
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await bandOpen(); await page.click('#band [data-act=band-all]');
+  const r = await S(() => { const p = window.kh.S.project; return p.tracks.filter(t => t.band).map(t => ({ name: t.name, type: t.type, role: t.band.role, kit: t.kit, preset: t.synth && t.synth.preset, clips: t.clips.map(c => [c.start, c.len]), n: t.clips.reduce((a, c) => a + (c.notes ? c.notes.length : c.drums.flat().filter(Boolean).length), 0) })); });
+  expect(r.length === 3 && (await S(() => window.kh.S.project.tracks.length)) === n0 + 3, 'trois pistes : ' + JSON.stringify(r));
+  expect(r.map(x => x.name).join() === 'Batteur,Bassiste,Pianiste', 'noms : ' + r.map(x => x.name));
+  expect(r[0].type === 'drums' && r[0].kit === 'acoustic' && r[1].preset === 'r_ebass' && r[2].preset === 'r_piano', 'sons : ' + JSON.stringify(r.map(x => [x.kit, x.preset])));
+  expect(JSON.stringify(r[0].clips) === '[[0,64],[64,64]]' && JSON.stringify(r[1].clips) === '[[0,128]]', 'clips par phrase : ' + JSON.stringify(r.map(x => x.clips)));
+  expect(r.every(x => x.n > 8), 'parties jouées : ' + r.map(x => x.n));
+  expect((await page.$$eval('#band .band-card.on', e => e.length)) === 3 && (await page.textContent('#band [data-band=drums] [data-act=band-play]')).includes('Rejouer'), 'cartes « en jeu »');
+  const st = await page.evaluate(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = p.tracks.filter(t => t.band); return window.qa.seeded(() => window.qa.stats(p)); });
+  expect(st.bad === 0 && st.peak > 0.05 && st.peak < 1.2, 'rendu : ' + JSON.stringify(st));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z'); near(await S(() => window.kh.S.project.tracks.filter(t => t.band).length), 2, 0, 'Annuler retire le dernier musicien');
+});
+test('AC05', 'Accompagnement (V26)', 'Changer de style puis rejouer ; « Autre version » ; mes clips restent ; la partie s’ouvre dans l’éditeur', async () => {
+  await page.evaluate(() => { const k = window.kh; k.v26.writeProgression('Am F C G'); k.commit(); });
+  await bandOpen();
+  await page.click('#band [data-band=keys] [data-act=band-play]');
+  const k1 = await S(() => { const t = window.kh.v26.bandTrack('keys'); return { id: t.id, clips: t.band.clips, notes: JSON.stringify(t.clips[0].notes), sel: window.kh.S.selClip === t.band.clips[0] }; });
+  expect(k1.sel, 'la partie du pianiste est sélectionnée');
+  await page.selectOption('#band [data-band=keys] [data-role=band-style]', 'arp');
+  await setRange('#band [data-band=keys] [data-role=band-complexity]', 90);
+  await page.click('#band [data-band=keys] [data-act=band-play]');
+  const k2 = await S(() => { const t = window.kh.v26.bandTrack('keys'); return { id: t.id, style: t.band.style, cx: t.band.complexity, clips: t.band.clips, notes: JSON.stringify(t.clips[0].notes), n: window.kh.S.project.tracks.filter(x => x.band).length }; });
+  expect(k2.id === k1.id && k2.n === 1 && k2.style === 'arp' && Math.abs(k2.cx - 0.9) < 1e-6 && k2.notes !== k1.notes, 'rejoué en arpèges : ' + JSON.stringify({ ...k2, notes: k2.notes.length }));
+  // Un clip ajouté à la main sur la piste du pianiste n’est pas touché.
+  await page.evaluate(() => { const k = window.kh, t = k.v26.bandTrack('keys'); t.clips.push({ id: 'mine', name: 'à moi', start: 128, len: 16, offset: 0, patLen: 16, notes: [{ p: 72, s: 0, l: 4, v: 0.8 }] }); k.commit(); });
+  const seed = await S(() => window.kh.v26.bandTrack('keys').band.seed);
+  await page.click('#band [data-band=keys] [data-act=band-variant]');
+  const k3 = await S(() => { const t = window.kh.v26.bandTrack('keys'); return { seed: t.band.seed, notes: JSON.stringify(t.clips.find(c => c.id === t.band.clips[0]).notes), mine: t.clips.some(c => c.id === 'mine'), style: t.band.style }; });
+  expect(k3.seed !== seed && k3.style === 'arp' && k3.mine, 'autre version : ' + JSON.stringify({ ...k3, notes: 0 }));
+  expect((await page.textContent('#band .band-status')).includes('autre version'), 'message « autre version »');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.pianoroll, .roll, [data-role=length]');
+  expect(await S(() => window.kh.S.selTrack === window.kh.v26.bandTrack('keys').id), 'piste du pianiste ouverte dans l’éditeur');
+});
+test('AC06', 'Accompagnement (V26)', 'Piste d’accords dans l’arrangement : visible avec une grille, clic = modifier la mesure, clic droit = enlever', async () => {
+  expect(!(await page.$('#arr .chordlane')), 'pas de piste d’accords sans grille');
+  await page.evaluate(() => { const k = window.kh; k.v26.writeProgression('C G Am F'); k.commit(); });
+  await page.waitForSelector('#arr .chordlane');
+  const names = await page.$$eval('#arr .chordlane .chord', e => e.map(x => x.textContent)); expect(names.join() === 'C,G,Am,F', 'blocs : ' + names);
+  const geo = await page.$$eval('#arr .chordlane .chord', e => e.map(x => [x.offsetLeft, x.offsetWidth]));
+  const px = await S(() => window.kh.S.px); near(geo[1][0], 16 * px, 1, 'G à la mesure 2'); near(geo[1][1], 16 * px - 2, 1, 'G dure une mesure');
+  await page.click('#arr .chordlane .chord >> nth=2'); await page.waitForSelector('#band[open]');
+  expect(await page.evaluate(() => document.activeElement.dataset.bar === '2'), 'la case de la mesure 3 a le focus');
+  await page.keyboard.press('Escape');
+  await page.click('#arr .chordlane .chord >> nth=1', { button: 'right' });
+  expect((await chordsOf()).join(' ') === '0:C 32:Am 48:F', 'G enlevé : ' + await chordsOf());
+  expect((await page.$$eval('#arr .chordlane .chord', e => e.map(x => x.textContent))).join() === 'C,Am,F', 'C dure deux mesures');
+  await page.click('#arr .chead [data-act=chord-edit]'); await page.waitForSelector('#band[open]'); await page.keyboard.press('Escape');
+  // Lecture avec la piste d’accords et des musiciens : aucune erreur.
+  await page.evaluate(() => { const k = window.kh; k.v26.playMusician('bass'); k.engine.play(); });
+  await sleep(600); expect(await S(() => window.kh.engine.playing), 'lecture');
+});
+test('AC07', 'Accompagnement (V26)', 'La grille et les musiciens sont gardés au rechargement ; les réglages du musicien sont repris', async () => {
+  await page.evaluate(() => { const k = window.kh; k.v26.writeProgression('Em C G D'); k.v26.playMusician('drums', { style: 'funk', intensity: 0.9 }); k.commit(); });
+  await sleep(900); await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
+  expect((await chordsOf()).join(' ') === '0:Em 16:C 32:G 48:D', 'grille perdue : ' + await chordsOf());
+  await page.waitForSelector('#arr .chordlane .chord');
+  await bandOpen();
+  expect(await page.$eval('#band [data-band=drums] [data-role=band-style]', e => e.value) === 'funk', 'style du batteur repris');
+  expect(await page.$eval('#band [data-band=drums] [data-role=band-intensity]', e => e.value) === '90', 'intensité reprise');
+  await page.keyboard.press('Escape');
+});
+test('AC08', 'Accompagnement (V26)', 'Chaque style de chaque musicien sonne sur une grille riche (renversements, septièmes) : rendu non muet et sans valeur invalide', async () => {
+  const bad = await page.evaluate(async () => {
+    const k = window.kh, out = [], styles = { drums: ['pop', 'rock', 'funk', 'hiphop', 'house', 'ballad'], bass: ['root', 'pulse', 'octave', 'groove', 'walking'], keys: ['blocks', 'pop', 'comp', 'arp', 'ballad'] };
+    for (const [role, list] of Object.entries(styles)) for (const style of list) {
+      const p = k.demoProject(); p.tracks = []; p.chords = k.v26.parseProgression('C/E Fmaj7 Dm7 G7');
+      k.v26.playBand(p, { role, style, intensity: 0.7, complexity: 0.7, seed: 3 }, role, 1);
+      const st = await window.qa.seeded(() => window.qa.stats(p)); if (st.bad || st.peak < 0.02) out.push(role + '/' + style + ':' + st.peak.toFixed(3));
+    }
+    return out;
+  });
+  expect(!bad.length, 'parties muettes ou invalides : ' + bad);
+});
+test('V26L', 'Accompagnement (V26)', 'Trois langues et accès au doigt : fenêtre Accompagnement et piste d’accords', async () => {
+  await page.evaluate(() => { const k = window.kh; k.v26.writeProgression('C G'); k.commit(); });
+  for (const [l, title, lane] of [['en', 'Backing band', 'Chords'], ['es', 'Acompañamiento', 'Acordes'], ['fr', 'Accompagnement', 'Accords']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await bandOpen();
+    expect((await page.textContent('#band h2')) === title, `titre (${l})`);
+    expect(!/band\.|bandst\./.test(await page.innerText('#band')), `texte manquant (${l}) : ` + (await page.innerText('#band')).match(/band\S*/));
+    const opts = await page.$$eval('#band select option', e => e.map(x => x.textContent)); expect(opts.every(x => x && !x.includes('.')), `styles (${l})`);
+    await page.keyboard.press('Escape'); expect((await page.textContent('#arr .chead .clbl')) === lane, `piste d’accords (${l})`);
+  }
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => { const k = window.kh; k.v26.writeProgression('C G Am F'); k.commit(); });
+    const lane = await pg.$$eval('#arr .chordlane .chord, #arr .chead button', e => e.filter(b => b.getBoundingClientRect().height < 37.5).map(b => b.outerHTML.slice(0, 60)));
+    expect(!lane.length, 'piste d’accords trop petite au doigt : ' + lane.slice(0, 2));
+    await pg.evaluate(() => document.getElementById('bBand').click()); await pg.waitForSelector('#band[open]'); await pg.waitForTimeout(450);
+    const tiny = await pg.$$eval('#band button, #band select, #band input[type=text]', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20) || b.outerHTML.slice(0, 50)));
+    expect(!tiny.length, 'accompagnement : commandes trop petites : ' + tiny.slice(0, 3));
+    const over = await pg.$eval('#band', d => d.scrollWidth > d.clientWidth + 1); expect(!over, 'la fenêtre déborde en largeur sur téléphone');
   } finally { await ctx2.close(); }
 });
 

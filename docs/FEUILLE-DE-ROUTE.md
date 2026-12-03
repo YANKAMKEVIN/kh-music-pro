@@ -71,14 +71,14 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Bibliothèque de boucles — fait en 0.25.0 (27 boucles de notes, calées dans la tonalité ; pas de boucles audio enregistrées)
 - [x] Navigateur de sons avec tags et recherche par ressemblance — fait en 0.25.0 (ressemblance calculée sur les réglages, pas sur l'écoute)
 
-## V26 · Accompagnement intelligent — L — à faire
+## V26 · Accompagnement intelligent — L — livrée (0.26.0, 03/12/2026)
 
-- [ ] Piste d'accords, remplie à la main
-- [ ] Accords reconnus dans une chanson (suite de la V20)
-- [ ] Batteur virtuel qui suit le morceau (style, intensité, complexité)
-- [ ] Bassiste virtuel qui suit les accords
-- [ ] Pianiste virtuel qui suit les accords
-- [ ] Variations régénérables, parties modifiables dans le piano roll
+- [x] Piste d'accords, remplie à la main (V26 : grille d'un trait ou mesure par mesure, anglais ou solfège, renversements)
+- [x] Accords reconnus dans une chanson (suite de la V20) (V26 : « Vers la piste d'accords » depuis l'analyse piano ou guitare, et « Reconnaître depuis mes pistes »)
+- [x] Batteur virtuel qui suit le morceau (style, intensité, complexité) (V26 : 6 styles, roulements et crash de phrase)
+- [x] Bassiste virtuel qui suit les accords (V26 : 5 styles, approche chromatique)
+- [x] Pianiste virtuel qui suit les accords (V26 : 5 styles, conduite des voix)
+- [x] Variations régénérables, parties modifiables dans le piano roll (V26 : « Autre version », clips ordinaires d'une phrase)
 
 ## V27 · Voix et audio fin — L — à faire
 

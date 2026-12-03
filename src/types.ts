@@ -18,6 +18,10 @@ export * from './model/session';
 export * from './model/rackfx';
 export * from './model/racks';
 export * from './model/mods';
+export * from './model/chords';
+export * from './model/band';
+import type { ChordEv } from './model/chords';
+import type { BandPart } from './model/band';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
 export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' | 'gran' | 'phys' | 'organ' | 'tine';
@@ -176,6 +180,8 @@ export interface Track {
   mods?: Mod[];
   /** Vue Session (V23) : cases de la grille, une par scène (`null` = case vide). Clips indépendants de l'arrangement. */
   slots?: (Clip | null)[];
+  /** Musicien virtuel (V26) : piste écrite par le batteur, le bassiste ou le pianiste, avec ses réglages pour la relancer. */
+  band?: BandPart;
 }
 
 /** Envoi vers un bus : niveau 0..1 ; `pre` = pris avant le volume de la piste (indépendant du fader), sinon après. */
@@ -206,6 +212,7 @@ export interface Project {
   liveLen: number;                           // mode Live (suite) : longueur d'un clip enregistré à la volée, en mesures
   exp: ExportOpts;                           // réglages d'export (V19)
   scenes?: Scene[];                          // vue Session (V23) : scènes de la grille ; absent = grille créée depuis l'arrangement
+  chords?: ChordEv[];                        // piste d'accords (V26) : grille du morceau, triée par position ; absente = pas de grille
   tracks: Track[];
 }
 
