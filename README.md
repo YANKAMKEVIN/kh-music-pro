@@ -16,6 +16,32 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.22.0 (03/12/2026)
+
+**Effets de studio**, dans le menu « Couleurs et espaces » de la fenêtre Effets :
+- **Saturation et amplis** :
+  - sept modèles : bande, lampe, pédales overdrive et fuzz, amplis clair, crunch et lead ;
+  - égaliseur d'ampli (graves, médiums, aigus) et baffle ;
+  - le volume reste le même quand on monte le gain.
+- **Réverbération à convolution** :
+  - sept espaces intégrés : pièce, studio, salle de concert, plaque, chambre d'écho, cathédrale, ressort ;
+  - ou une réponse impulsionnelle chargée depuis un fichier ;
+  - réglages : durée, pré-délai, coupe-bas et coupe-haut.
+- **Écho à bande** (pleurage, usure de la bande) et **écho ping-pong**.
+- **Chorus d'ensemble** à trois voix et **flanger**.
+
+**Général** :
+- **Chaîne d'effets du général** : des effets qui traitent tout le morceau.
+- **Assistant de mastering** :
+  - il écoute le morceau et propose un égaliseur, un compresseur de bus et un limiteur ;
+  - il vise un volume perçu au choix : streaming −14, CD −11, club −9 ou podcast −16 LUFS ;
+  - les crêtes restent sous −1 dBFS ;
+  - on applique la proposition en un clic, et Ctrl+Z revient en arrière.
+
+**Latence compensée sur tout le mixage**, envois et général compris. La latence compensée s'affiche sur la tranche du général.
+
+**Correction** : les répétitions des échos ne dérivent plus (elles prenaient 3 ms de retard à chaque tour).
+
 ## Version 0.21.0 (02/12/2026)
 
 **Mixage de pro** :

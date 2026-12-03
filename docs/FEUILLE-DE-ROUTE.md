@@ -38,14 +38,14 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [ ] Faders VCA — repoussé : pas fait en 0.21.0, à reprendre dans une prochaine version
 - [x] Vumètres RMS et LUFS pendant la lecture — fait en 0.21.0
 
-## V22 · Effets de studio — M — à faire
+## V22 · Effets de studio — M — livrée (0.22.0, 03/12/2026)
 
-- [ ] Saturation avancée et simulations d'amplis / pédales
-- [ ] Réverb à convolution (réponses impulsionnelles)
-- [ ] Échos à bande et ping-pong
-- [ ] Chorus d'ensemble, flanger
-- [ ] Assistant de mastering
-- [ ] Compensation de latence sur tout le mixage
+- [x] Saturation avancée et simulations d'amplis / pédales — fait en 0.22.0
+- [x] Réverb à convolution (réponses impulsionnelles) — fait en 0.22.0
+- [x] Échos à bande et ping-pong — fait en 0.22.0
+- [x] Chorus d'ensemble, flanger — fait en 0.22.0
+- [x] Assistant de mastering — fait en 0.22.0
+- [x] Compensation de latence sur tout le mixage — fait en 0.22.0
 
 ## V23 · Vue Session et Live Loops — L — à faire
 

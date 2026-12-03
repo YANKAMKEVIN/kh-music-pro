@@ -1123,3 +1123,53 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 
 - **Dossiers et piles** de pistes (comme les piles de Logic) : les groupes repliables en couvrent une partie, mais il n'y a pas de pile de prises ni de pile d'instruments.
 - **VCA** (fader qui pilote le volume d'autres pistes sans faire passer leur son) : non fait.
+
+## 25. V22 — Effets de studio (version 0.22.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Six effets de studio** :
+  - Les réglages sont dans `src/model/studiofx.ts`, les nœuds audio dans `src/audio/mix-studio.ts` et les calculs purs, testés, dans `src/audio/studio-dsp.ts`.
+  - Ce sont des inserts ordinaires : automation, export et préréglages fonctionnent comme pour les autres effets.
+  - Les listes (modèle, espace) et le baffle ne sont pas automatisables. La durée de la convolution non plus, car elle recalcule la réponse.
+- **`amp`** :
+  - Le WaveShaper (suréchantillonné ×4) couvre ±16. Le gain d'entrée est un GainNode, donc il est automatisable.
+  - La compensation de niveau (`ampComp`) garde le niveau efficace d'un sinus à −12 dBFS.
+  - Le baffle est simplifié en quatre filtres.
+- **`convo`** :
+  - Les réponses intégrées sont calculées à graine fixe (`makeIr`), donc identiques à l'écoute et à l'export, et mises en cache par contexte.
+  - Une réponse chargée est enregistrée comme un son du projet : `Insert.buf`, comptée par `usedBuffers`, gardée dans l'appareil.
+  - L'énergie de chaque réponse est ramenée à 1.
+- **Boucles d'écho dans Chrome** :
+  - Mesuré : chaque passage dans une boucle Web Audio ajoute 128 échantillons au retard. Les répétitions dérivaient donc de 3 ms à chaque tour.
+  - Correctif (`loopTrim`) : la première répétition passe hors boucle, et la boucle est raccourcie d'un bloc. Il s'applique à l'écho à bande, au ping-pong, à l'effet « Écho » et à l'écho du général.
+  - Non vérifié dans Firefox et Safari.
+- **Flanger** : pour des retards de 0,5 à 10 ms, la réinjection est déroulée en six répétitions en série, sans boucle.
+- **Chaîne du général** :
+  - `Project.mstrip` est une tranche d'id `master`, créée à la première ouverture, dont seuls les effets servent. `allStrips()` la compte avec les pistes et les bus.
+  - Audio : `master → mIn → chaîne → filtre → égaliseur → largeur → limiteur de sortie`.
+  - L'export en parallèle l'applique une seule fois, à la somme. Les rendus partiels et les pistes séparées l'ignorent.
+  - Ses effets ne s'automatisent pas.
+- **Assistant de mastering** (`src/audio/mastering.ts` pour les rendus, `master-plan.ts` pour les calculs testés) :
+  - Trois rendus : écoute, essai, vérification.
+  - Bandes comparées à une pente de −4,5 dB/oct. Correction de la moitié de l'écart, ±4 dB au plus.
+  - Compresseur 2:1, seuil 4 dB au-dessus du volume moyen.
+  - Le gain du limiteur est ajusté au deuxième rendu.
+  - Le plafond du limiteur est à −2,3 dBFS, parce que le limiteur de sortie de l'appli remonte tout d'environ 1,1 dB (compensation automatique du navigateur).
+  - « Appliquer » remplace la chaîne du général et règle le niveau d'export.
+- **Compensation de latence** (`compensate`) :
+  - Les envois vers un bus sont pris en compte (calcul repris jusqu'à stabilité).
+  - La latence de la chaîne du général est ajoutée à `pdcMax`.
+  - L'export en parallèle retire la latence de chaque groupe avant la somme. Avant, des limiteurs dans plusieurs groupes de rendu désalignaient la somme.
+  - La latence compensée s'affiche sur la tranche du général.
+
+### Vérifications
+
+- 207 tests unitaires, dont `tests/unit/studio.test.ts`.
+- 17 cas de QA : SF01-10 (effets), MS01-04 (général et assistant), LC01-03 (latence).
+- Cas existants touchés par la correction des échos : AX05, FXC, FZ, LR06, P05. Ils passent.
+- **Non vérifié** :
+  - écoute à l'oreille (caractère des amplis, réalisme des espaces, qualité du mastering) ;
+  - Firefox et Safari (correction des boucles d'écho, courbe du compresseur) ;
+  - Windows ;
+  - vrai téléphone.
