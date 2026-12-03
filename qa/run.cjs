@@ -10751,7 +10751,7 @@ test('RC01', 'Télécommande (V29)', 'Télécommande dans une autre fenêtre : �
   try {
     await rp.goto(BASE + 'remote.html?bc=1'); await rp.waitForSelector('[data-act=play]');
     expect((await rp.textContent('header')).includes(await S(() => window.kh.S.project.name)), 'nom du projet');
-    expect(await rp.$$eval('[data-vol]', e => e.length) === await S(() => window.kh.S.project.tracks.length), 'un curseur par piste');
+    { const nv = await rp.$$eval('[data-vol]', e => e.length), nt = await S(() => window.kh.S.project.tracks.length); expect(nv === Math.min(16, nt), `un curseur par piste (16 au plus) : ${nv} pour ${nt}`); }
     await rp.click('[data-act=play]'); await sleep(300); expect(await S(() => window.kh.engine.playing), 'lecture lancée');
     await rp.waitForSelector('[data-act=play][aria-pressed=true]'); 
     await rp.click('[data-act=stop]'); await sleep(200); expect(!(await S(() => window.kh.engine.playing)), 'arrêt');
