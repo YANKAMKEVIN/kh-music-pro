@@ -3,6 +3,8 @@ import { showLoops } from './loops';
 import { showConnections } from './connections';
 import { hasUpdater, showUpdates } from './update';
 import { showLighten } from './lighten';
+import { addSig } from '../actions/meter';
+import { showScore } from './score';
 import { pickVideo } from '../actions/video';
 import { captureMidi } from '../actions/midi';
 import { showBand } from './band';
@@ -128,7 +130,7 @@ export function buildTop(onLang: () => void) {
     h('div', { class: 'mrow' }, h('label', { class: 'mini-in' }, '⟲ ' + t('top.from'), num('loopS', t('top.loopS'), 1, 999, setLoop)),
       h('label', { class: 'mini-in' }, t('top.to'), num('loopE', t('top.loopE'), 1, 999, setLoop))));
   const exportMore = drop('mExport', ['▾'], t('top.exportMore'),
-    item('bMp3', t('top.mp3'), exportMp3), item('bStems', t('top.stems'), exportStems), item('bMidiOut', t('top.midiOut'), exportMidiFile),
+    item('bMp3', t('top.mp3'), exportMp3), item('bStems', t('top.stems'), exportStems), item('bMidiOut', t('top.midiOut'), exportMidiFile), item('bScore', t('score.menu'), () => showScore()),
     item('bExpOpts', [icon('gear', 15), ' ' + t('exp.menu')], showExportOptions));
   const settings = drop('mSettings', [icon('gear', 17)], t('top.settings'),
     item('bMidi', [icon('midi', 15), ' ' + t('top.midiTip')], midiConnect), item('bAudio', [icon('wrench', 15), ' ' + t('aud.title')], showAudio),
@@ -176,7 +178,7 @@ export function buildTop(onLang: () => void) {
       b('bVideo', 'pill', '🎬 ' + t('vid.btn'), t('vid.btnTip'), () => { if (S.project.video && !S.videoShow) { S.videoShow = true; emit(); } else pickVideo(); })),
     h('label', { class: 'mini-in', title: t('top.gridTip') }, t('top.grid'), snap),
     b('bZoomOut', 'icon', '−', t('top.zoomOut'), () => zoom(1 / 1.3)), b('bZoomIn', 'icon', '＋', t('top.zoomIn'), () => zoom(1.3)),
-    b('bTempoAdd', 'pill', '♩＋', t('tempo.add'), addTempo),
+    b('bTempoAdd', 'pill', '♩＋', t('tempo.add'), addTempo), b('bSigAdd', 'pill', '4/4＋', t('sig.add'), addSig),
     b('bMark', 'pill', '⚑', t('mark.add'), addMarker), b('bNotes', 'pill', icon('note', 17), t('notes.title'), showNotes));
 
   exportJob.onChange = syncExport; syncExport();

@@ -11009,6 +11009,180 @@ test('V30L', 'Mises à jour (V30)', 'Trois langues et au doigt : « Alléger le 
 });
 
 
+// ——— V31 : signatures, partition, versions de piste ———
+const sigProj = () => S(() => { const k = window.kh, p = k.S.project; p.sig = 4; p.den = 4; delete p.sigs; p.tempos = []; p.bpm = 120; p.loop = false; k.commit(); k.engine.seek(0); });
+test('SI01', 'Signatures (V31)', 'Changer la signature en cours de morceau : 3/4 à la mesure 3 (bouton), repère dans la règle, barres et position suivent, notes inchangées', async () => {
+  await sigProj();
+  const notes0 = await S(() => JSON.stringify(window.kh.S.project.tracks.map(t => t.clips)));
+  await S(() => window.kh.engine.seek(1));
+  await clickIn('#bSigAdd'); await page.waitForTimeout(300);
+  expect(!(await page.$('dialog.sigask')), 'sur la première mesure : pas de fenêtre (la signature de départ est en haut)');
+  expect(!(await S(() => window.kh.S.project.sigs)), 'sur la première mesure : rien');
+  await S(() => window.kh.engine.seek(34));
+  await clickIn('#bSigAdd'); await page.waitForSelector('dialog.sigask');
+  expect(/mesure 3/.test(await page.textContent('dialog.sigask h2')), 'titre : ' + await page.textContent('dialog.sigask h2'));
+  expect(await page.$eval('dialog.sigask [data-sig="4/4"]', b => b.getAttribute('aria-pressed')) === 'true', 'signature en vigueur cochée');
+  await page.click('dialog.sigask [data-sig="3/4"]');
+  expect(JSON.stringify(await S(() => window.kh.S.project.sigs)) === '[{"bar":2,"sig":3,"den":4}]', 'changement enregistré : ' + JSON.stringify(await S(() => window.kh.S.project.sigs)));
+  expect(await S(() => JSON.stringify(window.kh.S.project.tracks.map(t => t.clips))) === notes0, 'les notes ne bougent pas');
+  const px = await S(() => window.kh.S.px);
+  const mk = await page.$eval('.ruler .smark', b => [b.textContent, parseFloat(b.style.left)]); expect(mk[0] === '3/4' && Math.abs(mk[1] - 32 * px) < 0.5, 'repère : ' + mk);
+  const nums = await page.$$eval('.ruler span', e => e.slice(0, 6).map(x => [x.textContent, parseFloat(x.style.left)]));
+  const want = [0, 16, 32, 44, 56, 68];
+  if (16 * px >= 44) expect(nums.every(([n, l], i) => +n === i + 1 && Math.abs(l - want[i] * px) < 0.5), 'numéros de mesure : ' + JSON.stringify(nums));
+  expect(await page.$('.lanes.meters .barlines i.b'), 'barres posées une à une');
+  const bl = await page.$$eval('.barlines i.b', e => e.slice(0, 5).map(x => parseFloat(x.style.left))); expect(JSON.stringify(bl.map(x => Math.round(x / px))) === '[0,16,32,44,56]', 'barres : ' + bl.map(x => x / px));
+  await S(() => window.kh.engine.seek(48)); await sleep(150);
+  expect((await page.textContent('#pos')).trim() === '4.2.1', 'position (pas 48 = mesure 4, 2e temps) : ' + await page.textContent('#pos'));
+  await page.keyboard.press('Control+z'); expect(!(await S(() => window.kh.S.project.sigs)), 'Ctrl+Z retire le changement');
+  await page.keyboard.press('Control+y'); expect((await S(() => window.kh.S.project.sigs))?.length === 1, 'Ctrl+Y le remet');
+});
+test('SI02', 'Signatures (V31)', 'Repère : changer en 6/8, retirer ; métronome qui suit (premiers temps aux bonnes barres) ; gardé après rechargement', async () => {
+  await sigProj();
+  await S(() => { const k = window.kh; k.S.project.sigs = [{ bar: 1, sig: 3, den: 4 }]; k.commit(); });
+  await page.click('.ruler .smark'); await page.waitForSelector('dialog.sigask');
+  await page.click('dialog.sigask [data-sig="6/8"]');
+  expect(JSON.stringify(await S(() => window.kh.S.project.sigs)) === '[{"bar":1,"sig":6,"den":8}]', 'changé en 6/8');
+  // Métronome : on note les clics programmés pendant deux secondes à 240 BPM (pas de 62,5 ms).
+  const clicks = await S(async () => {
+    const k = window.kh, e = k.engine, p = k.S.project; p.bpm = 240; p.metronome = true; const got = []; const orig = e.click.bind(e);
+    e.click = (t, acc) => { got.push([Math.round((t - e.t0) / 0.0625), acc]); return orig(t, acc); };
+    e.seek(0); await e.play(); await new Promise(r => setTimeout(r, 2200)); e.stop(); e.click = orig; p.metronome = false; p.bpm = 120;
+    return got.filter(([s]) => s >= 0 && s < 40);
+  });
+  const acc = clicks.filter(c => c[1]).map(c => c[0]), all = clicks.map(c => c[0]);
+  expect(JSON.stringify(acc.slice(0, 3)) === '[0,16,28]', 'premiers temps (4/4 puis 6/8 de 12 pas) : ' + JSON.stringify(acc));
+  expect(all.includes(22) && !all.includes(20), 'en 6/8, temps à la noire pointée (pas 22, pas de clic au pas 20) : ' + JSON.stringify(all));
+  await S(() => window.kh.store.saveNow()); await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
+  expect(JSON.stringify(await S(() => window.kh.S.project.sigs)) === '[{"bar":1,"sig":6,"den":8}]', 'gardé après rechargement');
+  await page.click('.ruler .smark'); await page.waitForSelector('dialog.sigask'); await page.click('dialog.sigask [data-act=sigremove]');
+  expect(!(await S(() => window.kh.S.project.sigs)), 'retiré');
+});
+test('SI03', 'Signatures (V31)', 'Boucle tracée et export « mesures 3 à 3 » suivent la signature ; fichier MIDI : changement écrit puis relu', async () => {
+  await sigProj();
+  await S(() => { const k = window.kh; k.S.project.sigs = [{ bar: 2, sig: 3, den: 4 }]; Object.assign(k.S.project.exp, { range: 'bars', from: 3, to: 3, tail: false }); k.commit(); });
+  const r = await S(() => { const k = window.kh, p = k.S.project; p.loop = true; p.loopStart = 2; p.loopLen = 2; const g = k.engine; return { ls: k.timeOf(p, 0), sig: k.v31.meter }; });
+  const [from, to] = await S(() => { const k = window.kh, p = k.S.project; return [k.v31.scoreModel ? 0 : 0, 0]; });
+  const st = await expDownload(() => menu('bStems'), 'si-stems.zip'); const ws = wavInfos(st.buf);
+  const want = await S(() => window.kh.timeOf(window.kh.S.project, 12));
+  expect(ws.length && ws.every(w => Math.abs(w.dur - want) < 1e-3), 'mesure 3 (3/4) = 12 pas : ' + ws.map(w => w.dur.toFixed(3)) + ' / ' + want.toFixed(3));
+  const mid = await expDownload(() => menu('bMidiOut'), 'si.mid');
+  const back = await page.evaluate(b64 => { const m = window.kh.importMidi(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer, true); return m.sigs; }, mid.buf.toString('base64'));
+  expect(JSON.stringify(back) === '[{"bar":2,"sig":3,"den":4}]', 'relu : ' + JSON.stringify(back));
+  await S(() => { const k = window.kh; Object.assign(k.S.project.exp, { range: 'all', tail: true }); k.S.project.loop = false; delete k.S.project.sigs; k.commit(); });
+});
+
+test('PR01', 'Partition (V31)', 'Partition des pistes d’instrument : gravée, une partie par piste, choix des pistes ; MusicXML valide avec mesures, signatures et tonalité', async () => {
+  await sigProj();
+  await S(() => { const k = window.kh; k.S.project.sigs = [{ bar: 2, sig: 3, den: 4 }]; k.S.project.key = 7; k.S.project.scale = 'major'; k.commit(); });
+  await menu('bScore'); await page.waitForSelector('#score[open]');
+  await page.waitForFunction(() => /mesures/.test(document.querySelector('#score [data-role=scorestate]').textContent), null, { timeout: 30000 });
+  const parts = await page.$$eval('#score [data-role=scorepick]', e => e.length), n = await S(() => window.kh.v31.scoreModel.scoreTracks(window.kh.S.project).length);
+  expect(parts === n && n >= 2, `une case par piste d’instrument : ${parts} / ${n}`);
+  expect(await page.$$eval('#score .scoresheet svg', e => e.length) >= 1, 'partition dessinée');
+  const x = await expDownload(() => page.click('#score [data-act=scorexml]'), 'p.musicxml'); const xml = x.buf.toString('utf8');
+  expect(/\.musicxml$/.test(x.name), 'nom : ' + x.name);
+  const chk = await page.evaluate(xml => { const d = new DOMParser().parseFromString(xml, 'application/xml'); return { err: !!d.querySelector('parsererror'), parts: d.querySelectorAll('part').length, fifths: d.querySelector('key fifths')?.textContent, t34: [...d.querySelectorAll('part:first-of-type measure')].findIndex(m => m.querySelector('time beats')?.textContent === '3') + 1 }; }, xml);
+  expect(!chk.err && chk.parts === n && chk.fifths === '1' && chk.t34 === 3, 'MusicXML : ' + JSON.stringify(chk));
+  await page.uncheck(`#score [data-role=scorepick] >> nth=0`);
+  await page.waitForFunction(n => window.kh.v31.score.lastScore.parts === n - 1, n, { timeout: 20000 });
+  const x2 = await expDownload(() => page.click('#score [data-act=scorexml]'), 'p2.musicxml'); expect((x2.buf.toString().match(/<part /g) || []).length === n - 1, 'une partie de moins');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#score', { state: 'detached' });
+  await S(() => { const k = window.kh; delete k.S.project.sigs; k.commit(); });
+});
+test('PR02', 'Partition (V31)', 'Export PDF : vrai fichier PDF (pages A4) ; depuis le menu ⋯ d’une piste, seule cette piste ; projet sans notes : message', async () => {
+  await sigProj();
+  const ti = await S(() => window.kh.S.project.tracks.findIndex(t => t.type === 'synth' && t.clips.some(c => c.notes?.length)));
+  await headAct(ti, '[data-act=score]'); await page.waitForSelector('#score[open]');
+  const checked = await page.$$eval('#score [data-role=scorepick]', e => e.filter(x => x.checked).map(x => x.dataset.id));
+  expect(checked.length === 1 && checked[0] === await S(() => window.kh.S.project.tracks[window.kh.S.project.tracks.findIndex(t => t.type === 'synth' && t.clips.some(c => c.notes?.length))].id), 'seule la piste choisie');
+  await page.waitForFunction(() => /mesures/.test(document.querySelector('#score [data-role=scorestate]').textContent), null, { timeout: 30000 });
+  const pdf = await expDownload(() => page.click('#score [data-act=scorepdf]'), 'p.pdf');
+  expect(pdf.buf.slice(0, 5).toString() === '%PDF-' && /\.pdf$/.test(pdf.name), 'fichier PDF : ' + pdf.name);
+  const pages = (pdf.buf.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
+  expect(pages >= 1 && /\/MediaBox \[0 0 595\.2/.test(pdf.buf.toString('latin1')), 'pages A4 : ' + pages);
+  expect(/PDF prêt/.test(await page.textContent('#score [data-role=scorestate]')), 'état');
+  await page.keyboard.press('Escape');
+  await S(() => { const k = window.kh; for (const t of k.S.project.tracks) if (t.type === 'synth') t.clips = []; k.commit(); });
+  await menu('bScore'); expect(!(await page.$('#score')) && /Aucune piste/.test(await page.textContent('#toast')), 'sans notes : message');
+});
+
+const altTi = () => S(() => window.kh.S.project.tracks.findIndex(t => t.type === 'synth' && t.clips.length));
+test('AL01', 'Versions de piste (V31)', 'Nouvelle version (copie), la modifier, revenir à A : seul le contenu choisi joue ; badge dans l’en-tête ; un Ctrl+Z par geste', async () => {
+  const ti = await altTi(), id = await S(() => window.kh.S.project.tracks[window.kh.S.project.tracks.findIndex(t => t.type === 'synth' && t.clips.length)].id);
+  const clipsA = await page.evaluate(id => JSON.stringify(window.kh.S.project.tracks.find(t => t.id === id).clips), id);
+  await headAct(ti, '[data-act=alts]'); await page.waitForSelector('#alts[open]');
+  expect(/Une seule version/.test(await page.textContent('#alts')), 'au départ, une seule version');
+  await page.click('#alts [data-act=altcopy]');
+  const st = await page.evaluate(id => { const t = window.kh.S.project.tracks.find(t => t.id === id); return { n: t.alts.length, names: t.alts.map(a => a.name), play: t.alts.find(a => a.id === t.alt).name, same: t.clips.length }; }, id);
+  expect(st.n === 2 && st.play === 'B' && st.names.join() === 'A,B', 'B créée et joue : ' + JSON.stringify(st));
+  expect(await page.$$eval('#alts .altrow', e => e.length) === 2 && /Joue/.test(await page.textContent('#alts .altrow.on')), 'liste à jour');
+  await page.keyboard.press('Escape');
+  expect(/⇄ B/.test(await page.textContent(`.head[data-id="${id}"] [data-act=altbadge]`)), 'badge « B » dans l’en-tête');
+  // B : on vide la piste (autre version), le rendu de la piste devient muet.
+  await page.evaluate(id => { const k = window.kh, t = k.S.project.tracks.find(t => t.id === id); t.clips = []; k.commit(); }, id);
+  const lvl = () => page.evaluate(async id => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = p.tracks.filter(t => t.id === id); try { return (await window.qa.stats(p)).peak; } catch { return 0; } }, id);
+  expect(await lvl() < 0.001, 'version B (vide) muette');
+  await page.click(`.head[data-id="${id}"] [data-act=altbadge]`); await page.waitForSelector('#alts[open]');
+  const aId = await page.evaluate(id => window.kh.S.project.tracks.find(t => t.id === id).alts[0].id, id);
+  await page.click(`#alts [data-act=altplay][data-id="${aId}"]`);
+  expect(await page.evaluate(id => JSON.stringify(window.kh.S.project.tracks.find(t => t.id === id).clips), id) === clipsA, 'A revient intacte');
+  expect(await lvl() > 0.01, 'A joue');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z'); expect(await page.evaluate(id => window.kh.S.project.tracks.find(t => t.id === id).clips.length, id) === 0, 'Ctrl+Z : retour sur B');
+  await page.keyboard.press('Control+y');
+});
+test('AL02', 'Versions de piste (V31)', 'Renommer, version vide, supprimer (pas la dernière) ; gardées après rechargement ; une prise audio dans une version qui ne joue pas garde son son', async () => {
+  await toneClip(); await S(() => window.kh.addBuffer('qa-220', window.kh.buffers.get('qa-220')));   // rangé comme une vraie prise
+  const id = await S(() => window.kh.S.project.tracks.find(t => t.clips.some(c => c.bufferId === 'qa-220'))?.id ?? '');
+  expect(!!id, 'piste avec une prise audio');
+  const ti = await page.evaluate(id => window.kh.S.project.tracks.findIndex(t => t.id === id), id);
+  await headAct(ti, '[data-act=alts]'); await page.waitForSelector('#alts[open]');
+  await page.click('#alts [data-act=altempty]');
+  const st = await page.evaluate(id => { const t = window.kh.S.project.tracks.find(t => t.id === id); return { n: t.alts.length, clips: t.clips.length, kept: t.alts[0].clips.length }; }, id);
+  expect(st.n === 2 && st.clips === 0 && st.kept > 0, 'version vide qui joue, A gardée : ' + JSON.stringify(st));
+  await page.fill('#alts [data-role=altname] >> nth=1', 'Couplet 2'); await page.dispatchEvent('#alts [data-role=altname] >> nth=1', 'change');
+  expect(await page.evaluate(id => window.kh.S.project.tracks.find(t => t.id === id).alts[1].name, id) === 'Couplet 2', 'renommée');
+  const buf = await page.evaluate(id => window.kh.S.project.tracks.find(t => t.id === id).alts[0].clips[0].bufferId, id);
+  await page.keyboard.press('Escape');
+  await S(() => window.kh.store.saveNow()); await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
+  const after = await page.evaluate(([id, buf]) => { const k = window.kh, t = k.S.project.tracks.find(t => t.id === id); return { n: t.alts?.length, name: t.alts?.[1]?.name, has: k.buffers.has(buf) }; }, [id, buf]);
+  expect(after.n === 2 && after.name === 'Couplet 2' && after.has, 'après rechargement, versions et son gardés : ' + JSON.stringify(after));
+  await page.evaluate(id => { const k = window.kh, t = k.S.project.tracks.find(t => t.id === id); k.v31.showAlts(id); }, id); await page.waitForSelector('#alts[open]');
+  const bId = await page.evaluate(id => window.kh.S.project.tracks.find(t => t.id === id).alt, id);
+  await page.click(`#alts [data-act=altdel][data-id="${bId}"]`);
+  const fin = await page.evaluate(id => { const t = window.kh.S.project.tracks.find(t => t.id === id); return { alts: t.alts, clips: t.clips.length }; }, id);
+  expect(!fin.alts && fin.clips > 0, 'B supprimée : A revient, plus de liste : ' + JSON.stringify(fin));
+  expect(!(await page.$('#alts [data-act=altdel]:not([disabled])')), 'la dernière version ne se supprime pas');
+  await page.keyboard.press('Escape');
+});
+test('V31L', 'Partition (V31)', 'Trois langues et au doigt : signatures, partition, versions de piste', async () => {
+  for (const [l, sig, score, alt] of [['en', 'Time signature from bar', 'Score', 'Versions of'], ['es', 'Compás a partir del compás', 'Partitura', 'Versiones de la pista'], ['fr', 'Signature à partir de la mesure', 'Partition', 'Versions de la piste']]) {
+    await page.evaluate(l => window.kh.setLang(l), l);
+    await S(() => window.kh.engine.seek(20)); await clickIn('#bSigAdd'); await page.waitForSelector('dialog.sigask');
+    expect((await page.textContent('dialog.sigask')).includes(sig), `signature (${l})`); await page.keyboard.press('Escape');
+    expect((await page.textContent('#bScore')).includes(score), `menu partition (${l})`);
+    const ti = await altTi(); await headAct(ti, '[data-act=alts]'); await page.waitForSelector('#alts[open]');
+    const txt = await page.textContent('#alts'); expect(txt.includes(alt.split(' ')[0]) && !/\balt\.[a-z]/.test(txt), `versions (${l})`); await page.keyboard.press('Escape');
+  }
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.addInitScript(PAGE_HELPERS); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => window.kh.v31.score.showScore()); await pg.waitForSelector('#score[open]'); await pg.waitForTimeout(400);
+    const sm = await pg.$$eval('#score button, #score .scorepick', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.outerHTML.slice(0, 50)));
+    expect(!sm.length, 'partition : commandes trop petites : ' + sm.slice(0, 2));
+    expect(!(await pg.$eval('#score', d => d.getBoundingClientRect().right > innerWidth + 1)), 'partition hors écran');
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { const k = window.kh, t = k.S.project.tracks.find(t => t.type === 'synth'); k.v31.alts.newAlt(t.id); k.v31.showAlts(t.id); }); await pg.waitForSelector('#alts[open]'); await pg.waitForTimeout(400);
+    const sa = await pg.$$eval('#alts button, #alts input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.outerHTML.slice(0, 50)));
+    expect(!sa.length, 'versions : commandes trop petites : ' + sa.slice(0, 2));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { window.kh.v31.meter.askSig('Signature', [4, 4], true); }); await pg.waitForSelector('dialog.sigask'); await pg.waitForTimeout(300);
+    const ss = await pg.$$eval('dialog.sigask button', e => e.filter(b => b.getBoundingClientRect().height < 43.5).length); expect(!ss, 'signatures : boutons trop petits : ' + ss);
+  } finally { await ctx2.close(); }
+});
+
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });

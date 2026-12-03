@@ -1,9 +1,13 @@
 import { showMidiIn } from './midiin';
 import { addTrack, arrToSlot, consolidate, setMidiIn, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTrack, editTempo, freezeTrack, moveTrack, pickAudio, removeTempo, renameMarker, selectedClips, setLoopToClip, splitClipAt, unfreezeTrack } from '../actions';
+import { editSig, removeSig } from '../actions/meter';
+import { showScore } from './score';
+import { showAlts } from './alts';
+import { altName } from '../actions/alts';
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { buffers, commit, emit, findTrack, revert, S, select } from '../store';
-import { BAR, BEAT, Clip, compSlice, contentEnd, groupRows, newPatternClip, srcStep, Track, TrackType } from '../types';
+import { BAR, BEAT, barFloor, barIndex, barStep, Clip, meters, Project, compSlice, contentEnd, groupRows, newPatternClip, srcStep, Track, TrackType } from '../types';
 import { clamp, followDrag, h, popMenu, resettable } from './dom';
 import { meter } from './meters';
 import { typeIcon } from './icons';
@@ -46,6 +50,8 @@ function head(tr: Track, depth = 0) {
     // Groupes et couleur (V21).
     ...groupItems(tr, menuAct(tmenu)), swatches(tr, () => { tmenu.open = false; }),
     ...(tr.type !== 'audio' ? [act('tmidi', '🎹', t('mi.menu'), () => showMidiIn(tr.id), { data: { act: 'midiin' } })] : []),
+    ...(tr.type === 'synth' ? [act('tscore', '♫', t('score.menu'), () => showScore(tr.id), { data: { act: 'score' } })] : []),
+    act('talts', '⇄', t('alt.menu'), () => showAlts(tr.id), { data: { act: 'alts' } }),
     ...(tr.type !== 'audio' ? [act('tfrz' + (tr.frozen ? ' on' : ''), '❄', t(frz), () => { if (tr.frozen) unfreezeTrack(tr.id); else freezeTrack(tr.id); }, { data: { act: 'freeze' }, 'aria-pressed': String(!!tr.frozen) })] : []),
     h('hr', {}), act('del danger', '✕', t('track.delete'), () => deleteTrack(tr.id))));
   const hasAuto = Object.values(tr.auto ?? {}).some(l => l?.length);
@@ -59,7 +65,9 @@ function head(tr: Track, depth = 0) {
     onpointerdown: () => { if (S.selTrack !== tr.id) select(tr.id, ''); },
   },
     h('div', { class: 'hrow' }, h('span', { class: 'ticon', title: t('type.' + tr.type) }, typeIcon(tr.type)), name,
-      tr.frozen ? h('span', { class: 'tfrzbadge', title: t('frz.frozen'), role: 'img', 'aria-label': t('frz.frozen') }, '❄') : '', tmenu),
+      tr.frozen ? h('span', { class: 'tfrzbadge', title: t('frz.frozen'), role: 'img', 'aria-label': t('frz.frozen') }, '❄') : '',
+      // Version qui joue (V31) : un clic ouvre la liste des versions.
+      tr.alts?.length ? h('button', { class: 'mini altb', title: t('alt.menu'), 'aria-label': t('alt.badge', altName(tr), tr.name), data: { act: 'altbadge' }, onclick: (e: Event) => { e.stopPropagation(); showAlts(tr.id, e.currentTarget as HTMLElement); } }, '⇄ ' + altName(tr)) : '', tmenu),
     h('div', { class: 'hrow' }, tog('mute', 'M'), tog('solo', 'S'),
       h('button', {
         class: 'mini autob' + (tr.autoShow ? ' on' : '') + (hasAuto ? ' has' : ''), title: t('auto.toggle'), 'aria-label': `${t('auto.toggle')} – ${tr.name}`, 'aria-pressed': String(!!tr.autoShow),
@@ -131,7 +139,7 @@ function lane(tr: Track) {
   };
   el.ondblclick = e => {
     if ((e.target as HTMLElement).closest('.clip')) { S.tab = 'editor'; emit(); return; }
-    const start = Math.floor((e.clientX - el.getBoundingClientRect().left) / S.px / BAR) * BAR;
+    const start = barFloor(S.project, Math.max(0, (e.clientX - el.getBoundingClientRect().left) / S.px));
     if (tr.type === 'audio') return pickAudio(tr.id, start);
     const c = newPatternClip(tr.type, start, t(tr.type === 'drums' ? 'clip.pattern' : 'clip.notes'));
     tr.clips.push(c); S.selTrack = tr.id; S.selClip = c.id; S.tab = 'editor'; commit();
@@ -256,14 +264,22 @@ export function renderArr() {
   const reopen = keepTrackMenu(root);
   const total = drawn = Math.max(baseSpan(), playSpan);
   const heads = h('div', { class: 'heads' });
-  const lanes = h('div', { class: 'lanes', style: `width:${total * px}px;--bar:${BAR * px}px;--beat:${BEAT * px}px` });
+  const lanes = h('div', { class: 'lanes' + (p.sigs?.length ? ' meters' : ''), style: `width:${total * px}px;--bar:${BAR * px}px;--beat:${BEAT * px}px` });
+  // Signatures qui changent (V31) : la grille régulière du fond ne suffit plus, les barres sont posées une à une.
+  if (p.sigs?.length) lanes.append(barLines(p, total, px));
 
   heads.append(h('div', { class: 'corner' }, h('span', { class: 'clbl' }, t('arr.tracks'))));
 
   const ruler = h('div', { class: 'ruler', title: t('hint.ruler') });
   const every = BAR * px >= 44 ? 1 : BAR * px >= 22 ? 2 : 4;
-  for (let b = 0; b < total / BAR; b += every) ruler.append(h('span', { style: `left:${b * BAR * px}px` }, String(b + 1)));
-  if (p.loop) ruler.append(h('div', { class: 'loopr', style: `left:${p.loopStart * BAR * px}px;width:${p.loopLen * BAR * px}px` }));
+  for (let b = 0; barStep(p, b) < total; b += every) ruler.append(h('span', { style: `left:${barStep(p, b) * px}px` }, String(b + 1)));
+  const loopCss = () => `left:${barStep(p, p.loopStart) * px}px;width:${(barStep(p, p.loopStart + p.loopLen) - barStep(p, p.loopStart)) * px}px`;
+  if (p.loop) ruler.append(h('div', { class: 'loopr', style: loopCss() }));
+  for (const m of p.sigs ?? []) ruler.append(h('button', {
+    class: 'mark smark', style: `left:${barStep(p, m.bar) * px}px`, title: t('sig.tip'), 'aria-label': t('sig.mark', `${m.sig}/${m.den}`, m.bar + 1), data: { sigbar: String(m.bar) },
+    onpointerdown: (e: Event) => e.stopPropagation(), onclick: () => editSig(m.bar),
+    oncontextmenu: (e: Event) => { e.preventDefault(); removeSig(m.bar); },
+  }, `${m.sig}/${m.den}`));
   for (const m of p.tempos) ruler.append(h('button', {
     class: 'mark tmark', style: `left:${m.s * px}px`, title: t('tempo.tip'), data: { tempo: String(m.s) },
     onpointerdown: (e: Event) => e.stopPropagation(), onclick: () => editTempo(m.s),
@@ -276,12 +292,12 @@ export function renderArr() {
     oncontextmenu: (e: Event) => { e.preventDefault(); p.markers.splice(p.markers.indexOf(m), 1); commit(); },
   }, '⚑ ' + m.name));
   ruler.onpointerdown = e => {
-    const left = ruler.getBoundingClientRect().left, bar = (x: number) => Math.max(0, Math.floor((x - left) / px / BAR));
+    const left = ruler.getBoundingClientRect().left, bar = (x: number) => Math.max(0, barIndex(p, Math.max(0, (x - left) / px)));
     if (!e.shiftKey) return engine.seek(Math.max(0, Math.round((e.clientX - left) / px / S.snap) * S.snap));
     // Maj+glisser dans la règle : trace la zone de boucle.
     e.preventDefault();
     const b0 = bar(e.clientX), zone = ruler.querySelector<HTMLElement>('.loopr') ?? ruler.appendChild(h('div', { class: 'loopr' }));
-    const set = (x: number) => { const b1 = bar(x); p.loop = true; p.loopStart = Math.min(b0, b1); p.loopLen = Math.abs(b1 - b0) + 1; zone.style.cssText = `left:${p.loopStart * BAR * px}px;width:${p.loopLen * BAR * px}px`; };
+    const set = (x: number) => { const b1 = bar(x); p.loop = true; p.loopStart = Math.min(b0, b1); p.loopLen = Math.abs(b1 - b0) + 1; zone.style.cssText = loopCss(); };
     set(e.clientX);
     followDrag(e, ev => set(ev.clientX), () => commit(), revert);
   };
@@ -329,7 +345,7 @@ export function updateRecView(step: number) {
   // La zone part du point de départ de la prise (la tête de lecture y était à l'arrêt), pas de la première image affichée.
   recZone = recSpan(recZone ?? recSpan(null, engine.pos), step);
   let { from, to } = recZone;
-  if (engine.recording === 'audio' && engine.recMode === 'punch') { const p = S.project; from = Math.max(from, p.loopStart * BAR); to = Math.min(to, (p.loopStart + p.loopLen) * BAR); }
+  if (engine.recording === 'audio' && engine.recMode === 'punch') { const p = S.project; from = Math.max(from, barStep(p, p.loopStart)); to = Math.min(to, barStep(p, p.loopStart + p.loopLen)); }
   const lane = id ? document.querySelector<HTMLElement>(`#arr .lane[data-id="${id}"]`) : null, all = z.parentElement!;
   if (to <= from) { z.style.display = ''; return; }
   z.style.cssText = `display:block;left:${from * S.px}px;width:${(to - from) * S.px}px;top:${lane ? lane.offsetTop : 36}px;height:${lane ? lane.offsetHeight : all.scrollHeight - 36}px`;
@@ -338,4 +354,18 @@ export function updateRecView(step: number) {
 export function refreshSelection() {
   document.querySelectorAll<HTMLElement>('#arr .head, #arr .lane').forEach(e => e.classList.toggle('sel', e.dataset.id === S.selTrack));
   document.querySelectorAll<HTMLElement>('#arr .clip').forEach(e => { const more = S.selMore.has(e.dataset.id!); e.classList.toggle('sel', more || e.dataset.id === S.selClip); e.classList.toggle('sel2', more); });
+}
+
+/** Barres de mesure et temps quand la signature change en cours de morceau (V31). */
+function barLines(p: Project, total: number, px: number): HTMLElement {
+  const box = h('div', { class: 'barlines', 'aria-hidden': 'true' });
+  const ms = meters(p);
+  ms.forEach((m, i) => {
+    const end = Math.min(total, ms[i + 1]?.s ?? total), beats = m.beat * px >= 6;
+    for (let s = m.s; s < end - 1e-6; s += beats ? m.beat : m.len) {
+      const bar = Math.abs((s - m.s) % m.len) < 1e-6;
+      box.append(h('i', { class: bar ? 'b' : '', style: `left:${s * px}px` }));
+    }
+  });
+  return box;
 }

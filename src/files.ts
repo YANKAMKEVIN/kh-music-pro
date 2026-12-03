@@ -1,4 +1,4 @@
-import { BAR, CTL_KINDS, CTL_REST, Clip, CtlKind, GM_DRUMS, Note, Project, Pt, SIGS, Track, barSteps, emptyDrums, newTrack, uid } from './types';
+import { BAR, CTL_KINDS, CTL_REST, Clip, CtlKind, GM_DRUMS, Note, Project, Pt, SIGS, Track, barSteps, meters, emptyDrums, newTrack, uid } from './types';
 
 // ---------- Archive ZIP (sans compression) ----------
 const CRC = (() => {
@@ -90,7 +90,10 @@ export function exportMidi(p: Project): Uint8Array {
   // Signature (FF 58) : numérateur, dénominateur en puissance de 2, clics de métronome par temps (24 = noire, 36 = noire pointée), 8 triples-croches par noire.
   const den = p.den === 8 ? 8 : 4, sigEv = [0xff, 0x58, 4, p.sig || 4, den === 8 ? 3 : 2, den === 8 && (p.sig || 4) % 3 === 0 && p.sig > 3 ? 36 : den === 8 ? 12 : 24, 8];
   const head = [...meta(0x03, text(p.name)), 0, ...sigEv, 0, ...tempo(p.bpm)]; let lastT = 0;
-  for (const m of p.tempos ?? []) { const tk = Math.round(m.s * TICK); head.push(...vlq(tk - lastT), ...tempo(m.bpm)); lastT = tk; }
+  // Tempo et signatures en cours de morceau (V31), rangés par position.
+  const sigEvOf = (n: number, d: 4 | 8) => [0xff, 0x58, 4, n, d === 8 ? 3 : 2, d === 8 && n % 3 === 0 && n > 3 ? 36 : d === 8 ? 12 : 24, 8];
+  const evs = [...(p.tempos ?? []).map(m => ({ tk: Math.round(m.s * TICK), d: tempo(m.bpm) })), ...meters(p).slice(1).map(m => ({ tk: Math.round(m.s * TICK), d: sigEvOf(m.sig, m.den) }))].sort((a, b) => a.tk - b.tk);
+  for (const e of evs) { head.push(...vlq(e.tk - lastT), ...e.d); lastT = e.tk; }
   const tracks = [chunk('MTrk', [...head, ...meta(0x2f, [])])];
   let ch = 0;
   for (const tr of p.tracks) {
@@ -125,7 +128,19 @@ export function exportMidi(p: Project): Uint8Array {
  * 9/8, 12/8) et une piste par couple piste/canal contenant des notes. `useSig` : la signature du fichier sera reprise par le
  * projet (projet vide) ; la longueur des clips se compte alors dans ses mesures, sinon dans celles du projet.
  */
-export function importMidi(buf: ArrayBuffer, useSig = false): { bpm: number | null; tempos: { s: number; bpm: number }[]; sig: { sig: number; den: 4 | 8 } | null; tracks: Track[] } {
+/** Changements de signature lus au pas près ramenés à des numéros de mesure ; ceux qui ne tombent pas sur une barre sont ignorés. */
+export function sigsToBars(start: { sig: number; den: 4 | 8 }, at: { s: number; sig: number; den: 4 | 8 }[]): { bar: number; sig: number; den: 4 | 8 }[] {
+  const out: { bar: number; sig: number; den: 4 | 8 }[] = [];
+  for (const m of [...at].sort((a, b) => a.s - b.s)) {
+    const host = { sig: start.sig, den: start.den, sigs: out }, ms = meters(host), last = ms[ms.length - 1];
+    const rel = (m.s - last.s) / last.len, bar = last.bar + Math.round(rel);
+    if (Math.abs(rel - Math.round(rel)) > 0.01 || bar <= 0) continue;
+    const ex = out.findIndex(x => x.bar === bar); if (ex >= 0) out.splice(ex, 1);
+    out.push({ bar, sig: m.sig, den: m.den });
+  }
+  return out;
+}
+export function importMidi(buf: ArrayBuffer, useSig = false): { bpm: number | null; tempos: { s: number; bpm: number }[]; sig: { sig: number; den: 4 | 8 } | null; sigs: { bar: number; sig: number; den: 4 | 8 }[]; tracks: Track[] } {
   const d = new DataView(buf), u = new Uint8Array(buf);
   const tag = (o: number) => String.fromCharCode(...u.subarray(o, o + 4));
   if (tag(0) !== 'MThd') throw new Error('invalid');
@@ -134,6 +149,7 @@ export function importMidi(buf: ArrayBuffer, useSig = false): { bpm: number | nu
   // Positions gardées au 1/24 de pas : triolets et triples-croches survivent à l'import.
   const toStep = (tick: number) => Math.round(tick / (div / 4) * 24) / 24;
   let o = 8 + d.getUint32(4), bpm: number | null = null, sig: { sig: number; den: 4 | 8 } | null = null, sigSeen = false;
+  const sigAt: { s: number; sig: number; den: 4 | 8 }[] = [];
   const tempos: { s: number; bpm: number }[] = [];
   const out: Track[] = [];
   while (o + 8 <= u.length) {
@@ -155,11 +171,11 @@ export function importMidi(buf: ArrayBuffer, useSig = false): { bpm: number | nu
           if (bpm === null) bpm = v;
         }
         if (type === 0x03) name = new TextDecoder().decode(u.subarray(o, o + l));
-        // Signature (FF 58 : numérateur, puissance de 2 du dénominateur) : seule celle du début compte (pas de changement en cours de morceau).
-        if (type === 0x58 && l >= 2 && tick === 0 && !sigSeen) {
-          sigSeen = true;
+        // Signature (FF 58 : numérateur, puissance de 2 du dénominateur) : celle du début, puis les changements (V31).
+        if (type === 0x58 && l >= 2) {
           const n = u[o], dd = 2 ** u[o + 1], known = SIGS.find(([a, b]) => a === n && b === dd);
-          if (known) sig = { sig: known[0], den: known[1] };
+          if (tick === 0 && !sigSeen) { sigSeen = true; if (known) sig = { sig: known[0], den: known[1] }; }
+          else if (known && tick > 0) sigAt.push({ s: toStep(tick), sig: known[0], den: known[1] });
         }
         o += l; continue;
       }
@@ -200,5 +216,5 @@ export function importMidi(buf: ArrayBuffer, useSig = false): { bpm: number | nu
     }
   }
   if (!out.length) throw new Error('empty');
-  return { bpm: bpm && bpm >= 40 && bpm <= 240 ? bpm : null, tempos: tempos.filter(m => m.s > 0).sort((a, b) => a.s - b.s), sig, tracks: out };
+  return { bpm: bpm && bpm >= 40 && bpm <= 240 ? bpm : null, tempos: tempos.filter(m => m.s > 0).sort((a, b) => a.s - b.s), sig, sigs: sigsToBars(sig ?? { sig: 4, den: 4 }, sigAt), tracks: out };
 }

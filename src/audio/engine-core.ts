@@ -4,7 +4,7 @@ import { bankReady, ensureBanks, loadBank, setDecoder, usedBanks } from './banks
 import { Mix, scheduleLive, scheduleStep, swingT, Voice, warmWarp } from './graph';
 import { buffers, S } from '../store';
 import { NativeIO } from './native-io';
-import { BAR, BEAT, barSteps, beatSteps, clipOn, contentEnd, durAt, ensureSession, followDue, followPick, followTarget, pressAction, releaseStops, liveQuant, PlayedSeg, Project, setBar, stepDur } from '../types';
+import { BAR, BEAT, barStep, beatAt, barSteps, beatSteps, clipOn, contentEnd, durAt, ensureSession, followDue, followPick, followTarget, pressAction, releaseStops, liveQuant, PlayedSeg, Project, setBar, stepDur } from '../types';
 
 /** Avance de programmation : les pas sont confiés au moteur audio jusqu'à 120 ms à l'avance. */
 export const LOOKAHEAD = 0.12;
@@ -236,7 +236,7 @@ export class EngineCore {
       }
       return;
     }
-    const ls = p.loopStart * BAR, le = ls + p.loopLen * BAR;
+    const ls = barStep(p, p.loopStart), le = barStep(p, p.loopStart + p.loopLen);
     const looping = p.loop && (this.recording !== 'audio' || this.recMode === 'loop');
     // Punch : la prise s'arrête d'elle-même juste après la fin de la zone (deux pas de marge, pour ne pas perdre la toute fin
     // du son à cause du délai d'entrée de la carte son).
@@ -251,7 +251,7 @@ export class EngineCore {
       const limit = looping && this.nextStep < le ? le : null;
       this.mix.applyAuto(p, this.nextStep, this.nextTime); this.mix.applyMods(p, this.nextStep, this.nextTime); this.onStep(this.nextStep, this.nextTime);
       scheduleStep(this.mix, p, buffers, this.nextStep, swingT(p, this.nextStep, this.nextTime), this.seg, limit);
-      if (p.metronome && this.nextStep % BEAT === 0) this.click(this.nextTime, this.nextStep % BAR === 0);
+      if (p.metronome) { const b = beatAt(p, this.nextStep); if (b.beat) this.click(this.nextTime, b.bar); }   // signature en vigueur à ce pas (V31)
       this.onTick(this.nextTime, durAt(p, this.nextStep));
       this.marks.push({ t: this.nextTime, s: this.nextStep });
       this.nextTime += durAt(p, this.nextStep); this.nextStep++; this.seg = false; // le tempo peut changer d'un pas à l'autre

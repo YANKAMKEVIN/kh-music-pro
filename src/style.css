@@ -374,7 +374,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 14px; }
   :root { --headw: 156px; }
   /* Téléphone (V18) : ligne 1 = ☰, transport, compteur ; ligne 2 = projet, métronome, boucle, prise */
   #top { padding: 8px 10px; gap: 8px; backdrop-filter: none; background: #0a0e1e; justify-content: space-between; }
-  .brand, .dtime, #bTap, #sig, #bCapture { display: none !important; }   /* Capturer : pour un clavier relié, pas sur téléphone */
+  .brand, .dtime, #bTap, #sig, #bCapture, #bSigAdd { display: none !important; }   /* Capturer : pour un clavier relié, pas sur téléphone */
   #more { order: -1; margin-left: 0; }
   #more > summary { display: flex; width: 40px; justify-content: center; font-size: 18px; }
   #more > .grp.out { position: fixed; left: 8px; right: 8px; z-index: 30; flex-wrap: wrap; padding: 10px; border-radius: 12px; background: rgba(15, 21, 44, .98); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
@@ -1065,3 +1065,37 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 #lite .litew.mid { color: #fde68a; border-color: rgba(253, 230, 138, .45); }
 #lite .litew.light { color: #86efac; border-color: rgba(134, 239, 172, .4); }
 @media (pointer: coarse) { #lite .literow { min-height: 48px; } #lite button { min-height: 44px; } }
+
+/* V31 — signatures en cours de morceau */
+.lanes.meters .lane { background-image: none; }
+.barlines { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; pointer-events: none; }
+.barlines i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, .035); }
+.barlines i.b { background: rgba(255, 255, 255, .11); }
+.mark.smark { color: #ede9fe; border-left-color: #a78bfa; background: color-mix(in srgb, #a78bfa 32%, #0c1124); }
+.mark.smark:hover { background: #a78bfa; color: #160b2e; }
+.ask.sigask .siggrid { display: grid; grid-template-columns: repeat(4, minmax(64px, 1fr)); gap: 8px; margin: 12px 0; }
+.ask.sigask .sigfoot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+@media (pointer: coarse) { .ask.sigask button { min-height: 44px; } }
+
+/* V31 — partition */
+#score { width: min(1100px, 96vw); height: min(900px, calc(100dvh - 24px)); display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+#score:not([open]) { display: none; }
+#score .scorehead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#score .scorehead h2 { margin: 0; }
+#score .scoretools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#score .scoretools form { margin: 0; }
+#score .scoreparts { display: flex; gap: 8px; flex-wrap: wrap; }
+#score .scorepick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); border-left: 4px solid var(--c); cursor: pointer; }
+#score .scorepick input { accent-color: var(--a1); width: 18px; height: 18px; }
+#score .scoresheet { flex: 1; overflow: auto; background: #fff; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1), 0 0 30px rgba(34, 211, 238, .12); }
+.scoreprint { position: fixed; left: -10000px; top: 0; width: 794px; background: #fff; }
+@media (pointer: coarse) { #score button, #score .scorepick { min-height: 44px; } #score .icon { min-width: 44px; } }
+
+/* V31 — versions de piste */
+#alts { width: min(560px, 94vw); }
+#alts .altlist { display: grid; gap: 6px; margin: 10px 0; }
+#alts .altrow { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); }
+#alts .altrow.on { border-color: var(--a1); box-shadow: 0 0 14px rgba(34, 211, 238, .2); }
+#alts .altrow input { height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: inherit; }
+.head .altb { width: auto; padding: 0 6px; font-weight: 700; color: var(--a1); border-color: rgba(34, 211, 238, .45); }
+@media (pointer: coarse) { #alts button, #alts .altrow input { min-height: 44px; } }

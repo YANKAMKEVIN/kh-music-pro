@@ -3,7 +3,7 @@ import { pool, renderLanes } from './audio/pool';
 import { t } from './i18n';
 import { allNotesOff } from './input';
 import { addBuffer, commit, emit, findClip, findTrack, S, undo } from './store';
-import { BAR, bpmAt, durAt, newTrack, stepDur, timeOf, Track, TrackType, uid } from './types';
+import { barIndex, barRound, barStep, BAR, bpmAt, durAt, newTrack, stepDur, timeOf, Track, TrackType, uid } from './types';
 import { ask, toast } from './ui/dom';
 import { addAudioClip, clearZone } from './actions/clips';
 export * from './actions/export';
@@ -103,7 +103,7 @@ export function duplicateTrack(id: string) {
   if (!tr) return;
   const copy: Track = JSON.parse(JSON.stringify(tr));
   copy.id = uid(); copy.name = tr.name + ' 2'; copy.solo = false;
-  for (const c of [...copy.clips, ...(copy.slots ?? [])]) if (c) c.id = uid();
+  for (const c of [...copy.clips, ...(copy.slots ?? []), ...(copy.alts ?? []).flatMap(a => a.clips ?? [])]) if (c) c.id = uid();   // V31 : versions comprises
   ts.splice(ts.indexOf(tr) + 1, 0, copy); S.selTrack = copy.id; S.selClip = '';
   commit();
 }
@@ -121,7 +121,7 @@ async function askTempo(current: number): Promise<number | null> {
 }
 /** Place un changement de tempo au début de la mesure où se trouve la tête de lecture. */
 export async function addTempo() {
-  const s = Math.round(engine.currentStep() / BAR) * BAR;
+  const s = barRound(S.project, engine.currentStep());
   if (s <= 0) return toast(t('tempo.start'));
   const v = await askTempo(bpmAt(S.project, s));
   if (!v) return;
@@ -146,7 +146,7 @@ export async function renameProject() {
 }
 export function removeTempo(s: number) { S.project.tempos = S.project.tempos.filter(m => m.s !== s); commit(); }
 export function addMarker() {
-  const p = S.project, s = Math.round(engine.currentStep() / BAR) * BAR;
+  const p = S.project, s = barRound(p, engine.currentStep());
   if (p.markers.some(m => m.s === s)) return toast(t('toast.markerExists'));
   p.markers.push({ s, name: t('mark.name', p.markers.length + 1) }); p.markers.sort((a, b) => a.s - b.s); commit();
 }
@@ -181,7 +181,7 @@ export async function toggleRecord() {
     await engine.recordAudio((buf, start, off, m) => {
       if (!buf) return toast(t('toast.recEmpty'), 'error');
       const name = t('clip.take') + ' ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const dur = stepDur(p.bpm), ls = p.loopStart * BAR, L = p.loopLen * BAR, Lsec = L * dur;
+      const dur = stepDur(p.bpm), ls = barStep(p, p.loopStart), L = barStep(p, p.loopStart + p.loopLen) - ls, Lsec = L * dur;
       if (m === 'loop') {
         const avail = buf.duration - off, full = Math.floor(avail / Lsec + 1e-3), n = full + (avail - full * Lsec > Lsec / 2 ? 1 : 0);
         if (n >= 1) {
@@ -208,8 +208,9 @@ export function setLoopToClip() {
   if (!f) return;
   if (f.slot !== undefined) return toast(t('toast.sessionClip'));
   S.project.loop = true;
-  S.project.loopStart = Math.floor(f.clip.start / BAR);
-  S.project.loopLen = Math.max(1, Math.ceil((f.clip.start + f.clip.len) / BAR) - S.project.loopStart);
+  const p = S.project, end = f.clip.start + f.clip.len, last = barIndex(p, end - 1e-6);
+  p.loopStart = barIndex(p, f.clip.start);
+  p.loopLen = Math.max(1, last + 1 - p.loopStart);
   commit();
 }
 const taps: number[] = [];

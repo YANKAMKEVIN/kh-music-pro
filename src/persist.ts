@@ -9,7 +9,7 @@
  *  5. `migrate` complète les champs ajoutés au fil des versions (valeurs par défaut).
  * Rien ici ne touche au stockage : les fonctions sont pures et testées (tests/unit/persist.test.ts).
  */
-import { PROJECT_SCHEMA, QUALS, migrate, normChords, type ChordEv, type Project } from './types';
+import { PROJECT_SCHEMA, QUALS, SIGS, migrate, normChords, type ChordEv, type Project } from './types';
 
 /** Schéma courant des projets (défini avec le modèle). 0 = projet enregistré avant la numérotation (jusqu'à la 0.19.4). */
 export { PROJECT_SCHEMA };
@@ -86,6 +86,12 @@ function cleanTrack(t: unknown): boolean {
   if (typeof t.name !== 'string') t.name = '';
   t.clips = Array.isArray(t.clips) ? t.clips.filter(cleanClip) : [];
   t.inserts = cleanInserts(t.inserts);
+  // Alternatives (V31) : liste valide qui contient celle qui joue, sinon on garde seulement le contenu qui joue.
+  if (t.alts !== undefined || t.alt !== undefined) {
+    const l = Array.isArray(t.alts) ? t.alts.filter(a => isObj(a) && typeof a.id === 'string' && typeof a.name === 'string') as Record<string, unknown>[] : [];
+    for (const a of l) { if (a.id === t.alt) delete a.clips; else a.clips = Array.isArray(a.clips) ? a.clips.filter(cleanClip) : []; }
+    if (l.length && l.some(a => a.id === t.alt)) t.alts = l; else { delete t.alts; delete t.alt; }
+  }
   // V24 : chaînes d'effets des pads, modulateurs.
   if (t.padFx !== undefined) {
     if (!isObj(t.padFx)) delete t.padFx;
@@ -152,6 +158,8 @@ export function upgradeProject(raw: unknown): Project {
   if (!finite(raw.bpm) || raw.bpm <= 0) raw.bpm = 120;
   raw.tracks = raw.tracks.filter(cleanTrack);
   if (raw.buses !== undefined) raw.buses = Array.isArray(raw.buses) ? raw.buses.filter(cleanTrack) : [];
+  // Signatures en cours de morceau (V31) : mesure entière > 0, signature de la liste proposée.
+  if (raw.sigs !== undefined) { const l = Array.isArray(raw.sigs) ? raw.sigs.filter(m => isObj(m) && Number.isInteger(m.bar) && (m.bar as number) > 0 && SIGS.some(([n, d]) => n === m.sig && d === m.den)) : []; if (l.length) raw.sigs = l.sort((a, b) => (a.bar as number) - (b.bar as number)); else delete raw.sigs; }
   if (raw.tempos !== undefined) raw.tempos = Array.isArray(raw.tempos) ? raw.tempos.filter(m => isObj(m) && finite(m.s) && finite(m.bpm) && m.bpm > 0) : [];
   if (raw.markers !== undefined && !Array.isArray(raw.markers)) raw.markers = [];
   // Scènes (V23) : une liste abîmée est oubliée (la grille sera recréée depuis l'arrangement) ; une scène sans nom en reçoit un vide.

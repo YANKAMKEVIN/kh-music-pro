@@ -134,7 +134,7 @@ export function popMenu(x: number, y: number, items: (MenuItem | null)[], label:
 }
 
 // ---------- Petites fenêtres maison, à la place de confirm() et prompt() du navigateur ----------
-function miniDialog<T>(cancelled: T, build: (d: HTMLDialogElement, done: (v: T) => void) => HTMLElement | null): Promise<T> {
+export function miniDialog<T>(cancelled: T, build: (d: HTMLDialogElement, done: (v: T) => void) => HTMLElement | null): Promise<T> {
   return new Promise(res => {
     const d = h('dialog', { class: 'ask' });
     // La réponse part tout de suite, sans attendre l'évènement de fermeture (le navigateur le livre parfois bien plus tard).

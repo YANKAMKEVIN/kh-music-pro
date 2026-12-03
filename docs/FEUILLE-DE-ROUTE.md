@@ -115,9 +115,9 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [ ] Installateurs signés — préparé (V30) : la construction signe dès que les certificats sont dans les secrets du dépôt (voir `docs/SIGNATURE.md`) ; il faut que le propriétaire achète les certificats Apple et Windows
 - [x] Mise à jour automatique (V30 : menu « Mises à jour… » de la version bureau, vérification au démarrage, rien sans accord ; Windows et Linux s'installent seuls, le Mac non signé ouvre la page de la nouvelle version)
 
-## V31 · Écriture et formats — M — à faire
+## V31 · Écriture et formats — M — livrée (0.31.0, 03/12/2026), sauf Dolby Atmos
 
-- [ ] Changements de signature en cours de morceau
-- [ ] Partition des pistes d'instrument, export PDF et MusicXML
-- [ ] Alternatives de piste
-- [ ] Dolby Atmos et surround (priorité faible)
+- [x] Changements de signature en cours de morceau (V31 : bouton « 4/4＋ », repères dans la règle ; barres, grille, métronome, position, boucle, export et MIDI suivent, notes inchangées)
+- [x] Partition des pistes d'instrument, export PDF et MusicXML (V31 : fenêtre « Partition… », choix des pistes, grand-portée pour le piano, PDF A4 et MusicXML 4.0 ; notes arrondies à la double-croche)
+- [x] Alternatives de piste (V31 : « Versions de la piste… », copie ou version vide, renommer, supprimer, badge dans l'en-tête, un Ctrl+Z par geste)
+- [ ] Dolby Atmos et surround (priorité faible) — reporté : le navigateur ne sort que la stéréo de façon fiable et le rendu Atmos demande les outils de Dolby (renderer, format ADM BWF) ; rien ici ne permet de l'écouter ni de le vérifier

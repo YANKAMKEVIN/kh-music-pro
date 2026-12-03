@@ -4,7 +4,7 @@ import { analyze, encodeMp3, encodeWav, lastRender, renderOffline, renderProgres
 import { t } from '../i18n';
 import { commit, S } from '../store';
 import { exportMidi, importMidi, zip } from '../files';
-import { BAR, contentEnd } from '../types';
+import { BAR, barStep, contentEnd } from '../types';
 import { toast } from '../ui/dom';
 
 export function download(blob: Blob, name: string) {
@@ -18,8 +18,8 @@ export const safeName = () => (S.project.name || 'project').normalize('NFD').rep
 /** Plage et fréquence de l'export choisies dans les options (V19). Le MIDI exporte toujours tout le morceau. */
 export function exportRange(p = S.project): RenderRange {
   const e = p.exp, r: RenderRange = { tail: e.tail, rate: e.rate };
-  if (e.range === 'loop') { r.from = p.loopStart * BAR; r.to = (p.loopStart + p.loopLen) * BAR; }
-  else if (e.range === 'bars') { const a = Math.max(1, Math.round(e.from)), b = Math.max(a, Math.round(e.to)); r.from = (a - 1) * BAR; r.to = b * BAR; }
+  if (e.range === 'loop') { r.from = barStep(p, p.loopStart); r.to = barStep(p, p.loopStart + p.loopLen); }
+  else if (e.range === 'bars') { const a = Math.max(1, Math.round(e.from)), b = Math.max(a, Math.round(e.to)); r.from = barStep(p, a - 1); r.to = barStep(p, b); }
   return r;
 }
 /** Suffixe du nom de fichier : la plage exportée, pour ne pas confondre un extrait avec le morceau entier. */
@@ -104,6 +104,7 @@ export async function importMidiFile(f: File) {
     if (r.bpm && empty) { p.bpm = r.bpm; p.tempos = r.tempos; }
     // Projet vide : il prend aussi la signature du fichier (6/8, 3/4…), comme le tempo.
     if (r.sig && empty) { p.sig = r.sig.sig; p.den = r.sig.den; }
+    if (empty) { if (r.sigs.length) p.sigs = r.sigs; else delete p.sigs; }
     p.tracks.push(...r.tracks); S.selTrack = r.tracks[0].id; S.selClip = r.tracks[0].clips[0].id;
     commit(); toast(t('toast.midiImported', r.tracks.length));
   } catch { toast(t('toast.badMidi'), 'error'); }
