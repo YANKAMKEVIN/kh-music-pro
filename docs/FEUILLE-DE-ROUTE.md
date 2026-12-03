@@ -24,19 +24,19 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 
 ---
 
-## V21 · Mixage de pro — M — en cours
+## V21 · Mixage de pro — M — livrée (0.21.0, 03/12/2026)
 
-- [ ] Égaliseur paramétrique 8 bandes, courbe et analyseur en direct
-- [ ] Compresseur de bus (type « glue »)
-- [ ] Compresseur multibande
-- [ ] Gate / expandeur
-- [ ] Limiteur placé où l'on veut dans une chaîne
-- [ ] Utilitaire : gain, mono, inversion de phase, largeur
-- [ ] Groupes de pistes repliables et imbriqués, avec leur tranche
-- [ ] Dossiers et piles de pistes (sommation)
-- [ ] Couleurs de piste au choix
-- [ ] Faders VCA
-- [ ] Vumètres RMS et LUFS pendant la lecture
+- [x] Égaliseur paramétrique 8 bandes, courbe et analyseur en direct — fait en 0.21.0
+- [x] Compresseur de bus (type « glue ») — fait en 0.21.0
+- [x] Compresseur multibande — fait en 0.21.0
+- [x] Gate / expandeur — fait en 0.21.0
+- [x] Limiteur placé où l'on veut dans une chaîne — fait en 0.21.0
+- [x] Utilitaire : gain, mono, inversion de phase, largeur — fait en 0.21.0
+- [x] Groupes de pistes repliables et imbriqués, avec leur tranche — fait en 0.21.0
+- [ ] Dossiers et piles de pistes (sommation) — repoussé : les groupes repliables couvrent la sommation, mais il n'y a pas encore de piles de prises ni de piles d'instruments
+- [x] Couleurs de piste au choix — fait en 0.21.0
+- [ ] Faders VCA — repoussé : pas fait en 0.21.0, à reprendre dans une prochaine version
+- [x] Vumètres RMS et LUFS pendant la lecture — fait en 0.21.0
 
 ## V22 · Effets de studio — M — à faire
 
