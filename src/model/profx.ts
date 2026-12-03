@@ -9,6 +9,8 @@
  * Chaque réglage : [clé, minimum, maximum, pas, valeur par défaut], comme les autres effets (src/model/automation.ts).
  * Aucun import du reste du modèle : ce fichier est lu par automation.ts.
  */
+import { isStudioSwitch } from './studiofx';
+
 export type FxDef = [string, number, number, number, number][];
 
 /** Types de bande de l'égaliseur paramétrique, dans l'ordre des valeurs du réglage `t<n>`. */
@@ -46,7 +48,7 @@ export const PRO_FX: Record<string, FxDef> = {
 export const PRO_TYPES = Object.keys(PRO_FX);
 /** Réglages à valeurs entières (interrupteurs, listes) : ni courbe d'automation, ni curseur continu. */
 export const isSwitchParam = (type: string, k: string) =>
-  (type === 'peq' && /^[ot]\d$/.test(k)) || (type === 'util' && (k === 'mono' || k === 'phl' || k === 'phr'));
+  (type === 'peq' && /^[ot]\d$/.test(k)) || (type === 'util' && (k === 'mono' || k === 'phl' || k === 'phr')) || isStudioSwitch(type, k);
 
 /** Anticipation du limiteur (secondes) : le son est retardé d'autant pour que la réduction arrive avant la crête ; latence compensée. */
 export const LIMIT_LOOKAHEAD = 0.0015;

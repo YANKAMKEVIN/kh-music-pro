@@ -1,7 +1,7 @@
 /** Graphe de mixage, deuxième couche : chaînes d'effets des tranches, plugins et compensation de leur latence. */
 import { WamInstance, liveWams, wamKey } from './wam';
 import { AuInstance, AuInstrument, auBridge, createAuInstrument } from './au';
-import { Project, Track, fxAutomatable, parseInsKey, validOut } from '../types';
+import { MASTER_ID, Project, Track, allStrips, fxAutomatable, parseInsKey, validOut } from '../types';
 import { createPlugin, InsNode, isPlugin, liveInstOf, MixNodes, TrackNodes } from './mix-nodes';
 
 export abstract class MixChains extends MixNodes {
@@ -65,21 +65,36 @@ export abstract class MixChains extends MixNodes {
   protected compensate(p: Project) {
     // Groupes imbriqués (V21) : chaque bus aligne ce qui y entre sur le plus en retard de ses membres (`inLat`) ; le général fait
     // de même avec ce qui y sort. Le retard d'une tranche = arrivée attendue à sa sortie - (son entrée + sa propre latence).
+    // Envois vers un bus (V22) : le son envoyé part après la compensation de la piste, au moment où elle sort ; le bus attend
+    // aussi ces envois. Comme cela peut retarder tout le mixage, le calcul est repris jusqu'à ce qu'il ne bouge plus.
     const all = [...p.buses, ...p.tracks], lat = new Map<string, number>(), outOf = new Map<string, string>(), inLat = new Map<string, number>();
+    const busIds = new Set(p.buses.map(b => b.id)), senders = new Map<string, string[]>();
     for (const t of all) { const n = this.tracks.get(t.id); lat.set(t.id, n ? this.stripLatency(t, n) : 0); outOf.set(t.id, validOut(p, t)); }
+    for (const t of p.tracks) for (const sd of t.sends ?? []) if (busIds.has(sd.bus) && sd.bus !== outOf.get(t.id)) senders.set(sd.bus, [...senders.get(sd.bus) ?? [], t.id]);
+    let max = 0;
+    const leave = (id: string, seen: Set<string>): number => { const o = outOf.get(id)!; return o ? arrive(o, seen) : max; };
     const arrive = (id: string, seen = new Set<string>()): number => {
       if (inLat.has(id)) return inLat.get(id)!;
       if (seen.has(id)) return 0;
       seen.add(id);
       let m = 0;
       for (const t of all) if (outOf.get(t.id) === id) m = Math.max(m, arrive(t.id, seen) + (lat.get(t.id) ?? 0));
+      for (const s of senders.get(id) ?? []) m = Math.max(m, leave(s, seen));
       inLat.set(id, m); return m;
     };
-    let max = 0;
-    for (const t of all) if (!outOf.get(t.id)) max = Math.max(max, arrive(t.id) + (lat.get(t.id) ?? 0));
+    for (let pass = 0; pass < 6; pass++) {
+      inLat.clear();
+      let m = 0;
+      for (const t of all) if (!outOf.get(t.id)) m = Math.max(m, arrive(t.id) + (lat.get(t.id) ?? 0));
+      if (Math.abs(m - max) < 1e-9) break;
+      max = m;
+    }
+    inLat.clear();
     const put = (id: string, d: number) => { const n = this.tracks.get(id); if (n && Math.abs(n.pdc.delayTime.value - d) > 1e-7) n.pdc.delayTime.value = Math.max(0, Math.min(1, d)); };
     for (const t of all) { const o = outOf.get(t.id)!; put(t.id, (o ? arrive(o) : max) - arrive(t.id) - (lat.get(t.id) ?? 0)); }
-    this.pdcMax = max;
+    // Chaîne du général (V22) : sa latence retarde tout le mixage d'autant ; l'export la retire comme le reste.
+    const mn = this.tracks.get(MASTER_ID);
+    this.pdcMax = max + (p.mstrip && mn ? this.stripLatency(p.mstrip, mn) : 0);
   }
 
   /** Prévenu quand un plugin web a fini de se charger (ou a échoué). */
@@ -95,7 +110,7 @@ export abstract class MixChains extends MixNodes {
 
   async loadWams(p: Project): Promise<number> {
     let failed = 0;
-    for (const t of [...p.buses, ...p.tracks]) for (const i of t.inserts ?? []) {
+    for (const t of allStrips(p)) for (const i of t.inserts ?? []) {
       const node = this.tracks.get(t.id)?.ins.get(i.id);
       if (!isPlugin(i) || !i.on || !node) continue;
       try {

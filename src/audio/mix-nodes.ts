@@ -3,6 +3,7 @@ import { WamInstance, createWam } from './wam';
 import { AuInstrument, createAu } from './au';
 import { Insert, Project, stepDur as sd } from '../types';
 import { buildProFx, lufsTap, PRO_WORKLET } from './mix-pro';
+import { buildStudioFx, loopTrim } from './mix-studio';
 import { LoudnessMeter } from './dsp-math';
 
 /** Plugin d'une chaîne d'effets : web (WAM) ou, dans la version bureau native, Audio Unit. */
@@ -77,8 +78,8 @@ export const setLiveInstOf = (f: typeof liveInstOf) => { liveInstOf = f; };
 /** Construction des nœuds : général, bus d'effets, tranches, effets de la chaîne. Complétée par MixChains puis Mix (graph.ts). */
 export class MixNodes {
   tracks = new Map<string, TrackNodes>();
-  master: GainNode; mlp: BiquadFilterNode; mhp: BiquadFilterNode; limiter: DynamicsCompressorNode; analyser?: AnalyserNode;
-  revBus: GainNode; dlyBus: GainNode; delay: DelayNode; noise: AudioBuffer;
+  master: GainNode; mIn: GainNode; mlp: BiquadFilterNode; mhp: BiquadFilterNode; limiter: DynamicsCompressorNode; analyser?: AnalyserNode;
+  revBus: GainNode; dlyBus: GainNode; delay: DelayNode; delayLoop: DelayNode; noise: AudioBuffer;
   conv: ConvolverNode; fb: GainNode; revSize = 0;
   meq: BiquadFilterNode[]; wDirect: GainNode[]; wCross: GainNode[];
   /** Effets de performance (temps réel) : envois momentanés du général vers un écho et une réverb, bégaiement. */
@@ -103,7 +104,7 @@ export class MixNodes {
   onInst?: (trackId: string, ok: boolean) => void;
 
   constructor(public ctx: BaseAudioContext, public live: boolean) {
-    this.master = ctx.createGain();
+    this.master = ctx.createGain(); this.mIn = ctx.createGain();
     this.mlp = ctx.createBiquadFilter(); this.mlp.type = 'lowpass'; this.mlp.frequency.value = 20000; this.mlp.Q.value = 1.2;
     this.mhp = ctx.createBiquadFilter(); this.mhp.type = 'highpass'; this.mhp.frequency.value = 20; this.mhp.Q.value = 1.2;
     this.limiter = ctx.createDynamicsCompressor();
@@ -115,7 +116,8 @@ export class MixNodes {
     stereo.channelCount = 2; stereo.channelCountMode = 'explicit';
     this.wDirect = [ctx.createGain(), ctx.createGain()]; this.wCross = [ctx.createGain(), ctx.createGain()];
     for (const g of this.wCross) g.gain.value = 0;
-    this.master.connect(this.mlp).connect(this.mhp).connect(this.meq[0]).connect(this.meq[1]).connect(this.meq[2]).connect(stereo).connect(split);
+    // Chaîne d'effets du général (V22) entre `mIn` et le filtre : branchée par sync, en passage direct sinon.
+    this.master.connect(this.mIn).connect(this.mlp); this.mlp.connect(this.mhp).connect(this.meq[0]).connect(this.meq[1]).connect(this.meq[2]).connect(stereo).connect(split);
     for (const c of [0, 1]) { split.connect(this.wDirect[c], c).connect(merge, 0, c); split.connect(this.wCross[c], c).connect(merge, 0, 1 - c); }
     merge.connect(this.limiter).connect(ctx.destination);
     this.out = merge;
@@ -137,7 +139,9 @@ export class MixNodes {
     this.delay = ctx.createDelay(2);
     const fb = this.fb = ctx.createGain(); fb.gain.value = 0.38;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3500;
-    this.dlyBus.connect(this.delay).connect(lp); lp.connect(fb).connect(this.delay); lp.connect(this.master);
+    // Première répétition hors boucle, boucle raccourcie d'un bloc (V22) : les répétitions restent sur le temps, sans dériver.
+    this.delayLoop = ctx.createDelay(2); const dsum = ctx.createGain();
+    this.dlyBus.connect(this.delay).connect(dsum).connect(lp); lp.connect(fb).connect(this.delayLoop).connect(dsum); lp.connect(this.master);
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const n = this.noise.getChannelData(0);
@@ -145,9 +149,9 @@ export class MixNodes {
   }
 
   /** Rendu par groupes (export d'un gros projet) : le volume général sort directement, sans sa chaîne. */
-  stemOut() { this.master.disconnect(this.mlp); this.master.connect(this.ctx.destination); }
+  stemOut() { this.master.disconnect(this.mIn); this.master.connect(this.ctx.destination); }
   /** Branche une source à l'entrée de la chaîne du général (après son volume, déjà appliqué dans les groupes). */
-  masterChainIn(src: AudioNode) { src.connect(this.mlp); }
+  masterChainIn(src: AudioNode) { src.connect(this.mIn); }
 
   /** Suiveur d'enveloppe du sidechain (V19) : chargé une fois par contexte, à l'écoute comme pour chaque rendu d'export. */
   envReady = false;
@@ -194,9 +198,9 @@ process(i,o){const a=i[0],out=o[0],N=out[0].length;for(let k=0;k<N;k++){if(this.
     const c = this.ctx, input = c.createGain(), out = c.createGain();
     const lfo = (hz: number) => { const o = c.createOscillator(); o.frequency.value = hz; o.start(); return o; };
     if (type === 'delay') {
-      const d = c.createDelay(2), fb = c.createGain(), wet = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
-      input.connect(out); input.connect(d).connect(lp).connect(wet).connect(out); lp.connect(fb).connect(d);
-      return { in: input, out, set: (i, p, set) => { set(d.delayTime, Math.min(1.9, i.p.time * sd(p.bpm))); set(fb.gain, i.p.fb); set(wet.gain, i.p.mix); } };
+      const d = c.createDelay(2), loop = c.createDelay(2), sum = c.createGain(), fb = c.createGain(), wet = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+      input.connect(out); input.connect(d).connect(sum).connect(lp).connect(wet).connect(out); lp.connect(fb).connect(loop).connect(sum);
+      return { in: input, out, set: (i, p, set) => { const T = Math.min(1.9, i.p.time * sd(p.bpm)); set(d.delayTime, T); set(loop.delayTime, Math.max(0, T - loopTrim(c))); set(fb.gain, i.p.fb); set(wet.gain, i.p.mix); } };
     }
     if (type === 'reverb') {
       const conv = c.createConvolver(), wet = c.createGain(), dry = c.createGain(); let size = 0;
@@ -223,6 +227,8 @@ process(i,o){const a=i[0],out=o[0],N=out[0].length;for(let k=0;k<N;k++){if(this.
     if (type === 'gain') { input.connect(out); return { in: input, out, set: (i, _p, set) => { set(out.gain, Math.pow(10, i.p.gain / 20)); } }; }
     const pro = buildProFx(c, type, input, out, { live: this.live, ready: () => this.proReady, need: () => this.needPro() });
     if (pro) return { ...pro, set: (i, _p, set, auto) => pro.set(i, set, auto) };
+    const studio = buildStudioFx(c, type, input, out);
+    if (studio) return studio;
     const strip = this.buildStripFx(type, input, out);
     if (strip) return strip;
     input.connect(out); // plugin web : le son passe tel quel tant que le plugin n'est pas chargé

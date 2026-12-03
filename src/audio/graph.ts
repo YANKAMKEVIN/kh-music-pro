@@ -1,7 +1,7 @@
 /** Graphe de mixage : tranches (pistes et bus), effets, plugins, envois et général. Même code pour l'écoute et l'export. */
 import { liveWams, wamKey } from './wam';
 import { AuInstance, AuInstrument, auBridge, auFromNorm, createAuInstrument } from './au';
-import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MOD_CENTS, Project, Pt, Track, anySolo as soloOn, autoAt, busDepth, ctlAt, durAt, fxFromNorm, setFromNorm, setKey, soloOk, stepDur as sd, validOut } from '../types';
+import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MASTER_ID, MOD_CENTS, Project, Pt, Track, anySolo as soloOn, autoAt, busDepth, ctlAt, durAt, fxFromNorm, setFromNorm, setKey, soloOk, stepDur as sd, validOut } from '../types';
 import { CtlNodes, djFreqs, REST_Q, SWEEP_Q, TrackNodes, crushCurve, driveCurve } from './mix-nodes';
 import { autoKeysOf, MixChains } from './mix-chains';
 export * from './mix-nodes';
@@ -11,7 +11,7 @@ export * from './mix-chains';
 export class Mix extends MixChains {
   sync(p: Project) {
     this.set(this.master.gain, p.master);
-    this.set(this.delay.delayTime, Math.min(1.9, p.dlySteps * sd(p.bpm)));
+    this.set(this.delay.delayTime, Math.min(1.9, p.dlySteps * sd(p.bpm))); this.set(this.delayLoop.delayTime, Math.max(0, Math.min(1.9, p.dlySteps * sd(p.bpm)) - 128 / this.ctx.sampleRate));
     this.set(this.fb.gain, p.dlyFb);
     if (this.revSize !== p.revSize) { this.conv.buffer = this.impulse(p.revSize); this.revSize = p.revSize; }
     const [mlp, mhp] = djFreqs(p.filter);
@@ -81,14 +81,30 @@ export class Mix extends MixChains {
       if (!au?.dly?.length) this.set(n.dlySend.gain, t.dly);
     }
     this.syncRouting(p, anySolo);
+    this.syncMasterChain(p);
     this.lastProject = p;
     this.compensate(p);
-    for (const [id, n] of this.tracks) if (!p.tracks.some(t => t.id === id) && !busIds.has(id)) {
+    for (const [id, n] of this.tracks) if (id !== MASTER_ID && !p.tracks.some(t => t.id === id) && !busIds.has(id)) {
       n.pan.disconnect(); n.revSend.disconnect(); n.dlySend.disconnect(); n.pdc.disconnect(); n.pdc.connect(n.fader); this.tracks.delete(id);
       n.sc?.node.disconnect(); for (const e of n.sends.values()) e.g.disconnect(); this.dropInst(n);
       // Piste supprimée (ou autre projet ouvert) : ses plugins sont libérés (un Audio Unit a un fil natif à arrêter).
       for (const [iid, node] of n.ins) { node.out.disconnect(); node.wam?.audioNode.destroy?.(); liveWams.delete(wamKey(id, iid)); }
     }
+  }
+
+  /**
+   * Chaîne d'effets du général (V22) : entre le volume du général et son filtre, avant égaliseur, largeur et limiteur. Créée au
+   * premier effet ajouté ; vidée, elle laisse passer le son tel quel. Ses effets ne sont pas automatisables (pas de piste où dessiner).
+   */
+  private syncMasterChain(p: Project) {
+    let n = this.tracks.get(MASTER_ID);
+    if (!n) {
+      if (!p.mstrip?.inserts.length) return;
+      n = this.makeTrack(); this.tracks.set(MASTER_ID, n);
+      n.insOut.disconnect(); n.insOut.connect(this.mlp);
+      this.mIn.disconnect(); this.mIn.connect(n.insIn);
+    }
+    this.syncInserts(p.mstrip ?? ({ id: MASTER_ID, inserts: [] } as unknown as Track), n, p);
   }
 
   /**

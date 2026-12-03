@@ -7,13 +7,14 @@ import { engine } from '../audio/engine';
 import { autoKeysOf } from '../audio/graph';
 import { t } from '../i18n';
 import { S, commit } from '../store';
-import { FX, Insert, PRO_TYPES, STRIP_FX, Track, isStripFx } from '../types';
+import { FX, Insert, MASTER_ID, PRO_TYPES, STRIP_FX, STUDIO_TYPES, Track, allStrips, isStripFx, masterStrip } from '../types';
 import { h, slider, toast } from './dom';
 import { isPro, proBody, restorePeqFocus, updateRackLive } from './rack-pro';
+import { isStudio, studioBody } from './rack-studio';
 
 const dlg = () => document.getElementById('fx') as HTMLDialogElement;
 let current = '';
-const find = (): Track | undefined => [...S.project.tracks, ...S.project.buses].find(x => x.id === current);
+const find = (): Track | undefined => allStrips(S.project).find(x => x.id === current);
 
 const dB = (v: number) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
 const fmt = (type: string, key: string, v: number) =>
@@ -128,7 +129,7 @@ function card(tr: Track, ins: Insert, i: number) {
   grip.onpointerdown = e => dragCard(e, tr, ins);
   const btn = (act: string, label: string, tip: string, fn: () => void, off = false) => h('button', { class: 'mini', data: { act }, title: tip, 'aria-label': `${tip} – ${name}`, disabled: off, onclick: fn }, label);
   // Effets de studio (V21) : leur propre présentation (courbe de l'égaliseur, interrupteurs, réductions de gain).
-  const body = isPro(ins.type) ? proBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
+  const body = isPro(ins.type) ? proBody(tr, ins) : isStudio(ins.type) ? studioBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
   if (ins.type === 'wam') {
     // L'interface du plugin est fournie par le plugin lui-même, dès qu'il est chargé.
     const inst = liveWams.get(wamKey(tr.id, ins.id));
@@ -195,9 +196,11 @@ function render() {
   const was = d.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.act : undefined;
   const macs = auList();
   const add = h('select', { 'aria-label': t('fx.add'), data: { role: 'fxadd' } }, h('option', { value: '' }, '＋ ' + t('fx.add') + '…'),
-    ...Object.keys(FX).filter(k => k !== 'wam' && !isStripFx(k) && !isPro(k)).map(k => h('option', { value: k }, t('fxn.' + k))),
+    ...Object.keys(FX).filter(k => k !== 'wam' && !isStripFx(k) && !isPro(k) && !isStudio(k)).map(k => h('option', { value: k }, t('fxn.' + k))),
     // Effets de studio (V21) : égaliseur 8 bandes, compresseurs, porte, limiteur, utilitaire.
     h('optgroup', { label: t('fx.proGroup'), data: { role: 'profx' } }, ...PRO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
+    // Couleurs et espaces (V22) : saturation et amplis, réverbération à convolution, échos à bande et ping-pong, ensemble, flanger.
+    h('optgroup', { label: t('fx.studioGroup'), data: { role: 'studiofx' } }, ...STUDIO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
     // Étages de tranche : un de chaque au plus (ceux déjà présents sont grisés).
     h('optgroup', { label: t('fx.stripGroup'), data: { role: 'stripfx' } }, ...STRIP_FX.map(k => h('option', { value: k, disabled: tr.inserts.some(i => i.type === k) }, t('fxn.' + k)))),
     h('optgroup', { label: t('fx.wam') }, h('option', { value: 'wam:wam/kh-tape/index.js' }, 'KH Tape Echo'), h('option', { value: 'wam:?' }, t('wam.url'))),
@@ -209,8 +212,9 @@ function render() {
     else if (v.startsWith('wam:')) addWam(tr.id, v === 'wam:?' ? null : v.slice(4), v === 'wam:?' ? undefined : 'KH Tape Echo'); else if (v) addInsert(tr.id, v);
   };
   d.replaceChildren(
-    h('h2', {}, icon('fx', 22), `${t('fx.title')} — ${tr.name}`),
-    modeBar(tr),
+    h('h2', {}, icon('fx', 22), `${t('fx.title')} — ${tr.id === MASTER_ID ? t('mix.master') : tr.name}`),
+    // Chaîne du général (V22) : pas de tranche fixe à convertir, une phrase d'explication à la place.
+    tr.id === MASTER_ID ? h('p', { class: 'tip', data: { role: 'masterfx' } }, t('mfx.help')) : modeBar(tr),
     tr.inserts.length ? h('div', { class: 'fxlist' }, ...tr.inserts.map((ins, i) => card(tr, ins, i))) : h('p', { class: 'tip', data: { empty: '1' } }, t('fx.none')),
     h('div', { class: 'fxfoot' }, add, h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close')))));
   const swap: Record<string, string> = { chainconv: 'chainback', chainall: 'chainback', chainback: 'chainconv' };
@@ -224,6 +228,7 @@ function render() {
 
 /** Ouvre la chaîne d'effets d'une tranche (piste ou bus). */
 export function showRack(trackId: string) {
+  if (trackId === MASTER_ID) masterStrip(S.project);   // la chaîne du général se crée à sa première ouverture
   current = trackId; render();
   const d = dlg();
   // L'événement de fermeture arrive en différé : s'il suit une réouverture immédiate, la fenêtre est de nouveau ouverte, on l'ignore.
@@ -238,7 +243,7 @@ export function showRack(trackId: string) {
 /** À appeler quand le projet change : met à jour la fenêtre si elle est ouverte. */
 export function refreshRack() { if (dlg().open && current) render(); }
 engine.mix.onWam = (tid, iid, ok) => {
-  const au = [...S.project.tracks, ...S.project.buses].find(x => x.id === tid)?.inserts.find(i => i.id === iid)?.type === 'au';
+  const au = allStrips(S.project).find(x => x.id === tid)?.inserts.find(i => i.id === iid)?.type === 'au';
   if (!ok) toast(t(au ? 'au.failed' : 'wam.failed'), 'error');
   refreshRack();
 };

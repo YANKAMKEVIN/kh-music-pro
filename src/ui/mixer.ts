@@ -9,6 +9,7 @@ import { icon, typeIcon } from './icons';
 import { showRack } from './rack';
 import { loudBox, meter, updateLevels, updateLoudness } from './meters';
 import { db, h, pct, resettable, slider } from './dom';
+import { masterTools } from './master';
 
 /** Valeurs d'origine d'une tranche et du général : là où reviennent les curseurs sur un double-clic. */
 let dTrack: Track | undefined, dProj: Project | undefined;
@@ -175,7 +176,7 @@ let lastResult = '';
 
 export function renderMixer(): HTMLElement {
   const p = S.project;
-  const target = h('select', { 'aria-label': t('mix.target'), title: t('mix.targetTip'), data: { role: 'target' } }, ...[0, -14, -9, -23].map(v => h('option', { value: String(v), selected: p.target === v }, t('mix.target' + v))));
+  const target = h('select', { 'aria-label': t('mix.target'), title: t('mix.targetTip'), data: { role: 'target' } }, ...[0, -14, -16, -11, -9, -23].map(v => h('option', { value: String(v), selected: p.target === v }, t('mix.target' + v))));
   target.onchange = () => { p.target = +target.value; commit(); };
   const result = h('span', { class: 'lufs', role: 'status' }, lastResult);
   const m = fader(t('mix.master'), p.master, v => p.master = v, defProj().master), DP = defProj();
@@ -192,18 +193,21 @@ export function renderMixer(): HTMLElement {
     ...p.buses.filter(b => !isGroup(b)).map((b, i) => strip(b, i, true)),
     h('div', { class: 'strip master', style: '--c:#fff' },
       h('div', { class: 'sname' }, icon('speaker'), ' ' + t('mix.master')),
+      masterTools(),
       h('div', { class: 'sbody' },
         h('div', { class: 'scol' },
-          h('span', { class: 'sect' }, t('mix.reverb')),
-          slider(t('mix.revSize'), 0.4, 6, 0.1, p.revSize, v => p.revSize = v, v => v.toFixed(1) + ' s', '', false, DP.revSize),
-          h('span', { class: 'sect' }, t('mix.echo')),
-          slider(t('mix.dlyTime'), 1, 8, 1, p.dlySteps, v => p.dlySteps = v, v => v + '/16', '', false, DP.dlySteps),
-          slider(t('mix.dlyFb'), 0, 0.85, 0.01, p.dlyFb, v => p.dlyFb = v, pct, '', false, DP.dlyFb),
-          h('span', { class: 'sect' }, t('mix.eq')),
-          slider(t('mix.high'), -12, 12, 0.5, p.mHigh, v => p.mHigh = v, db, '', false, DP.mHigh),
-          slider(t('mix.mid'), -12, 12, 0.5, p.mMid, v => p.mMid = v, db, '', false, DP.mMid),
-          slider(t('mix.low'), -12, 12, 0.5, p.mLow, v => p.mLow = v, db, '', false, DP.mLow),
-          slider(t('mix.width'), 0, 2, 0.01, p.width, v => p.width = Math.abs(v - 1) < 0.04 ? 1 : v, pct, '', false, DP.width),
+          // Mêmes sections repliables que les tranches (V22) : replier les effets ou l'égaliseur raccourcit aussi le général.
+          sect('fx', false,
+            h('span', { class: 'sect' }, t('mix.reverb')),
+            slider(t('mix.revSize'), 0.4, 6, 0.1, p.revSize, v => p.revSize = v, v => v.toFixed(1) + ' s', '', false, DP.revSize),
+            h('span', { class: 'sect' }, t('mix.echo')),
+            slider(t('mix.dlyTime'), 1, 8, 1, p.dlySteps, v => p.dlySteps = v, v => v + '/16', '', false, DP.dlySteps),
+            slider(t('mix.dlyFb'), 0, 0.85, 0.01, p.dlyFb, v => p.dlyFb = v, pct, '', false, DP.dlyFb)),
+          sect('eq', !!(p.mHigh || p.mMid || p.mLow || p.width !== 1),
+            slider(t('mix.high'), -12, 12, 0.5, p.mHigh, v => p.mHigh = v, db, '', false, DP.mHigh),
+            slider(t('mix.mid'), -12, 12, 0.5, p.mMid, v => p.mMid = v, db, '', false, DP.mMid),
+            slider(t('mix.low'), -12, 12, 0.5, p.mLow, v => p.mLow = v, db, '', false, DP.mLow),
+            slider(t('mix.width'), 0, 2, 0.01, p.width, v => p.width = Math.abs(v - 1) < 0.04 ? 1 : v, pct, '', false, DP.width)),
           loudBox(p.target),
           h('span', { class: 'sect' }, t('mix.export')), target,
           h('button', { class: 'mini', data: { act: 'analyze' }, title: t('mix.analyzeTip'), onclick: async () => { lastResult = await analyzeMix(); result.textContent = lastResult; } }, icon('bars', 15), ' ' + t('mix.analyze')), result),

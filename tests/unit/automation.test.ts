@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO, CTL_REST, FX, SET_AUTO, autoAt, autoMeta, ctlAt, fxAutomatable, fxCount, fxFromNorm, fxToNorm, insKey, isStripFx,
+  AUTO, CTL_REST, FX, SET_AUTO, autoAt, autoMeta, ctlAt, fxAutomatable, fxCount, fxFromNorm, fxToNorm, insKey, isStepTime, isStripFx,
   newInsert, newTrack, parseInsKey, parseSetKey, setAutoKeys, setFromNorm, setKey, setToNorm, synthAt,
 } from '../../src/types';
 
@@ -40,7 +40,7 @@ describe('réglages d\'effets normalisés', () => {
         const x = fxFromNorm(type, k, v);
         expect(x).toBeGreaterThanOrEqual(min - 1e-9);
         expect(x).toBeLessThanOrEqual(max + 1e-9);
-        if (!(type === 'delay' && k === 'time')) expect(fxToNorm(type, k, x)).toBeCloseTo(v, 6);
+        if (!isStepTime(type, k)) expect(fxToNorm(type, k, x)).toBeCloseTo(v, 6);
       }
     }
   });
