@@ -111,3 +111,11 @@ export function synthAt(tr: Track, s: number): SynthParams {
 export const autoMeta = (k: string): { min: number; def: number } => AUTO[k as AutoParam] ?? { min: 0, def: 0.5 };
 
 export const newInsert = (type: string): Insert => ({ id: uid(), type, on: true, p: Object.fromEntries((FX[type] ?? []).map(([k, , , , d]) => [k, d])) });
+
+/** Valeur d'une enveloppe de clip (V27) au pas `x` : interpolée entre ses points, constante avant le premier et après le dernier. */
+export function clipEnvAt(env: Pt[], x: number): number {
+  if (!env.length) return 1;
+  if (x <= env[0].s) return env[0].v;
+  for (let i = 1; i < env.length; i++) if (x <= env[i].s) { const a = env[i - 1], b = env[i]; return b.s > a.s ? a.v + (b.v - a.v) * (x - a.s) / (b.s - a.s) : b.v; }
+  return env[env.length - 1].v;
+}

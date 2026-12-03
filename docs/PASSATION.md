@@ -1291,3 +1291,33 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 279 tests unitaires (dont 22 dans `tests/unit/band.test.ts` et 4 dans `tests/unit/icons.test.ts`).
 - 9 cas de QA : AC01-AC08 (grille, solfège, reconnaissance, trois musiciens, rejouer et autre version, piste d'accords dans l'arrangement, rechargement, chaque style rendu sans silence ni valeur invalide), V26L (trois langues, 44 px au doigt) ; PO05 vérifie « Vers la piste d'accords ».
 - **Non vérifié** : écoute à l'oreille du jeu des musiciens, icône dans le Dock d'un vrai Mac, Windows.
+
+## 30. V27 — Voix et audio fin (version 0.27.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Algorithme d'étirement** (`src/audio/stretch.ts`) : `StretchAlgo = 'beats' | 'tonal' | 'complex'`. `beats` découpe aux attaques (`onsets`) et ne transpose pas ; `tonal` = WSOLA à grains de 60 ms sans traitement des attaques ; `complex` = l'ancien réglage. `Clip.algo?` (absent = complex).
+- **Repères de warp** (`src/audio/warp.ts`) : `Clip.marks?: WarpMark[]` (`t` en secondes du son, `b` en pas au tempo d'origine). `markedBuffer()` étire le son morceau par morceau entre les repères (fondus de 5 ms) ; `warpedBy()` le cale ensuite sur le tempo joué. Résultats gardés en mémoire (24 au plus). Actions dans `src/actions/voice.ts` : `addWarpMark` (calé sur une attaque à moins de 30 ms), `moveWarpMark`, `removeWarpMark`, `marksOnTransients(quantize)`, `clearWarpMarks`.
+- **Enveloppe de clip** : `Clip.env?: Pt[]` (pas depuis le début du clip, 0 à 1), appliquée par un gain dans `schedule.ts` (`clipEnvAt`) ; les morceaux de comping décalent l'enveloppe.
+- **Notes de la voix** (`src/audio/flex.ts`) : `pitchCurve()` (fenêtre 1024 pour trouver les notes, 640 pour le rendu), `findNotes()`, `renderFlex()` (resynthèse en grains `regrain` de `tune.ts`, puis durée de chaque note par l'étirement tonal). `Clip.flex = { src, notes }` : `src` est le son enregistré, jamais modifié ; `bufferId` pointe sur le son retouché.
+- **Consolider** (`consolidate()`) : rendu hors-ligne de la sélection (`stem`), piste audio sans ses effets (ils s'appliquent ensuite), instrument avec ses effets avant le fader sur une nouvelle piste « Nom (audio) ».
+- **Effets de voix** (`src/audio/mix-studio.ts`, groupe `VOICE_FX`) : vocodeur à 16 bandes ; transformateur de voix sur le processeur `kh-shift` (lecture à vitesse r, retours de 20 ms calés par corrélation et fondus en 10 ms, latence 30 ms) ; dé-esseur à deux bandes de Linkwitz-Riley et processeur `kh-dess` (suivi du niveau de la bande aiguë, baisse plafonnée). Les deux processeurs sont dans `PRO_WORKLET` ; `needsPro()` les charge avant un rendu.
+- **Interface** : `src/ui/editor/audio-fine.ts` (onglets `fine.tab`, vues Warp, Enveloppe, Notes de la voix), bouton « Consolider » dans `clipTools` et le menu d'un clip.
+
+### Corrections en passant
+
+- Le Q des passe-bas et passe-haut de Web Audio est en décibels : la séparation du dé-esseur utilise −3 dB (Butterworth), sinon les deux bandes se recombinaient avec une bosse de 5 dB.
+- Compresseur « glue » : le son direct est retardé de 6 ms comme le son compressé (anticipation de Web Audio) ; avec un dosage sous 100 %, les deux se recombinaient en filtre en peigne.
+- Le premier transformateur de voix (deux lignes à retard en dents de scie) annulait certaines notes (deux grains en opposition de phase, par exemple un la 220 Hz monté d'une octave) : remplacé par `kh-shift`.
+
+### Limites connues
+
+- Les notes de la voix demandent un son à une seule voix ; la retouche recalcule le son entier (un instant sur une longue prise).
+- Le vocodeur prend son porteur intégré (pas encore un instrument du projet en side-chain).
+
+### Vérifications
+
+- 292 tests unitaires (dont 13 dans `tests/unit/voice.test.ts`).
+- 14 cas de QA : VF01-VF04 (menu Voix, vocodeur, transformateur, dé-esseur mesurés au rendu), WM01-WM04 (onglets au clavier, algorithme, « Caler les attaques » au rendu, repères à la souris, au clavier et au double clic, enregistrement), EV01-EV02 (enveloppe), FN01-FN02 (notes trouvées, justesse recalée et mesurée, glisser d'un demi-ton, vibrato, durée), CN01-CN02 (consolider audio et instrument), V27L (trois langues, au doigt sur téléphone).
+- **Non vérifié** : écoute à l'oreille sur une vraie voix (naturel de la retouche, du vocodeur et du transformateur), Windows.
+

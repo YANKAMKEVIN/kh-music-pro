@@ -8,7 +8,7 @@ import { detectPitch } from './pitch';
 /** @param amount 0..1 (1 = note exacte)  @param inScale dit si une note MIDI appartient à la gamme visée */
 export function tuneBuffer(buf: AudioBuffer, amount: number, inScale: (midi: number) => boolean): { out: AudioBuffer; voiced: number; meanCents: number } {
   const sr = buf.sampleRate, n = buf.length, ref = buf.getChannelData(0);
-  const hs = Math.round(sr * 0.015), win = hs * 2, tol = Math.round(sr * 0.01), frames = Math.ceil(n / hs) + 1, half = 1024;
+  const hs = Math.round(sr * 0.015), frames = Math.ceil(n / hs) + 1, half = 1024;
   // 1. Hauteur de chaque instant, et rapport de lecture qui le ramène sur la gamme.
   const ratio = new Float32Array(frames).fill(1); let voiced = 0, sum = 0;
   const frame = new Float32Array(half * 2);
@@ -26,7 +26,16 @@ export function tuneBuffer(buf: AudioBuffer, amount: number, inScale: (midi: num
   // Lissage : la correction glisse d'une note à l'autre au lieu de sauter.
   for (let k = 1; k < frames; k++) ratio[k] = ratio[k - 1] * 0.45 + ratio[k] * 0.55;
 
-  // 2. Resynthèse par grains qui se recouvrent.
+  const out = regrain(buf, ratio, hs);
+  return { out, voiced: voiced / frames, meanCents: voiced ? sum / voiced : 0 };
+}
+
+/**
+ * Resynthèse par grains qui se recouvrent (V27 : partagée avec les notes de la voix) : la trame `k` (pas de `hs` échantillons)
+ * est lue `ratio[k]` fois plus vite, donc plus aiguë d'autant, sans changer la durée. Chaque grain est recalé sur le précédent.
+ */
+export function regrain(buf: AudioBuffer, ratio: Float32Array, hs: number): AudioBuffer {
+  const sr = buf.sampleRate, n = buf.length, ref = buf.getChannelData(0), win = hs * 2, tol = Math.round(sr * 0.01);
   const w = new Float32Array(win);
   for (let i = 0; i < win; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / win);
   const out = new AudioBuffer({ length: n, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
@@ -48,5 +57,5 @@ export function tuneBuffer(buf: AudioBuffer, amount: number, inScale: (midi: num
     prev = start; prevR = r;
   }
   dst.forEach((d, c) => out.getChannelData(c).set(d.subarray(0, n)));
-  return { out, voiced: voiced / frames, meanCents: voiced ? sum / voiced : 0 };
+  return out;
 }

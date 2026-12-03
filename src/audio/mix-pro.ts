@@ -50,7 +50,31 @@ for(let k=0;k<N;k++){const v=d[k],av=Math.abs(v);if(av>this.pk)this.pk=av;
 const u=A[0]*v+A[1]*s[0]+A[2]*s[1]-A[3]*s[2]-A[4]*s[3];s[1]=s[0];s[0]=v;s[3]=s[2];s[2]=u;
 const w=B[0]*u+B[1]*s[4]+B[2]*s[5]-B[3]*s[6]-B[4]*s[7];s[5]=s[4];s[4]=u;s[7]=s[6];s[6]=w;e+=w*w}this.e[c]+=e}
 this.n+=N;if(this.n>=this.B){this.port.postMessage({p:(this.e[0]+this.e[1])/this.n,pk:this.pk});this.e=[0,0];this.n=0;this.pk=0}return true}}
-registerProcessor('kh-lufs',KhLufs);`;
+registerProcessor('kh-lufs',KhLufs);
+class KhShift extends AudioWorkletProcessor{
+static get parameterDescriptors(){return[{name:'ratio',defaultValue:1,minValue:0.25,maxValue:4,automationRate:'k-rate'}]}
+constructor(){super();const sr=sampleRate;this.N=32768;this.M=32767;this.b=[new Float32Array(32768),new Float32Array(32768)];this.w=0;
+this.C=Math.round(sr*0.03);this.J=Math.round(sr*0.02);this.X=Math.round(sr*0.01);this.S=Math.round(sr*0.0125);this.rp=-this.C;this.op=0;this.f=0;this.K=128}
+rd(ch,p){const i=Math.floor(p),a=p-i,b=this.b[ch],M=this.M;return b[i&M]*(1-a)+b[(i+1)&M]*a}
+seek(to,r){const b=this.b[0],M=this.M,K=this.K,st=2*r,ref=new Float32Array(K);for(let k=0;k<K;k++)ref[k]=this.rd(0,this.rp+k*st);
+let best=to,bv=-1e9;const o=new Int32Array(K);for(let k=0;k<K;k++)o[k]=Math.round(k*st);
+for(let d=-this.S;d<=this.S;d++){const base=Math.floor(to)+d;let s=0,e=1e-9;for(let k=0;k<K;k++){const v=b[(base+o[k])&M];s+=v*ref[k];e+=v*v}const q=s/Math.sqrt(e);if(q>bv){bv=q;best=base+(to-Math.floor(to))}}
+return best}
+process(i,o,P){const x=i[0]||[],y=o[0],N=y[0].length,r=P.ratio[0],M=this.M,nc=x.length>1?2:1;
+for(let k=0;k<N;k++){const w=this.w&M;this.b[0][w]=x[0]?x[0][k]:0;this.b[1][w]=x[nc-1]?x[nc-1][k]:0;this.w++;
+for(let c=0;c<2;c++){let v=this.rd(c,this.rp);if(this.f>0){const a=1-this.f/this.X;v=v*(1-a)+this.rd(c,this.op)*a}y[c%y.length][k]=v}
+this.rp+=r;if(this.f>0){this.op+=r;if(--this.f===0)this.rp=this.op}
+else{const lag=this.w-this.rp;if(lag<this.C-this.J/2&&r>1){this.op=this.seek(this.rp-this.J,r);this.f=this.X}else if(lag>this.C+this.J/2&&r<1){this.op=this.seek(this.rp+this.J,r);this.f=this.X}}}
+return true}}
+registerProcessor('kh-shift',KhShift);
+class KhDess extends AudioWorkletProcessor{
+static get parameterDescriptors(){return[{name:'thr',defaultValue:-30,automationRate:'k-rate'},{name:'range',defaultValue:10,automationRate:'k-rate'}]}
+constructor(){super();this.e=0;this.a=1-Math.exp(-1/(sampleRate*0.0015));this.r=1-Math.exp(-1/(sampleRate*0.06))}
+process(i,o,P){const x=i[0]||[],y=o[0][0],N=y.length,th=P.thr[0],rg=P.range[0];
+for(let k=0;k<N;k++){let v=0;for(let c=0;c<x.length;c++){const s=x[c][k]*x[c][k];if(s>v)v=s}
+this.e+=(v-this.e)*(v>this.e?this.a:this.r);const db=10*Math.log10(this.e+1e-12)+3;const gr=Math.min(rg,Math.max(0,(db-th)*0.75));y[k]=Math.pow(10,-gr/20)}
+return true}}
+registerProcessor('kh-dess',KhDess);`;
 
 const toDb = (g: number) => (g > 1e-6 ? 20 * Math.log10(g) : -120);
 
@@ -58,9 +82,9 @@ const toDb = (g: number) => (g > 1e-6 ? 20 * Math.log10(g) : -120);
 export function buildProFx(c: BaseAudioContext, type: string, input: GainNode, out: GainNode, env: ProEnv): ProNode | null {
   if (type === 'peq') return peq(c, input, out, env);
   if (type === 'glue') {
-    const cp = c.createDynamicsCompressor(), mk = c.createGain(), wet = c.createGain(), dry = c.createGain();
-    cp.knee.value = 6;
-    input.connect(dry).connect(out); input.connect(cp).connect(mk).connect(wet).connect(out);
+    const cp = c.createDynamicsCompressor(), mk = c.createGain(), wet = c.createGain(), dry = c.createGain(), dd = c.createDelay(0.05);
+    cp.knee.value = 6; dd.delayTime.value = 0.006;   // le compresseur retarde de 6 ms (anticipation) : le son direct aussi, sinon filtre en peigne
+    input.connect(dd).connect(dry).connect(out); input.connect(cp).connect(mk).connect(wet).connect(out);
     return { in: input, out, gr: () => [cp.reduction], set: (i, set) => {
       set(cp.threshold, i.p.thr); set(cp.ratio, i.p.ratio); set(cp.attack, i.p.att / 1000); set(cp.release, i.p.rel / 1000);
       set(mk.gain, Math.pow(10, i.p.makeup / 20) / autoMakeup(i.p.thr, 6, i.p.ratio)); set(wet.gain, i.p.mix); set(dry.gain, 1 - i.p.mix);

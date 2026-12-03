@@ -4,8 +4,9 @@
  * calculées à graine fixe, oscillateurs démarrés à la création).
  */
 import { buffers } from '../store';
-import { Insert, Project, stepDur } from '../types';
+import { Insert, Project, VOC_CHORDS, VOC_IV, stepDur } from '../types';
 import { SHAPE_RANGE, ampComp, ampCurve, ampModel, irName, makeIr } from './studio-dsp';
+import type { ProEnv } from './mix-pro';
 
 type Set = (prm: AudioParam, v: number) => void;
 export interface StudioNode { in: GainNode; out: GainNode; set(i: Insert, p: Project, set: Set, auto?: globalThis.Set<string>): void }
@@ -44,7 +45,7 @@ function lfo(c: BaseAudioContext, hz: number, phase = 0, type: OscillatorType = 
 }
 
 /** Construit un effet de studio V22, ou null si le type n'en est pas un. */
-export function buildStudioFx(c: BaseAudioContext, type: string, input: GainNode, out: GainNode): StudioNode | null {
+export function buildStudioFx(c: BaseAudioContext, type: string, input: GainNode, out: GainNode, env?: ProEnv): StudioNode | null {
   switch (type) {
     case 'amp': return amp(c, input, out);
     case 'convo': return convo(c, input, out);
@@ -52,6 +53,9 @@ export function buildStudioFx(c: BaseAudioContext, type: string, input: GainNode
     case 'pingpong': return pingpong(c, input, out);
     case 'ensemble': return ensemble(c, input, out);
     case 'flanger': return flanger(c, input, out);
+    case 'vocoder': return vocoder(c, input, out);
+    case 'voice': return voice(c, input, out, env);
+    case 'deess': return deess(c, input, out, env);
   }
   return null;
 }
@@ -179,3 +183,99 @@ function flanger(c: BaseAudioContext, input: GainNode, out: GainNode): StudioNod
     set(wet.gain, i.p.mix); set(dry.gain, 1 - i.p.mix * 0.5);
   } };
 }
+
+// ---------- Voix (V27) ----------
+/** Bandes du vocodeur : 16 bandes réparties en octaves de 120 Hz à 8 kHz. */
+export const VOC_BANDS = Array.from({ length: 16 }, (_, k) => 120 * Math.pow(8000 / 120, k / 15));
+/** Redresseur pleine onde (valeur absolue), pour suivre l'enveloppe d'une bande. */
+const absCurve = (() => { const n = 2049, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = Math.abs((i / (n - 1)) * 2 - 1); return a; })();
+
+/**
+ * Vocodeur : la voix (modulateur) est découpée en 16 bandes ; l'enveloppe de chaque bande (redressée puis lissée selon la
+ * réactivité) règle le volume de la même bande d'un porteur intégré : un accord de scies (note et accord réglables) et un
+ * souffle pour les consonnes. Le porteur tourne en continu ; il ne s'entend que quand la voix chante.
+ */
+function vocoder(c: BaseAudioContext, input: GainNode, out: GainNode): StudioNode {
+  const wet = c.createGain(), dry = c.createGain(), car = c.createGain(), noise = c.createBufferSource(), ng = c.createGain(), mono = c.createGain();
+  mono.channelCount = 1; mono.channelCountMode = 'explicit';
+  const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0);
+  let seed = 0x9e3779b9; for (let i = 0; i < nd.length; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; nd[i] = seed / 2147483648 - 1; }
+  noise.buffer = nb; noise.loop = true; noise.start(); noise.connect(ng).connect(car);
+  input.connect(dry).connect(out); input.connect(mono); wet.connect(out);
+  const oscs = Array.from({ length: 4 }, () => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.start(); o.connect(g).connect(car); return { o, g }; });
+  const tilt = c.createBiquadFilter(); tilt.type = 'highshelf'; tilt.frequency.value = 2500;
+  const bands = VOC_BANDS.map(f => {
+    const q = 6, mb = c.createBiquadFilter(), rect = c.createWaveShaper(), sm = c.createBiquadFilter(), cb = c.createBiquadFilter(), vca = c.createGain();
+    mb.type = 'bandpass'; mb.frequency.value = f; mb.Q.value = q; cb.type = 'bandpass'; cb.frequency.value = f; cb.Q.value = q;
+    rect.curve = absCurve; sm.type = 'lowpass'; vca.gain.value = 0;
+    mono.connect(mb).connect(rect).connect(sm).connect(vca.gain);
+    car.connect(cb).connect(vca).connect(tilt);
+    return { sm };
+  });
+  tilt.connect(wet);
+  return { in: input, out, set: (i, _p, set) => {
+    const iv = VOC_IV[VOC_CHORDS[Math.round(i.p.chord)] ?? 'major'], base = 440 * Math.pow(2, (i.p.note - 69) / 12);
+    oscs.forEach((v, k) => { set(v.o.frequency, base * Math.pow(2, (iv[k] ?? 0) / 12)); set(v.g.gain, k < iv.length ? 0.5 / iv.length : 0); });
+    set(ng.gain, i.p.noise * 0.6);
+    for (const b of bands) set(b.sm.frequency, 1000 / Math.max(5, i.p.react));   // réactivité en ms → fréquence du lissage
+    set(tilt.gain, (i.p.tone - 0.5) * 18);
+    set(wet.gain, i.p.mix * 9); set(dry.gain, 1 - i.p.mix);   // gain de sortie : les bandes étroites perdent beaucoup de niveau
+  } };
+}
+
+/**
+ * Transformateur de voix. Hauteur : un processeur lit la voix plus vite ou plus lentement qu'elle n'arrive (elle monte ou
+ * descend) et revient régulièrement en arrière ou en avant pour garder la même durée ; chaque retour est calé sur l'endroit où
+ * la forme d'onde ressemble le plus à celle qui sort (corrélation), puis fondu en 10 ms : pas de battement ni de trou.
+ * Timbre : plus sombre ou plus clair. Robot : modulation en anneau à 60 Hz. Tant que le processeur n'est pas chargé, la voix
+ * passe sans changer de hauteur.
+ */
+function voice(c: BaseAudioContext, input: GainNode, out: GainNode, env?: ProEnv): StudioNode {
+  const wet = c.createGain(), dry = c.createGain(), shifted = c.createGain(), straight = c.createGain(), sum = c.createGain();
+  const lo = c.createBiquadFilter(), hi = c.createBiquadFilter(), ring = c.createGain(), ringOsc = c.createOscillator(), plain = c.createGain(), robot = c.createGain();
+  lo.type = 'lowshelf'; lo.frequency.value = 400; hi.type = 'highshelf'; hi.frequency.value = 2500;
+  input.connect(dry).connect(out); input.connect(straight).connect(sum); shifted.connect(sum); sum.connect(lo).connect(hi);
+  ringOsc.frequency.value = 60; ringOsc.start(); ring.gain.value = 0; ringOsc.connect(ring.gain);
+  hi.connect(plain).connect(wet); hi.connect(ring).connect(robot).connect(wet); wet.connect(out);
+  let node: AudioWorkletNode | undefined;
+  return { in: input, out, set: (i, _p, set) => {
+    const r = Math.pow(2, (i.p.pitch + i.p.fine / 100) / 12), still = Math.abs(r - 1) < 1e-4;
+    if (!still && !node) {
+      if (env?.ready()) { node = new AudioWorkletNode(c, 'kh-shift', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); input.connect(node).connect(shifted); }
+      else env?.need();
+    }
+    if (node) set(node.parameters.get('ratio')!, r);
+    const on = !still && !!node;
+    set(shifted.gain, on ? 1 : 0); set(straight.gain, on ? 0 : 1);
+    set(lo.gain, -i.p.tone * 8); set(hi.gain, i.p.tone * 8);
+    set(plain.gain, 1 - i.p.robot); set(robot.gain, i.p.robot * 1.4);
+    set(wet.gain, i.p.mix); set(dry.gain, 1 - i.p.mix);
+  } };
+}
+
+/**
+ * Dé-esseur : le son est séparé en deux bandes à la fréquence choisie (filtres de Linkwitz-Riley, dont la somme reste plate) ;
+ * seule la bande aiguë passe dans un compresseur rapide (seuil ; la baisse plafonne à la réduction maximale), puis les bandes sont
+ * remises ensemble. « Écouter » ne laisse entendre que la bande aiguë compressée, pour régler la fréquence sur les « s ».
+ */
+function deess(c: BaseAudioContext, input: GainNode, out: GainNode, env?: ProEnv): StudioNode {
+  // Un processeur suit le niveau de la bande aiguë et calcule sa baisse (au plus « Réduction max. »), posée sur le gain de la
+  // bande. Sans anticipation : les deux bandes restent calées. Tant que le processeur n'est pas chargé, le son passe tel quel.
+  const lp = [c.createBiquadFilter(), c.createBiquadFilter()], hp = [c.createBiquadFilter(), c.createBiquadFilter()];
+  const low = c.createGain(), vca = c.createGain();
+  for (const f of lp) { f.type = 'lowpass'; f.Q.value = BW_Q; } for (const f of hp) { f.type = 'highpass'; f.Q.value = BW_Q; }   // Q de Web Audio en dB : Butterworth = −3 dB
+  input.connect(lp[0]).connect(lp[1]).connect(low).connect(out);
+  input.connect(hp[0]).connect(hp[1]).connect(vca).connect(out);
+  let node: AudioWorkletNode | undefined;
+  return { in: input, out, set: (i, _p, set) => {
+    for (const f of [...lp, ...hp]) set(f.frequency, i.p.freq);
+    if (!node) {
+      if (env?.ready()) { node = new AudioWorkletNode(c, 'kh-dess', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] }); vca.gain.value = 0; hp[1].connect(node).connect(vca.gain); }
+      else env?.need();
+    }
+    if (node) { set(node.parameters.get('thr')!, i.p.thr); set(node.parameters.get('range')!, i.p.range); }
+    set(low.gain, i.p.listen >= 0.5 ? 0 : 1);
+  } };
+}
+/** Q de Butterworth (1/√2) dans l'unité de Web Audio pour les passe-bas et passe-haut (décibels). */
+const BW_Q = 20 * Math.log10(Math.SQRT1_2);

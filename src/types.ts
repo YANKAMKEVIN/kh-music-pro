@@ -22,6 +22,7 @@ export * from './model/chords';
 export * from './model/band';
 import type { ChordEv } from './model/chords';
 import type { BandPart } from './model/band';
+import type { StretchAlgo } from './audio/stretch';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
 export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' | 'gran' | 'phys' | 'organ' | 'tine';
@@ -41,6 +42,14 @@ export interface Clip {
   /** Audio (V17) : le clip suit le tempo du morceau ; `srcBpm` = tempo auquel le son tombe juste sur la grille. */
   warp?: boolean;
   srcBpm?: number;
+  /** Algorithme d'étirement (V27) : batterie, tonal ou complexe (défaut). */
+  algo?: StretchAlgo;
+  /** Repères de warp (V27), si le clip suit le tempo : instants du son calés sur la grille du clip. */
+  marks?: WarpMark[];
+  /** Enveloppe de volume du clip (V27), clips audio : positions en pas depuis le début du clip, valeur 0..1 (1 = niveau du clip). */
+  env?: Pt[];
+  /** Notes de la voix (V27, type Flex Pitch) : son d'origine et retouches note par note ; `bufferId` est alors le son retouché. */
+  flex?: Flex;
   patLen?: number;
   /** Batterie : nombre de cases par pas (1 = doubles-croches, 2 = triples-croches, 0,75 = triolets de croches, 1,5 = triolets de doubles). */
   res?: number;
@@ -75,6 +84,15 @@ export interface ClipLaunch { mode?: LaunchMode; legato?: boolean; follow?: Foll
 export interface Scene { id: string; name: string; bpm?: number; sig?: number; den?: 4 | 8 }
 
 export interface CompSeg { s: number; take: number }
+/** Repère de warp (V27) : `t` = instant du son (secondes), `b` = position voulue sur la grille du clip (pas, au tempo d'origine). */
+export interface WarpMark { t: number; b: number }
+/**
+ * Note trouvée dans une voix (V27) : début et fin (secondes dans le son d'origine), hauteur mesurée (MIDI, avec les centièmes),
+ * et retouches : `shift` en demi-tons (avec centièmes), `vib` = ampleur du vibrato et des dérives (1 = telle quelle, 0 = plate),
+ * `len` = durée (1 = telle quelle).
+ */
+export interface FlexNote { t0: number; t1: number; p: number; shift: number; vib: number; len: number }
+export interface Flex { src: string; notes: FlexNote[] }
 
 /** pb = pitch bend (-1..1, 0 au repos), mod = molette de modulation CC1 (0..1), at = aftertouch (0..1). */
 export type CtlKind = 'pb' | 'mod' | 'at';

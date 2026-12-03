@@ -12,6 +12,7 @@ export * from './actions/clips';
 export * from './actions/project-files';
 export * from './actions/groups';
 export * from './actions/session';
+export * from './actions/voice';
 
 export function addTrack(type: TrackType) {
   const n = S.project.tracks.filter(x => x.type === type).length + 1;

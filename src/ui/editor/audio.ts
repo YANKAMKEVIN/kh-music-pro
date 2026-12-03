@@ -9,6 +9,7 @@ import { drawAudio, drawFades, drawWave } from '../arr';
 import { icon, typeIcon } from '../icons';
 import { clamp, followDrag, h, pct, slider } from '../dom';
 import { clipTools } from '../editor';
+import { envView, fine, fineTabs, voiceView, warpView } from './audio-fine';
 
 // ---------- Entrée audio ----------
 export function inputPanel() {
@@ -55,6 +56,10 @@ export function audioEditor(tr: Track, c: Clip) {
       // Fondu enchaîné (V19) : seulement quand un autre clip audio finit juste où celui-ci commence.
       leftNeighbour(tr, c) && slider(t('xf.label'), 0, Math.max(1, Math.min(8, c.len)), 0.25, Math.min(c.xfade ?? 0, 8), v => setXfade(v), v => v ? sec(v) : t('xf.none'), 'xf')),
     (c.takes?.length ?? 0) > 1 && compPanel(c),
+    // V27 : onglets d'édition fine (warp, enveloppe, notes de la voix).
+    h('div', { class: 'ebar finebar' }, fineTabs()),
+    ...(fine.tab === 'warp' ? [warpView(tr, c)] : fine.tab === 'env' ? [envView(tr, c)] : fine.tab === 'voice' ? [voiceView(tr, c)] : soundView()));
+  function soundView() { return [
     h('div', { class: 'ebar' }, h('span', { class: 'sect' }, t('st.title')),
       slider(t('st.length'), 50, 200, 1, st.pct, v => { st.pct = v; }, v => v + ' %', '', true, 100),
       h('label', { class: 'fld mini-in' }, t('st.bpm'), bpm),
@@ -65,7 +70,7 @@ export function audioEditor(tr: Track, c: Clip) {
       act('tune', '🎤', () => tuneClip(S.tuneAmt)),
       h('span', { class: 'sect' }, t('chop.title')), chopMode,
       act('chop', '🔪', () => chopClip(+chopMode.value))),
-    inputPanel(), cv, h('p', { class: 'tip pad-x' }, t('hint.audioClip')));
+    inputPanel(), cv, h('p', { class: 'tip pad-x' }, t('hint.audioClip'))]; }
 }
 // ---------- Comping (V19) : la meilleure prise, portion par portion ----------
 /** Position du curseur clavier dans les lignes de prises (pas depuis le début du clip). */

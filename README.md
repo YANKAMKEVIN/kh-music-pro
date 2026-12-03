@@ -16,6 +16,24 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.27.0 (03/12/2026)
+
+**Voix et audio fin** (éditeur d'un clip audio, nouveaux onglets « Son, Warp, Enveloppe, Notes de la voix ») :
+- **Notes de la voix** : « Trouver les notes » repère chaque note chantée (ou jouée par un instrument qui joue une note à la fois).
+  - On monte ou baisse une note en la glissant (par demi-ton, Alt pour un réglage libre) ou avec les flèches.
+  - Pour chaque note : **hauteur**, **vibrato** (0 % = note droite, 200 % = vibrato renforcé) et **durée** (sans changer la hauteur).
+  - **« Recaler la justesse »** met chaque note sur le demi-ton le plus proche en gardant le vibrato ; **« Revenir au son enregistré »** oublie tout. Le son d'origine est toujours gardé.
+- **Warp** : des repères calent un moment du son sur la grille. Les attaques du son sont marquées en jaune.
+  - **« Caler les attaques »** pose un repère sur chaque attaque et le recale sur la double-croche la plus proche (une batterie jouée un peu en avance ou en retard tombe juste).
+  - Repères à glisser, aux flèches, à enlever avec Suppr ; double clic pour en poser un.
+  - **Algorithme d'étirement** par clip : rythmique (batterie), tonal (voix, instrument seul) ou complet (morceau entier).
+- **Enveloppe de clip** : une courbe de volume propre au clip, qui le suit quand on le déplace (clic pour poser un point, glisser, clavier).
+- **Consolider** (éditeur et menu d'un clip) : les clips choisis d'une piste deviennent un seul son ; un clip d'instrument devient un clip audio sur une nouvelle piste juste en dessous.
+- **Effets de voix** (menu « Voix » des effets) :
+  - **vocodeur** : la voix fait parler un accord de synthé (note, accord, souffle, réactivité, brillance) ;
+  - **transformateur de voix** : hauteur (±12 demi-tons et fine), timbre plus sombre ou plus clair, robot ;
+  - **dé-esseur** : baisse les « s » et les « ch » trop forts, avec une écoute des seuls aigus pour bien régler la fréquence.
+
 ## Version 0.26.0 (03/12/2026)
 
 **Accompagnement intelligent** (bouton « 🎸 Accompagnement ») :
