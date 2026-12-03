@@ -97,6 +97,7 @@ function createRemote(root, onCmd, onClients = () => { }) {
     sock.on('close', bye); sock.on('error', bye);
   }
 
+  const conns = new Set();   // toutes les liaisons (pages, liaisons refusées) : coupées à l'arrêt
   return {
     start(port = 8765) {
       const info = () => { const p = server.address().port; return { port: p, pin, urls: lanAddresses().map(a => `http://${a}:${p}/`) }; };
@@ -105,6 +106,7 @@ function createRemote(root, onCmd, onClients = () => { }) {
       return new Promise((resolve, reject) => {
         const s = http.createServer(serveFile);
         s.on('upgrade', upgrade);
+        s.on('connection', c => { conns.add(c); c.on('close', () => conns.delete(c)); });
         let done = false;
         const ok = () => { if (done) return; done = true; server = s; resolve(info()); };
         // Port déjà pris : le système en choisit un libre (l'adresse affichée le dit).
@@ -114,8 +116,10 @@ function createRemote(root, onCmd, onClients = () => { }) {
     },
     stop() {
       for (const s of socks) s.destroy();
-      socks.clear(); count();
-      return new Promise(r => { if (!server) return r(true); server.close(() => r(true)); server = null; });
+      for (const c of conns) c.destroy();
+      socks.clear(); conns.clear(); count();
+      // Les connexions gardées ouvertes par un navigateur (keep-alive) retiendraient l'arrêt : elles sont coupées aussi.
+      return new Promise(r => { if (!server) return r(true); server.close(() => r(true)); server.closeAllConnections?.(); server = null; });
     },
     state(json) { last = String(json); const f = frame(last); if (f) for (const s of socks) s.write(f); },
     get pin() { return pin; },
