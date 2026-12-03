@@ -1,4 +1,5 @@
 import { engine, renderOffline } from './audio/engine';
+import { pool, renderLanes } from './audio/pool';
 import { t } from './i18n';
 import { allNotesOff } from './input';
 import { addBuffer, commit, emit, findClip, findTrack, S, undo } from './store';
@@ -37,21 +38,33 @@ export function deleteTrack(id: string) {
  * Le rendu passe par le même chemin que l'export. Utile pour alléger un gros projet, ou pour retravailler le son en audio.
  */
 export async function freezeTrack(id: string) {
-  const tr = findTrack(id), p = S.project;
-  if (!tr || tr.type === 'audio' || tr.frozen || !tr.clips.length) return;
+  const tr = findTrack(id);
+  if (!canFreeze(tr)) return;
   toast(t('frz.working', tr.name));
-  const copy: Track = JSON.parse(JSON.stringify(tr)), moved: NonNullable<Track['auto']> = {};
+  let buf: AudioBuffer;
+  try { buf = await renderFreeze(tr); } catch { return toast(t('frz.fail'), 'error'); }
+  if (!applyFreeze(tr, buf)) return;
+  commit(); toast(t('frz.done', tr.name));
+}
+export const canFreeze = (tr: Track | undefined): tr is Track => !!tr && tr.type !== 'audio' && !tr.frozen && !!tr.clips.length;
+/** Rendu d'une piste pour le gel : avant le fader et avant le général (volume, panoramique, envois restent réglables). */
+function renderFreeze(tr: Track): Promise<AudioBuffer> {
+  const p = S.project, copy: Track = JSON.parse(JSON.stringify(tr));
   // Le rendu s'arrête avant le fader : volume, panoramique, envois, sortie et sidechain restent réglables sur la piste audio.
   Object.assign(copy, { vol: 1, pan: 0, rev: 0, dly: 0, out: '', duck: 0, mute: false, solo: false, sends: [] }); delete copy.sc;
-  for (const k of ['vol', 'pan', 'rev', 'dly'] as const) if (copy.auto?.[k]) { moved[k] = copy.auto[k]; delete copy.auto[k]; }
-  let buf: AudioBuffer;
+  for (const k of ['vol', 'pan', 'rev', 'dly'] as const) if (copy.auto?.[k]) delete copy.auto[k];
   // Le rendu s'arrête aussi avant le général : la piste gelée repasse ensuite par son volume, sa chaîne et son limiteur,
   // qui ne s'appliquent donc qu'une fois (avant, un morceau gelé sonnait plus bas, 0,9 dB avec le général à 90 %).
-  try { buf = await renderOffline({ ...p, tracks: [copy], loop: false }, false, { stem: true }); }
-  catch { return toast(t('frz.fail'), 'error'); }
-  if (!S.project.tracks.includes(tr)) return;            // piste supprimée pendant le rendu
+  return renderOffline({ ...p, tracks: [copy], loop: false }, false, { stem: true });
+}
+/** Pose la piste audio du gel sous la piste d'origine, coupée et gardée. Sans enregistrement : l'appelant le fait. */
+function applyFreeze(tr: Track, buf: AudioBuffer): boolean {
+  const p = S.project;
+  if (!p.tracks.includes(tr) || tr.frozen) return false;      // piste supprimée ou déjà gelée pendant le rendu
+  const moved: NonNullable<Track['auto']> = {};
+  for (const k of ['vol', 'pan', 'rev', 'dly'] as const) if (tr.auto?.[k]) moved[k] = JSON.parse(JSON.stringify(tr.auto[k]));
   const bid = uid(); addBuffer(bid, buf);
-  let len = 0; while (timeOf(S.project, len) < buf.duration && len < 100000) len++;
+  let len = 0; while (timeOf(p, len) < buf.duration && len < 100000) len++;
   const at: Track = newTrack('audio', p.tracks.filter(x => x.type === 'audio').length + 1);
   Object.assign(at, { name: `${tr.name} ❄`, color: tr.color, vol: tr.vol, pan: tr.pan, rev: tr.rev, dly: tr.dly, out: tr.out, duck: tr.duck, sc: tr.sc, sends: tr.sends ? JSON.parse(JSON.stringify(tr.sends)) : undefined, frozenFrom: tr.id, auto: Object.keys(moved).length ? moved : undefined });
   // Les pistes que celle-ci faisait pomper suivent désormais sa version audio (la piste gelée ne joue plus).
@@ -60,7 +73,21 @@ export async function freezeTrack(id: string) {
   tr.frozen = true; tr.mute = true;
   p.tracks.splice(p.tracks.indexOf(tr) + 1, 0, at);
   S.selTrack = at.id; S.selClip = at.clips[0].id;
-  commit(); toast(t('frz.done', tr.name));
+  return true;
+}
+/**
+ * Geler plusieurs pistes (V30) : leurs rendus tournent en même temps, un par cœur libre, puis tout est posé d'un coup
+ * (un seul Ctrl+Z). Renvoie le nombre de pistes gelées et le nombre de rendus menés en parallèle.
+ */
+export async function freezeTracks(ids: string[], onProgress?: (done: number, total: number) => void): Promise<{ done: number; lanes: number }> {
+  const list = ids.map(findTrack).filter(canFreeze);
+  if (!list.length) return { done: 0, lanes: 0 };
+  const lanes = Math.min(renderLanes(), list.length);
+  const bufs = await pool(list, lanes, tr => renderFreeze(tr), onProgress);
+  let done = 0;
+  list.forEach((tr, i) => { if (applyFreeze(tr, bufs[i])) done++; });
+  if (done) commit();
+  return { done, lanes };
 }
 /** Dégeler : la piste audio du gel disparaît, la piste d'origine revient telle qu'elle était. */
 export function unfreezeTrack(id: string) {

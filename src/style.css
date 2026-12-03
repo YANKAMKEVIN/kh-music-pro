@@ -1045,3 +1045,23 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .vidbar input { width: 7ch; height: 32px; }
 @media (max-width: 760px) { .vidwin { width: 200px; right: 8px; bottom: 8px; } .vidwin.big { width: calc(100vw - 16px); } }
 @media (pointer: coarse) { .vidhead .mini, .vidbar .pill, .vidbar input { min-height: 44px; min-width: 44px; } }
+
+/* V30 — mises à jour */
+#upd { width: min(520px, 94vw); }
+#upd progress, #updbar progress { width: 100%; height: 10px; accent-color: var(--a1); }
+#updbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  max-width: min(720px, 94vw); padding: 10px 14px; border-radius: 14px; background: rgba(10, 16, 34, .94); border: 1px solid rgba(34, 211, 238, .45);
+  box-shadow: 0 0 24px rgba(34, 211, 238, .18), 0 8px 30px rgba(0, 0, 0, .5); backdrop-filter: blur(10px); }
+#updbar .updtxt { font-weight: 600; }
+#updbar progress { width: 140px; }
+@media (pointer: coarse) { #updbar button, #upd button { min-height: 44px; min-width: 44px; } }
+#lite { width: min(560px, 94vw); max-height: calc(100dvh - 32px); overflow: auto; }
+#lite .litelist { display: grid; gap: 6px; margin: 10px 0; }
+#lite .literow { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-radius: 10px; border-left: 4px solid var(--c); background: rgba(255, 255, 255, .03); cursor: pointer; }
+#lite .literow input { width: 20px; height: 20px; accent-color: var(--a1); }
+#lite .litename { flex: 1; font-weight: 600; }
+#lite .litew { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); }
+#lite .litew.heavy { color: #fda4af; border-color: rgba(253, 164, 175, .5); }
+#lite .litew.mid { color: #fde68a; border-color: rgba(253, 230, 138, .45); }
+#lite .litew.light { color: #86efac; border-color: rgba(134, 239, 172, .4); }
+@media (pointer: coarse) { #lite .literow { min-height: 48px; } #lite button { min-height: 44px; } }

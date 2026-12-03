@@ -42,3 +42,14 @@ contextBridge.exposeInMainWorld('khRemote', {
   onCmd: fn => { onCmd = typeof fn === 'function' ? fn : null; },
   onClients: fn => { onClients = typeof fn === 'function' ? fn : null; },
 });
+
+// Mise à jour (V30) : la page demande, le processus principal vérifie et télécharge (rien sans accord de l'utilisateur).
+let onUpdate = null;
+ipcRenderer.on('kh:update', (_e, m) => { if (onUpdate) onUpdate(m); });
+contextBridge.exposeInMainWorld('khUpdate', {
+  info: () => ipcRenderer.invoke('kh:update-info'),
+  check: () => ipcRenderer.invoke('kh:update-check'),
+  download: () => ipcRenderer.invoke('kh:update-download'),
+  install: () => ipcRenderer.invoke('kh:update-install'),
+  onEvent: fn => { onUpdate = typeof fn === 'function' ? fn : null; },
+});
