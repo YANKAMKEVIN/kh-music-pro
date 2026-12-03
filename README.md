@@ -16,6 +16,22 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.26.0 (03/12/2026)
+
+**Accompagnement intelligent** (bouton « 🎸 Accompagnement ») :
+- **Piste d'accords** : la grille du morceau, affichée sous la règle de l'arrangement.
+  - On l'écrit d'un trait (« C G Am F », ou en solfège « Do Sol Lam Fa ») ou mesure par mesure, avec jusqu'à quatre accords par mesure, des septièmes, des sus, des renversements (« C/E ») ; « % » reprend l'accord précédent.
+  - **« Reconnaître depuis mes pistes »** retrouve les accords joués par les pistes d'instrument.
+  - Dans l'analyse d'un enregistrement (piano ou guitare), **« Vers la piste d'accords »** y pose les accords entendus.
+  - Dans l'arrangement : clic sur un accord pour le modifier, clic droit pour l'enlever.
+- **Musiciens virtuels** qui jouent la grille, chacun sur sa piste :
+  - **batteur** : pop, rock, funk, hip-hop, house, ballade ; roulements en fin de phrase et crash au départ ;
+  - **bassiste** : fondamentales, croches, octaves, groove, walking jazz ; approche chromatique de l'accord suivant ;
+  - **pianiste** : accords tenus, pop rythmé, comping jazz, arpèges, ballade ; les accords s'enchaînent par le chemin le plus court.
+  - **Intensité** et **complexité** se règlent pour chacun. **« Rejouer »** applique les nouveaux réglages, **« Autre version »** joue autrement dans le même style.
+  - Les parties sont des clips ordinaires d'une phrase (4 mesures de batterie, 8 de notes), modifiables dans le séquenceur ou le piano roll.
+- **Icône du bureau** : sur Mac, plaque arrondie au gabarit Apple (avec sa marge et son ombre) au lieu d'un carré plein ; même plaque arrondie sur Windows et Linux.
+
 ## Version 0.25.0 (03/12/2026)
 
 **Synthés nouvelle génération, boucles et navigateur de sons** :

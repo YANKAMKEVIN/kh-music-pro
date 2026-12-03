@@ -1,7 +1,7 @@
 {
   "name": "kh-music-pro",
   "private": true,
-  "version": "0.25.0",
+  "version": "0.26.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -51,7 +51,7 @@
     ],
     "linux": {
       "category": "AudioVideo",
-      "icon": "public/icon-512.png"
+      "icon": "build/icon-linux.png"
     },
     "mac": {
       "category": "public.app-category.music",

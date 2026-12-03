@@ -10,6 +10,7 @@ import { drawPreview } from './arr/waves';
 import { dropOnSession } from './live';
 import { ahead, alane } from './arr/auto';
 import { groupHead, groupItems, groupLane, swatches } from './arr/groups';
+import { chordHead, chordLane } from './arr/chords';
 export * from './arr/waves';
 export * from './arr/auto';
 export * from './arr/zoom';
@@ -277,6 +278,8 @@ export function renderArr() {
     followDrag(e, ev => set(ev.clientX), () => commit(), revert);
   };
   lanes.append(ruler);
+  // Piste d'accords (V26) : sous la règle, seulement quand le morceau a une grille.
+  if (p.chords?.length) { heads.append(chordHead()); lanes.append(chordLane(total)); }
 
   // Pistes et groupes (V21) : un groupe à la place de sa première piste, ses membres en dessous (cachés s'il est replié).
   for (const r of groupRows(p)) {

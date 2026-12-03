@@ -9,7 +9,7 @@
  *  5. `migrate` complète les champs ajoutés au fil des versions (valeurs par défaut).
  * Rien ici ne touche au stockage : les fonctions sont pures et testées (tests/unit/persist.test.ts).
  */
-import { PROJECT_SCHEMA, migrate, type Project } from './types';
+import { PROJECT_SCHEMA, QUALS, migrate, normChords, type ChordEv, type Project } from './types';
 
 /** Schéma courant des projets (défini avec le modèle). 0 = projet enregistré avant la numérotation (jusqu'à la 0.19.4). */
 export { PROJECT_SCHEMA };
@@ -106,6 +106,12 @@ function cleanTrack(t: unknown): boolean {
     else t.slots = t.slots.map(c => (c !== null && cleanClip(c) ? c : null));
     for (const c of (t.slots as Raw[] | undefined) ?? []) if (c && c.launch !== undefined && !isObj(c.launch)) delete c.launch;
   }
+  // Musicien virtuel (V26) : rôle connu, réglages entre 0 et 1, sinon la piste redevient ordinaire.
+  if (t.band !== undefined) {
+    const b = t.band, frac = (v: unknown) => finite(v) && v >= 0 && v <= 1;
+    if (!isObj(b) || !['drums', 'bass', 'keys'].includes(b.role as string) || typeof b.style !== 'string' || !frac(b.intensity) || !frac(b.complexity) || !finite(b.seed)) delete t.band;
+    else if (b.clips !== undefined && !(Array.isArray(b.clips) && b.clips.every(x => typeof x === 'string'))) delete b.clips;
+  }
   return true;
 }
 
@@ -126,6 +132,13 @@ export function upgradeProject(raw: unknown): Project {
   if (raw.scenes !== undefined) {
     if (!Array.isArray(raw.scenes) || !raw.scenes.every(x => isObj(x) && typeof x.id === 'string')) delete raw.scenes;
     else for (const x of raw.scenes as Raw[]) { if (typeof x.name !== 'string') x.name = ''; if (x.bpm !== undefined && !(finite(x.bpm) && x.bpm >= 20 && x.bpm <= 300)) delete x.bpm; if (x.sig !== undefined && !(finite(x.sig) && x.sig >= 1 && x.sig <= 16)) { delete x.sig; delete x.den; } }
+  }
+  // Piste d'accords (V26) : accords lisibles seulement (tonique 0..11, qualité connue), triés, un par position.
+  if (raw.chords !== undefined) {
+    const pc = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 12;
+    const l = Array.isArray(raw.chords) ? (raw.chords as unknown[]).filter((c): c is Raw => isObj(c) && finite(c.s) && c.s >= 0 && pc(c.root) && typeof c.q === 'string' && c.q in QUALS) : [];
+    for (const c of l) if (c.bass !== undefined && !pc(c.bass)) delete c.bass;
+    if (l.length) raw.chords = normChords(l as unknown as ChordEv[]) as unknown as Raw[]; else delete raw.chords;
   }
   const p = migrate(raw as unknown as Project);
   p.schema = PROJECT_SCHEMA;

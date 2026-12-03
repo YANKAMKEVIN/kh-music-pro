@@ -2,8 +2,9 @@
  *  Le calcul (voir `core.ts`) tourne dans un Worker ; ici : préparation du son, réglages, résumé. */
 import { addTexts, t } from '../../i18n';
 import { BAR } from '../../types';
-import { S } from '../../store';
-import { h, slider } from '../../ui/dom';
+import { S, commit } from '../../store';
+import { chordsFromBars } from '../../ui/band';
+import { h, slider, toast } from '../../ui/dom';
 import { noteName } from '../../ui/editor';
 import { registerAnalyzer } from '../registry';
 import { bpTranscribe } from '../bp';
@@ -146,12 +147,16 @@ export function chordName(c: { root: number; q: string }) {
 }
 
 /** Accords de chaque mesure, calés sur le tempo trouvé (ou celui du morceau). */
-export function chordsByBar(ctx: Ctx, notes: PolyNote[]) {
+/** Accords de chaque mesure (null = aucun), calés sur le tempo trouvé (ou celui du morceau). */
+export function chordsByBarRaw(ctx: Ctx, notes: PolyNote[]) {
   const bpm = ctx.result.bpm || S.project.bpm, off = ctx.result.beatOffset || 0, bar = BAR * 15 / bpm;
   const end = notes.reduce((e, n) => Math.max(e, n.t + n.d), 0);
-  const out: string[] = [];
-  for (let i = 0; off + i * bar < end; i++) { const c = chordAt(notes, off + i * bar, off + (i + 1) * bar); out.push(c ? chordName(c) : '–'); }
+  const out: ({ root: number; q: string } | null)[] = [];
+  for (let i = 0; off + i * bar < end; i++) out.push(chordAt(notes, off + i * bar, off + (i + 1) * bar));
   return out;
+}
+export function chordsByBar(ctx: Ctx, notes: PolyNote[]) {
+  return chordsByBarRaw(ctx, notes).map(c => (c ? chordName(c) : '–'));
 }
 
 function view(kind: Kind, ctx: Ctx): HTMLElement | null {
@@ -170,7 +175,13 @@ function view(kind: Kind, ctx: Ctx): HTMLElement | null {
         h('ol', { class: 'po-chords', 'aria-label': t('po.chords'), style: 'display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0' },
           ...bars.slice(0, MAX).map((c, i) => h('li', { 'aria-label': t('po.bar', i + 1, c), style: 'border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-width:44px;text-align:center' },
             h('small', { 'aria-hidden': 'true', style: 'opacity:.6;margin-right:4px' }, String(i + 1)), c))),
-        bars.length > MAX ? h('p', { class: 'tip' }, t('po.more', bars.length - MAX)) : '');
+        bars.length > MAX ? h('p', { class: 'tip' }, t('po.more', bars.length - MAX)) : '',
+        // V26 : la grille trouvée devient la piste d'accords du morceau (les musiciens virtuels la suivent).
+        h('button', { class: 'pill', data: { act: 'po-tochords' }, onclick: () => {
+          const l = chordsFromBars(chordsByBarRaw(ctx, part.notes));
+          if (!l.length) return;
+          S.project.chords = l; commit(); toast(t('band.fromAnalysis', l.length));
+        } }, t('band.toLane')));
     }
   }
   box.append(

@@ -1269,3 +1269,25 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 253 tests unitaires (dont 13 dans `tests/unit/synths.test.ts`).
 - 13 cas de QA : WV01-WV02 (wavetable, unisson), GN01-GN02 (granulaire, son propre), PM01 (physique), OG01 (orgue), PL01 (piano à lames), MV01 (modulation de la coupure), BL01-BL03 (boucles), SX01 (tags et ressemblance), V25L (trois langues, 44 px au doigt). Les 80 sons sont rendus sans silence ni valeur invalide.
 - **Non vérifié** : écoute à l'oreille (justesse du timbre d'orgue, de piano, des matières), contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.
+
+## 29. V26 — Accompagnement intelligent (version 0.26.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Piste d'accords** (`src/model/chords.ts`) : `Project.chords?: ChordEv[]` (`{s, root, q, bass?}`, triée, une par position). `parseChord()` lit l'anglais et le solfège (le solfège est essayé d'abord : « Do » = do), les alias (min, -, Δ, °…) et les renversements ; `parseProgression()` lit une grille (un accord par mesure, « % » ou « - » prolonge). `detectChords()` reconnaît la grille dans les pistes d'instrument (même règle que l'analyse V20, `bestChord`), par mesure, coupée en deux si les moitiés diffèrent, en ignorant les pistes coupées et celles des musiciens.
+- **Musiciens** (`src/model/band.ts`) : `Track.band?: BandPart` (`role`, `style`, `intensity`, `complexity`, `seed`, `clips`). `genDrums`, `genBass`, `genKeys` écrivent une partie sur toute la grille avec un hasard à graine (mulberry32) ; `splitPart()` la découpe en clips d'une phrase (`PHRASE` : 4 mesures de batterie, 8 de notes, les longueurs proposées par l'éditeur) ; `playBand()` crée la piste (kit acoustique, électro pour house, deep pour hip-hop ; basse électrique et piano enregistrés) ou ne remplace que les clips du musicien. Le kit suit le style tant que l'utilisateur ne l'a pas changé.
+- **Interface** : `src/ui/band.ts` (fenêtre « Accompagnement », bouton `#bBand` de la barre d'arrangement), `src/ui/arr/chords.ts` (rangée `.chordhead`/`.chordlane` sous la règle, seulement s'il y a une grille). Dans l'analyse piano ou guitare, bouton `po-tochords` (`chordsByBarRaw` + `chordsFromBars`).
+- **Icônes du bureau** : `scripts/make-icons.py` (Pillow) fabrique `build/icon.icns` (toile 1024 transparente, superellipse de 824 px, ombre), `build/icon.ico`, `build/icon-linux.png` et `electron/icon*.png`. `electron/main.cjs` ne remplace plus l'icône du Dock dans l'application empaquetée (c'était la cause du carré plein) ; en développement il prend `electron/icon-mac.png`. `tests/unit/icons.test.ts` vérifie la transparence et la marge.
+- **Fichier** : schéma inchangé (ajouts facultatifs) ; `persist.ts` écarte les accords illisibles et un musicien aux réglages hors bornes.
+
+### Limites connues
+
+- Les musiciens jouent des motifs écrits par règles (pas d'apprentissage) ; ils ne suivent pas encore les changements de signature (une mesure = `BAR` du projet) ni les sections (couplet, refrain).
+- Rejouer remplace les clips du musicien, y compris s'ils ont été retouchés à la main.
+- La reconnaissance depuis les pistes ne regarde que les notes (pas l'audio) ; depuis un enregistrement, il faut passer par l'analyse piano ou guitare.
+
+### Vérifications
+
+- 279 tests unitaires (dont 22 dans `tests/unit/band.test.ts` et 4 dans `tests/unit/icons.test.ts`).
+- 9 cas de QA : AC01-AC08 (grille, solfège, reconnaissance, trois musiciens, rejouer et autre version, piste d'accords dans l'arrangement, rechargement, chaque style rendu sans silence ni valeur invalide), V26L (trois langues, 44 px au doigt) ; PO05 vérifie « Vers la piste d'accords ».
+- **Non vérifié** : écoute à l'oreille du jeu des musiciens, icône dans le Dock d'un vrai Mac, Windows.

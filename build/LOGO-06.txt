@@ -5,3 +5,8 @@ Emblème préparé avec le générateur intégré imagegen, puis décliné en ta
 
 Prompt final :
 Edit the supplied approved KH logo proposal 06 into the final desktop app icon asset. Preserve exactly the existing central KH monogram with the flowing violet and pink audio wave shapes, colors and design identity. Remove ALL text, including 06 and KH MUSIC PRO. Center only the existing emblem in a square composition, occupying 86 percent of width, with balanced margins vertically. Solid uniform deep plum background #16051f edge to edge, no vignette, no new symbols. Crisp clean edges. No other design changes. This is the approved mark adapted for app icon use.
+
+Icônes du bureau (03/12/2026) : scripts/make-icons.py fabrique, à partir de logo-06-source.png,
+icon.icns (gabarit Apple : plaque arrondie de 824 px sur toile transparente de 1024, ombre légère),
+icon.ico et icon-linux.png (même plaque, marge fine), et les icônes de fenêtre electron/icon*.png.
+Relancer le script si la source change. tests/unit/icons.test.ts vérifie le résultat.
