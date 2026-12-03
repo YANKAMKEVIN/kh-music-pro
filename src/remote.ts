@@ -29,7 +29,8 @@ export const remote = { server: null as { urls: string[]; pin: string; port: num
 export const hasServer = () => !!bridge();
 
 export function remoteState(): RemoteState {
-  const p = S.project, scenes = ensureSession(p), s = Math.floor(engine.currentStep() + 1e-6);
+  // Lecture seule : l'état est relu à chaque dessin, il ne doit pas créer la vue Live (sinon l'annulation se décale).
+  const p = S.project, scenes = p.scenes ?? [], s = Math.floor(engine.currentStep() + 1e-6);
   return {
     playing: engine.playing, live: engine.mode === 'live', rec: !!engine.recording, metro: !!p.metronome, bpm: p.bpm, name: p.name,
     pos: `${Math.floor(s / BAR) + 1}.${Math.floor((s % BAR) / BEAT) + 1}`,
@@ -56,8 +57,8 @@ export function remoteCmd(raw: unknown) {
     case 'rec': toggleRecord(); break;
     case 'metro': p.metronome = !p.metronome; commit(); break;
     case 'tempo': { const v = num(c.v, 20, 300); if (v !== null) { p.bpm = Math.round(v * 10) / 10; commit(); } break; }
-    case 'scene': { const i = num(c.i, 0, 999); if (i !== null) void engine.launchScene(Math.round(i)); break; }
-    case 'cell': {
+    case 'scene': { ensureSession(p); const i = num(c.i, 0, 999); if (i !== null) void engine.launchScene(Math.round(i)); break; }
+    case 'cell': { ensureSession(p);
       const ci = num(c.c, 0, 999), ri = num(c.r, 0, 999); if (ci === null || ri === null) break;
       const tr = p.tracks[Math.round(ci)], clip = tr?.slots?.[Math.round(ri)];
       if (tr && clip) void engine.press(tr.id, clip.id); else if (tr && engine.liveActive.has(tr.id)) void engine.launch(tr.id, null);

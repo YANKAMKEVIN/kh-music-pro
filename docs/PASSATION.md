@@ -1357,6 +1357,7 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 
 - 343 tests unitaires (dont `tests/unit/v29.test.ts` et `tests/unit/remote-server.test.ts`, qui lance le vrai serveur de télécommande et vérifie le code, les fichiers servis et les ordres).
 - 11 cas de QA, avec un faux accès MIDI qui note chaque message et son horodatage : XO01-XO02 (instrument externe : canal, son, banque, notes à l'heure, arrêt, son interne, jeu en direct, annulation, port débranché), CK01-CK02 (horloge donnée et suivie), SU01-SU02 (Launchpad, profil choisi à la main), RC01-RC02 (télécommande dans une autre fenêtre, au téléphone, code demandé), VI01-VI02 (vidéo calée sur la lecture, rechargement, extraction du son, fichier refusé), V29L (trois langues, au doigt).
-- L'horloge audio du navigateur sans carte son dérive d'environ 1 % par rapport à l'horloge de la page : les écarts mesurés en QA ont une tolérance de 3 %.
+- L'horloge audio du navigateur sans carte son dérive de 1 à 4 % par rapport à l'horloge de la page : la QA reconvertit donc chaque horodatage en temps du morceau (heure audio relevée à l'envoi) avant de mesurer les écarts (500 ms à 3 ms près, impulsions à 0,1 ms près).
+- La télécommande relit l'état sans jamais créer la vue Live : sinon chaque dessin modifiait le projet et décalait l'annulation (défaut trouvé par la campagne complète, cas RF05, RF12, PO16).
 - **Non vérifié** : vrais appareils (DGX-670, Launchpad, Launchkey, APC, Push), une vraie tablette sur le Wi‑Fi avec la version bureau, Windows. Les octets envoyés aux surfaces suivent les guides de programmation des fabricants mais n'ont pas été vus allumer un vrai appareil.
 - **Pas fait** : Ableton Link (module natif nécessaire).

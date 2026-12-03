@@ -10634,7 +10634,7 @@ async function fakeMidi(outs = ['Fake Synth']) {
   await page.evaluate(async outs => {
     const k = window.kh; window.midiSent = [];
     if (!window.__realMIDI) window.__realMIDI = navigator.requestMIDIAccess;
-    const mk = name => ({ id: name, name, send: (d, ts) => window.midiSent.push({ port: name, d: [...d], ts: ts ?? null, at: performance.now() }) });
+    const mk = name => ({ id: name, name, send: (d, ts) => window.midiSent.push({ port: name, d: [...d], ts: ts ?? null, at: performance.now(), ct: window.kh.engine.ctx.currentTime }) });
     const outputs = new Map(outs.map(n => [n, mk(n)])), inputs = new Map(outs.map(n => [n, { id: n, name: n, onmidimessage: null }]));
     const acc = { inputs, outputs, sysexEnabled: true, onstatechange: null, addEventListener() { }, removeEventListener() { } };
     navigator.requestMIDIAccess = async () => acc;
@@ -10659,7 +10659,7 @@ test('XO01', 'Instrument externe (V29)', 'Relier une piste à un synthé : port,
   await S(() => { window.midiSent.length = 0; }); await S(() => window.kh.engine.play()); await sleep(900);
   const ons = await page.evaluate(() => window.midiSent.filter(m => (m.d[0] & 0xf0) === 0x90 && m.d[2] > 0));
   expect(ons.length === 2 && ons.every(m => m.d[0] === 0x92) && ons[0].d[1] === 40 && ons[1].d[1] === 43, 'notes sur le canal 3 : ' + JSON.stringify(ons.map(m => m.d)));
-  near(ons[1].ts - ons[0].ts, 500, 15, 'écart des notes (4 pas à 120 BPM = 500 ms ; l’horloge audio du navigateur sans carte son dérive d’environ 1 %)'); near(ons[1].d[2], 64, 1, 'force de la 2e note');
+  const aud = m => m.ct * 1000 + (m.ts - m.at); near(aud(ons[1]) - aud(ons[0]), 500, 3, 'écart des notes en temps du morceau (4 pas à 120 BPM = 500 ms)'); near(ons[1].d[2], 64, 1, 'force de la 2e note');
   expect((await sentTo('Fake Synth', m => m.d[0] === 0xc2)).length >= 1, 'son renvoyé au départ');
   await S(() => window.kh.engine.stop());
   expect((await sentTo('Fake Synth', m => m.d[0] === 0xb2 && m.d[1] === 123)).length === 1, 'tout coupé à l’arrêt (CC123)');
@@ -10690,10 +10690,10 @@ test('CK01', 'Horloge MIDI (V29)', 'Donner le tempo : départ (0xFA), 24 impulsi
   await page.click('#conn [data-act=clocksend]'); expect(await S(() => window.kh.v29.out.clockOut.send), 'horloge allumée');
   await page.keyboard.press('Escape');
   await S(() => { window.midiSent.length = 0; window.kh.engine.play(); }); await sleep(1100); await S(() => window.kh.engine.stop());
-  const d = await page.evaluate(() => window.midiSent.map(m => ({ b: m.d[0], ts: m.ts })));
+  const d = await page.evaluate(() => window.midiSent.map(m => ({ b: m.d[0], ts: m.ts, at: m.at, ct: m.ct })));
   expect(d[0].b === 0xfa, 'départ du début : ' + d[0].b.toString(16));
   const f8 = d.filter(x => x.b === 0xf8); expect(f8.length >= 48, 'impulsions envoyées : ' + f8.length);
-  const per = (f8[24].ts - f8[0].ts) / 24; near(per, 500 / 24, 0.6, 'intervalle des impulsions (ms ; dérive d’environ 1 % de l’horloge audio sans carte son)');
+  const aud = x => x.ct * 1000 + (x.ts - x.at), per = (aud(f8[24]) - aud(f8[0])) / 24; near(per, 500 / 24, 0.1, 'intervalle des impulsions en temps du morceau (ms)');
   expect(d.at(-1).b === 0xfc, 'arrêt envoyé');
   await S(() => { window.midiSent.length = 0; window.kh.engine.seek(32); window.kh.engine.play(); }); await sleep(200); await S(() => window.kh.engine.stop());
   const e = await page.evaluate(() => window.midiSent.slice(0, 2).map(m => m.d)); expect(JSON.stringify(e) === JSON.stringify([[0xf2, 32, 0], [0xfb]]), 'position et continuer : ' + JSON.stringify(e));
