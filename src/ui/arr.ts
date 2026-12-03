@@ -1,4 +1,4 @@
-import { addTrack, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTrack, editTempo, freezeTrack, moveTrack, pickAudio, removeTempo, renameMarker, selectedClips, setLoopToClip, splitClipAt, unfreezeTrack } from '../actions';
+import { addTrack, arrToSlot, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTrack, editTempo, freezeTrack, moveTrack, pickAudio, removeTempo, renameMarker, selectedClips, setLoopToClip, splitClipAt, unfreezeTrack } from '../actions';
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { buffers, commit, emit, findTrack, revert, S, select } from '../store';
@@ -7,6 +7,7 @@ import { clamp, followDrag, h, popMenu, resettable } from './dom';
 import { meter } from './meters';
 import { typeIcon } from './icons';
 import { drawPreview } from './arr/waves';
+import { dropOnSession } from './live';
 import { ahead, alane } from './arr/auto';
 import { groupHead, groupItems, groupLane, swatches } from './arr/groups';
 export * from './arr/waves';
@@ -92,6 +93,7 @@ function clipMenu(tr: Track, c: Clip, x: number, y: number, at: number | null) {
     { id: 'split', label: t(at === null ? 'ctx.splitPlay' : 'ctx.splitHere'), key: at === null ? 'Ctrl+E' : undefined, disabled: !inside, fn: () => { select(tr.id, c.id); splitClipAt(here); } },
     { id: 'loop', label: t('act.loop'), fn: () => { select(tr.id, c.id); setLoopToClip(); } },
     { id: 'copy', label: t('ctx.copy'), key: 'Ctrl+C', fn: () => { select(tr.id, c.id); copyClip(); } },
+    { id: 'toslot', label: t('ses.toSlotMenu'), fn: () => arrToSlot(tr.id, c.id) },
     null,
     { id: 'del', label: t('act.del'), key: t('help.key.del'), danger: true, fn: deleteClip },
   ], t('ctx.clip', c.name), () => document.querySelector<HTMLElement>(`.clip[data-id="${c.id}"]`));
@@ -195,6 +197,8 @@ function laneDown(e: PointerEvent, tr: Track) {
     // Téléphone occupé (chargement des sons, redessin) : le doigt a été tenu assez longtemps, mais le minuteur n'a pas encore pu
     // passer quand le lever arrive. La durée de l'appui (horodatage des deux gestes) décide, pas l'heure du minuteur.
     if (held && !changed && target === tr && ev.timeStamp - e.timeStamp >= HOLD) { longPress(true); return; }
+    // Lâché sur une case de la vue Session (V23) : le clip y est copié, il reste à sa place dans l'arrangement.
+    if (!resize && !trim && !others.length && dropOnSession(tr.id, clip.id, ev.clientX, ev.clientY, revert)) return;
     if (target !== tr) { tr.clips.splice(tr.clips.indexOf(clip), 1); target.clips.push(clip); S.selTrack = target.id; }
     if (changed) commit();
   };

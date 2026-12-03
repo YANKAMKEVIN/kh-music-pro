@@ -16,6 +16,19 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.23.0 (03/12/2026)
+
+**Vue Session et Live Loops** (onglet Live) :
+- **Grille de clips à part de l'arrangement** :
+  - une colonne par piste, une ligne par scène ; à la première ouverture, la grille reprend les clips de l'arrangement (en copie) ;
+  - ＋ crée un clip dans une case vide ; les prises à la volée y vont aussi ;
+  - glisser une case vers une autre la déplace (Ctrl ou Alt : la copie) ; vers l'arrangement, elle y est copiée sur la mesure visée ;
+  - un clip de l'arrangement glissé sur une case, ou « Copier dans la vue Session » dans son menu, y est copié.
+- **Modes de lancement** (bouton ⋯ d'une case) : déclencher, tenir (joue tant qu'on appuie), bascule, répéter (repart à chaque temps tant qu'on tient) ; **legato** (reprend là où en était le clip remplacé).
+- **Enchaînements automatiques** : après la longueur du clip ou 1 à 16 mesures, clip suivant, précédent, premier, dernier, au hasard, un autre, rejouer ou arrêter ; une seconde action avec une probabilité.
+- **Scènes** : nom, **tempo et signature** appliqués au lancement ; ajouter, insérer, dupliquer, supprimer.
+- **Enregistrer dans l'arrangement** : armé, tout ce qui est joué dans la grille est écrit dans l'arrangement à l'arrêt, à partir de la tête de lecture, tempos des scènes compris.
+
 ## Version 0.22.0 (03/12/2026)
 
 **Effets de studio**, dans le menu « Couleurs et espaces » de la fenêtre Effets :

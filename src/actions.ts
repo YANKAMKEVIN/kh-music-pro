@@ -11,6 +11,7 @@ export * from './actions/fx';
 export * from './actions/clips';
 export * from './actions/project-files';
 export * from './actions/groups';
+export * from './actions/session';
 
 export function addTrack(type: TrackType) {
   const n = S.project.tracks.filter(x => x.type === type).length + 1;
@@ -74,7 +75,7 @@ export function duplicateTrack(id: string) {
   if (!tr) return;
   const copy: Track = JSON.parse(JSON.stringify(tr));
   copy.id = uid(); copy.name = tr.name + ' 2'; copy.solo = false;
-  for (const c of copy.clips) c.id = uid();
+  for (const c of [...copy.clips, ...(copy.slots ?? [])]) if (c) c.id = uid();
   ts.splice(ts.indexOf(tr) + 1, 0, copy); S.selTrack = copy.id; S.selClip = '';
   commit();
 }
@@ -177,6 +178,7 @@ engine.onRecEnd = kind => { allNotesOff(); if (kind === 'midi') setTimeout(commi
 export function setLoopToClip() {
   const f = findClip(S.selClip);
   if (!f) return;
+  if (f.slot !== undefined) return toast(t('toast.sessionClip'));
   S.project.loop = true;
   S.project.loopStart = Math.floor(f.clip.start / BAR);
   S.project.loopLen = Math.max(1, Math.ceil((f.clip.start + f.clip.len) / BAR) - S.project.loopStart);

@@ -12,6 +12,7 @@ export * from './model/project';
 export * from './model/profx';
 export * from './model/studiofx';
 export * from './model/groups';
+export * from './model/session';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
 export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au';
@@ -47,7 +48,21 @@ export interface Clip {
   xfade?: number;
   /** Contrôles joués (V19), par clip d'instrument : pitch bend, molette de modulation, aftertouch. Positions en pas, dans le motif, comme les notes. */
   ctl?: Partial<Record<CtlKind, Pt[]>>;
+  /** Vue Session (V23) : réglages de lancement d'un clip de la grille. */
+  launch?: ClipLaunch;
 }
+
+/** Action d'enchaînement automatique (follow action) d'un clip de la grille, à la fin de son temps de jeu. */
+export type FollowAct = 'none' | 'stop' | 'again' | 'next' | 'prev' | 'first' | 'last' | 'any' | 'other';
+/** Mode de lancement : déclencher (comme avant), tenir (joue tant qu'on appuie), bascule (un appui lance, le suivant arrête), répéter (relance à chaque temps de calage tant qu'on appuie). */
+export type LaunchMode = 'trigger' | 'gate' | 'toggle' | 'repeat';
+/**
+ * Réglages de lancement (V23). `legato` : le clip reprend là où en était celui qu'il remplace ; `follow` / `follow2` : actions
+ * enchaînées après `bars` mesures (la longueur du clip si absent), la première avec la probabilité `chance` (0..1, 1 par défaut).
+ */
+export interface ClipLaunch { mode?: LaunchMode; legato?: boolean; follow?: FollowAct; follow2?: FollowAct; chance?: number; bars?: number }
+/** Scène de la vue Session (V23) : une ligne de la grille ; tempo et signature appliqués à son lancement s'ils sont donnés. */
+export interface Scene { id: string; name: string; bpm?: number; sig?: number; den?: 4 | 8 }
 
 export interface CompSeg { s: number; take: number }
 
@@ -117,6 +132,8 @@ export interface Track {
   pads?: (Pad | null)[];
   padFx?: Record<number, PadFx>;
   clips: Clip[];
+  /** Vue Session (V23) : cases de la grille, une par scène (`null` = case vide). Clips indépendants de l'arrangement. */
+  slots?: (Clip | null)[];
 }
 
 /** Envoi vers un bus : niveau 0..1 ; `pre` = pris avant le volume de la piste (indépendant du fader), sinon après. */
@@ -146,6 +163,7 @@ export interface Project {
   liveQ: number;                             // mode Live : calage du lancement des clips, en pas (0 = à la mesure)
   liveLen: number;                           // mode Live (suite) : longueur d'un clip enregistré à la volée, en mesures
   exp: ExportOpts;                           // réglages d'export (V19)
+  scenes?: Scene[];                          // vue Session (V23) : scènes de la grille ; absent = grille créée depuis l'arrangement
   tracks: Track[];
 }
 

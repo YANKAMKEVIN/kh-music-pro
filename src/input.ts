@@ -2,7 +2,7 @@ import { STRIP_MAP, StripField, stripSet } from './chain';
 import { engine } from './audio/engine';
 import { t } from './i18n';
 import { S, commit, emit, findTrack } from './store';
-import { BAR, CTL_REST, Clip, CtlKind, GRIDS, NPADS, Note, Track, chordOf, newPatternClip, snapTo, stepDur } from './types';
+import { BAR, CTL_REST, Clip, addScene, clipOn, ensureSession, slotOf, CtlKind, GRIDS, NPADS, Note, Track, chordOf, newPatternClip, snapTo, stepDur } from './types';
 
 /** Décalage d'octave du clavier d'ordinateur. */
 export const kb = { octave: 0, chord: 1, arp: 'off' as 'off' | 'up' | 'down' | 'updown' | 'random', arpRate: 2, repeat: 0 };
@@ -20,7 +20,7 @@ const isRec = (tr: Track) => engine.recording === 'midi' && engine.recTrack === 
 // ---------- Mode Live : clips enregistrés à la volée (suite, 21/11/2026) ----------
 /** Clip de la prise à la volée en cours sur la piste, et position de ce qu'on joue maintenant. */
 function liveSpot(tr: Track): { clip: Clip; local: number } | null {
-  const at = engine.liveRecPos(tr.id), clip = at && tr.clips.find(c => c.id === at.clipId);
+  const at = engine.liveRecPos(tr.id), clip = at && clipOn(tr, at.clipId);
   return at && clip ? { clip, local: at.local } : null;
 }
 /** Même chose pour un son programmé à l'instant `t` (arpégiateur, répétition de notes : leur horloge joue un peu en avance). */
@@ -38,18 +38,20 @@ const hasContent = (c: Clip) => !!(c.notes?.length || c.drums?.some(r => r.some(
 engine.onLiveRec = (phase, r) => {
   const tr = findTrack(r.trackId);
   if (!tr || (tr.type !== 'synth' && tr.type !== 'drums')) return null;
+  // Vue Session (V23) : la prise va dans la première case vide de la colonne (une scène est ajoutée s'il n'y en a plus).
   if (phase === 'start') {
-    const start = Math.ceil(Math.max(0, ...tr.clips.map(c => c.start + c.len)) / BAR) * BAR;
-    const clip = newPatternClip(tr.type, start, t('clip.take'));
+    const clip = newPatternClip(tr.type, 0, t('clip.take'));
     clip.len = clip.patLen = r.bars * BAR;
     if (clip.drums) clip.drums = clip.drums.map(() => new Array(clip.patLen!).fill(0));
-    tr.clips.push(clip); S.selClip = clip.id; emit();
+    ensureSession(S.project);
+    let k = tr.slots!.findIndex(x => !x); if (k < 0) k = addScene(S.project);
+    tr.slots![k] = clip; S.selClip = clip.id; emit();
     return clip.id;
   }
-  const clip = tr.clips.find(c => c.id === r.clipId);
+  const k = slotOf(tr, r.clipId ?? ''), clip = k >= 0 ? tr.slots![k] : null;
   if (!clip) return null;
   for (const h of held.values()) if (h.clip === clip) { for (const n of h.notes) n.l = Math.max(n.l, clip.patLen! - n.s); h.clip = undefined; }   // notes encore tenues : jusqu'à la fin du clip (le son continue jusqu'au relâchement)
-  if (phase === 'cancel' || (phase === 'stop' && !hasContent(clip))) { tr.clips.splice(tr.clips.indexOf(clip), 1); emit(); return null; }
+  if (phase === 'cancel' || (phase === 'stop' && !hasContent(clip))) { tr.slots![k] = null; emit(); return null; }
   commit();
   return clip.id;
 };

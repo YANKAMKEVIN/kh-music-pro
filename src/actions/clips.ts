@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { addBuffer, buffers, commit, findClip, findTrack, S } from '../store';
 import { stretchBuffer } from '../audio/stretch';
 import { tuneBuffer } from '../audio/tune';
-import { bpmAt, Clip, compSet, compSlice, emptyDrums, inScale, newTrack, NPADS, srcStep, stepDur, Track, TrackType, uid } from '../types';
+import { bpmAt, Clip, compSet, compSlice, emptyDrums, inScale, newTrack, NPADS, putInSlot, srcStep, stepDur, Track, TrackType, uid } from '../types';
 import { toast } from '../ui/dom';
 
 /** Remplace le son d'un clip audio par une version transformée (l'original reste disponible pour l'annulation). */
@@ -140,12 +140,17 @@ export function selectedClips(): { track: Track; clip: Clip }[] {
   return S.project.tracks.flatMap(track => track.clips.filter(c => ids.has(c.id)).map(clip => ({ track, clip })));
 }
 export function deleteClip() {
+  // Clip de la grille de la vue Session (V23) : sa case se vide.
+  const f = findClip(S.selClip);
+  if (f?.slot !== undefined) { f.track.slots![f.slot] = null; S.selClip = ''; S.selMore.clear(); commit(); return; }
   const sel = selectedClips();
   if (!sel.length) return;
   for (const { track, clip } of sel) track.clips = track.clips.filter(c => c !== clip);
   S.selClip = ''; S.selMore.clear(); commit();
 }
 export function duplicateClip() {
+  const f = findClip(S.selClip);
+  if (f?.slot !== undefined) { const k = putInSlot(S.project, f.track, f.clip); S.selClip = f.track.slots![k]!.id; commit(); return; }
   const sel = selectedClips();
   if (!sel.length) return;
   // Les copies se placent juste après la fin du groupe sélectionné.
@@ -219,6 +224,7 @@ export function splitClip() { splitClipAt(Math.round(engine.currentStep())); }
 export function splitClipAt(at: number) {
   const f = findClip(S.selClip);
   if (!f) return toast(t('toast.selectClip'));
+  if (f.slot !== undefined) return toast(t('toast.sessionClip'));
   const { clip, track } = f;
   if (at <= clip.start || at >= clip.start + clip.len) return toast(t('toast.playheadInside'));
   const right: Clip = JSON.parse(JSON.stringify(clip));
