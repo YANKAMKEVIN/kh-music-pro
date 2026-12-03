@@ -7014,7 +7014,12 @@ test('RF16', 'Analyse', 'Sourdine expliquée sous la partie (lue par les lecteur
  *  Classes : k grosse caisse, s caisse claire/clap, c charleston fermé, o ouvert, y cymbale, t toms. */
 const DR_CLS = { 0: 'k', 8: 'k', 1: 's', 2: 's', 9: 's', 3: 'c', 12: 'c', 4: 'o', 13: 'y', 14: 'y', 5: 't', 10: 't', 11: 't' };
 const DR_GM = { 36: 'k', 35: 'k', 38: 's', 39: 's', 40: 's', 42: 'c', 46: 'o', 49: 'y', 51: 'y', 45: 't', 47: 't', 50: 't' };
+/** Rendu et analyse d'une batterie avec un hasard à graine (bruit des caisses claires et des cymbales) : même son à chaque campagne. */
 async function drRun(spec, opts = {}) {
+  await S(() => { let a = 0x2545f491; window.__rndKeep ??= Math.random; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+  try { return await drRun0(spec, opts); } finally { await S(() => { if (window.__rndKeep) { Math.random = window.__rndKeep; window.__rndKeep = undefined; } }); }
+}
+async function drRun0(spec, opts = {}) {
   return page.evaluate(async ([spec, opts, CLS, GM]) => {
     const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)), bars = spec.bars || 4, len = bars * 16;
     const dr = p.tracks.find(t => t.type === 'drums');
