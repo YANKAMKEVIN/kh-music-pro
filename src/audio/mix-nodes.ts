@@ -5,7 +5,6 @@ import { Insert, Project, stepDur as sd } from '../types';
 import { buildProFx, lufsTap, PRO_WORKLET } from './mix-pro';
 import { buildStudioFx, loopTrim } from './mix-studio';
 import { LoudnessMeter } from './dsp-math';
-import { rng } from './studio-dsp';
 
 /** Plugin d'une chaîne d'effets : web (WAM) ou, dans la version bureau native, Audio Unit. */
 export const isPlugin = (i: Insert) => (i.type === 'wam' || i.type === 'au') && !!i.url;
@@ -81,8 +80,6 @@ export class MixNodes {
   tracks = new Map<string, TrackNodes>();
   master: GainNode; mIn: GainNode; mlp: BiquadFilterNode; mhp: BiquadFilterNode; limiter: DynamicsCompressorNode; analyser?: AnalyserNode;
   revBus: GainNode; dlyBus: GainNode; delay: DelayNode; delayLoop: DelayNode; noise: AudioBuffer;
-  /** Hasard à graine des voix (départ dans le bruit) : un rendu donne toujours le même son. */
-  rand = rng(7);
   conv: ConvolverNode; fb: GainNode; revSize = 0;
   meq: BiquadFilterNode[]; wDirect: GainNode[]; wCross: GainNode[];
   /** Effets de performance (temps réel) : envois momentanés du général vers un écho et une réverb, bégaiement. */
@@ -148,7 +145,7 @@ export class MixNodes {
 
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const n = this.noise.getChannelData(0);
-    const r = rng(1); for (let i = 0; i < n.length; i++) n[i] = r() * 2 - 1;
+    for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
   }
 
   /** Rendu par groupes (export d'un gros projet) : le volume général sort directement, sans sa chaîne. */
@@ -318,10 +315,9 @@ process(i,o){const a=i[0],out=o[0],N=out[0].length;for(let k=0;k<N;k++){if(this.
 
   protected impulse(sec: number) {
     const sr = this.ctx.sampleRate, len = Math.floor(sr * sec), b = this.ctx.createBuffer(2, len, sr);
-    // Bruit à graine : la même réverbération à chaque rendu (deux exports du même projet donnent le même son).
     for (let c = 0; c < 2; c++) {
-      const d = b.getChannelData(c), r = rng(len * 2 + c);
-      for (let i = 0; i < len; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      const d = b.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
     }
     return b;
   }

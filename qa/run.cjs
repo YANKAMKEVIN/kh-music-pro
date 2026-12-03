@@ -8611,16 +8611,17 @@ test('DY08', 'Mixage de pro', 'Porte et limiteur à l\'écoute : leurs processeu
 
 test('GP01', 'Groupes', 'Ctrl+G groupe la piste sélectionnée : tête de groupe, piste décalée dessous, son identique ; Ctrl+Z dégroupe', async () => {
   await v21();
-  const before = await page.evaluate(() => window.qa.stats(window.kh.S.project));
-  // Deux rendus du même projet donnent le même son (réverbération et bruit à graine) : la comparaison ci-dessous a un sens.
-  near((await page.evaluate(() => window.qa.stats(window.kh.S.project))).rms, before.rms, 1e-6, 'deux rendus identiques');
+  // Réverbération et bruit sont tirés au hasard à chaque rendu : hasard à graine, comme pour les empreintes, pour comparer le son.
+  const stats = () => page.evaluate(async () => { let a = 0x2545f491; const keep = Math.random; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { return await window.qa.stats(window.kh.S.project); } finally { Math.random = keep; } });
+  const before = await stats();
+  near((await stats()).rms, before.rms, 1e-6, 'deux rendus identiques');
   await page.click('#arr .head >> nth=1'); await page.keyboard.press('Control+g'); await sleep(200);
   const p = await proj(), g = p.buses.find(b => b.grp);
   expect(g && p.tracks[1].out === g.id && g.out === '', 'groupe créé : ' + JSON.stringify(p.buses.map(b => [b.name, b.grp, b.out])));
   expect(await page.$(`#arr .head.ghead[data-id="${g.id}"]`) && await page.$(`#arr .head.ingrp[data-id="${p.tracks[1].id}"]`), 'tête de groupe ou piste décalée absente');
   const order = await page.$$eval('#arr .heads .head', e => e.map(x => x.dataset.id));
   expect(order[1] === g.id && order[2] === p.tracks[1].id, 'le groupe doit être à la place de sa piste : ' + order);
-  const after = await page.evaluate(() => window.qa.stats(window.kh.S.project));
+  const after = await stats();
   near(after.rms, before.rms, before.rms * 0.02, 'grouper ne doit pas changer le son');
   await page.keyboard.press('Control+z'); await sleep(150);
   const q = await proj();
