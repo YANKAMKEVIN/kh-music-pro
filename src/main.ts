@@ -1,5 +1,6 @@
 import { runMastering } from './audio/mastering';
 import { openMastering } from './ui/master';
+import { openScene, openSlot } from './ui/session-dlg';
 import { AN, addPart, fits, loadFile, loadSource, resetAnalysis, runAnalyzer, showAnalyze } from './ui/analyze';
 import * as fidelity from './analysis/fidelity';
 import { analyzers, registerAnalyzer, toNotes } from './analysis';
@@ -10,7 +11,7 @@ import { PIANO, padOf, pianoNote } from './keymap';
 import './style.css';
 import './ui/savealert.css';
 import { watchSaveHealth } from './ui/savealert';
-import { cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, groupTrack, jobPct, leaveGroup, moveToGroup, setColor, toggleFold, ungroup, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord } from './actions';
+import { arrToSlot, moveSlotTo, newSlotClip, savePerformance, setLaunch, editScene, slotToArr, togglePerfRec, cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, groupTrack, jobPct, leaveGroup, moveToGroup, setColor, toggleFold, ungroup, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord } from './actions';
 import { encodeWav, engine, lastRender, measureLoad, renderGroups, renderOffline, renderOpts } from './audio/engine';
 import { auBridge, createAu, createAuInstrument } from './audio/au';
 import { ioBridge } from './audio/native-io';
@@ -26,7 +27,7 @@ import { exportMidi, importMidi, zip } from './files';
 import { setLang, t } from './i18n';
 import { allNotesOff, kb, learn, midi, noteOff, noteOn, onMidi, padHit, padRelease } from './input';
 import { projectInfo, S, addBuffer, buffers, commit, crash, saveHealth, emit, findTrack, listVersions, loadAutosave, markRecovered, onChange, onSelect, redo, resetHistory, restoreVersion, saveNow, snapshot, undo, versioning, watchSession } from './store';
-import { BAR, BEAT, MIX_PRESETS, barSteps, beatSteps, PRESETS, bpmAt, demoProject, groupRows, makeSynth, masterStrip, newBus, newInsert, setBar, setRes, templateProject, timeOf } from './types';
+import { BAR, BEAT, MIX_PRESETS, barSteps, beatSteps, PRESETS, bpmAt, demoProject, ensureSession, followTarget, sliceClip, writePerformance, groupRows, makeSynth, masterStrip, newBus, newInsert, setBar, setRes, templateProject, timeOf } from './types';
 import { followPlayhead, initArrDrop, initArrZoom, recSpan, refreshSelection, renderArr, updateRecView, zoomAt } from './ui/arr';
 import { clamp, followDrag, h, toast } from './ui/dom';
 import { detectPitch } from './audio/pitch';
@@ -226,7 +227,7 @@ function crashNotice() {
 })();
 
 // Point d'accès pour les tests automatisés (QA) et le débogage.
-Object.assign(window, { kh: { analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
+Object.assign(window, { kh: { analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, session: { ensureSession, writePerformance, followTarget, sliceClip, savePerformance, setLaunch, editScene, slotToArr, arrToSlot, moveSlotTo, newSlotClip, openSlot, openScene, togglePerfRec }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
 
 // Application installable et utilisable hors-ligne (version construite uniquement).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', async () => {

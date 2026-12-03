@@ -56,6 +56,12 @@ function cleanTrack(t: unknown): boolean {
   if (!Array.isArray(t.inserts)) t.inserts = [];
   else t.inserts = t.inserts.filter(i => isObj(i) && typeof i.id === 'string' && typeof i.type === 'string' && isObj(i.p));
   if (t.type === 'synth' && !isObj(t.synth)) t.synth = { preset: 'lead' };
+  // Vue Session (V23) : une case abîmée devient vide ; des réglages de lancement illisibles sont oubliés.
+  if (t.slots !== undefined) {
+    if (!Array.isArray(t.slots)) delete t.slots;
+    else t.slots = t.slots.map(c => (c !== null && cleanClip(c) ? c : null));
+    for (const c of (t.slots as Raw[] | undefined) ?? []) if (c && c.launch !== undefined && !isObj(c.launch)) delete c.launch;
+  }
   return true;
 }
 
@@ -72,6 +78,11 @@ export function upgradeProject(raw: unknown): Project {
   if (raw.buses !== undefined) raw.buses = Array.isArray(raw.buses) ? raw.buses.filter(cleanTrack) : [];
   if (raw.tempos !== undefined) raw.tempos = Array.isArray(raw.tempos) ? raw.tempos.filter(m => isObj(m) && finite(m.s) && finite(m.bpm) && m.bpm > 0) : [];
   if (raw.markers !== undefined && !Array.isArray(raw.markers)) raw.markers = [];
+  // Scènes (V23) : une liste abîmée est oubliée (la grille sera recréée depuis l'arrangement) ; une scène sans nom en reçoit un vide.
+  if (raw.scenes !== undefined) {
+    if (!Array.isArray(raw.scenes) || !raw.scenes.every(x => isObj(x) && typeof x.id === 'string')) delete raw.scenes;
+    else for (const x of raw.scenes as Raw[]) { if (typeof x.name !== 'string') x.name = ''; if (x.bpm !== undefined && !(finite(x.bpm) && x.bpm >= 20 && x.bpm <= 300)) delete x.bpm; if (x.sig !== undefined && !(finite(x.sig) && x.sig >= 1 && x.sig <= 16)) { delete x.sig; delete x.den; } }
+  }
   const p = migrate(raw as unknown as Project);
   p.schema = PROJECT_SCHEMA;
   return p;

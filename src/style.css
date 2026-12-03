@@ -859,3 +859,33 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 #master .matable td:nth-child(n+2), #master .matable th:nth-child(n+2) { text-align: right; }
 #master .maplan { margin: 6px 0 10px; padding-left: 18px; line-height: 1.7; }
 @media (pointer: coarse) { #master select, .fxbody.studio select { min-height: 44px; } }
+
+/* ---------- V23 : vue Session ---------- */
+.lslot { display: flex; gap: 4px; min-width: 0; }
+.lslot > .lcell, .lslot > .lscene { flex: 1; min-width: 0; touch-action: manipulation; }
+.lslot .lset { flex: none; width: 30px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); font-size: 16px; padding: 0; }
+.lslot .lset:hover, .lslot .lset:focus-visible { color: #fff; border-color: #fff; }
+.lcell .lname { overflow: hidden; text-overflow: ellipsis; }
+.lcell .lmode { font-style: normal; margin-left: 6px; opacity: .8; }
+.lcell.lempty { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 16px; }
+.lcell.lempty:hover, .lcell.lempty:focus-visible { opacity: 1; border-color: var(--a1); color: #fff; }
+.lscene { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.lscene .lsname { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lscene .lsinfo { font-size: 10px; color: var(--a1); font-variant-numeric: tabular-nums; }
+.lscene.on .lsinfo { color: #050816; }
+.lscene.ladd { height: 34px; color: var(--dim); border-style: dashed; }
+.droptgt > .lcell, .droptgt > .lempty, .lane.droptgt { outline: 2px solid var(--a1); outline-offset: 1px; opacity: 1; }
+.lghost { position: fixed; z-index: 90; pointer-events: none; padding: 8px 12px; border-radius: 10px; border-left: 5px solid var(--c); background: var(--panel2); color: #fff; font: 600 12px system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.pill.perfrec .lrdot { color: var(--rec); }
+.pill.perfrec.on { background: var(--rec); border-color: var(--rec); color: #fff; }
+.pill.perfrec.on .lrdot { color: #fff; }
+#slot, #scene { width: min(480px, 94vw); }
+#slot .sfollow { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+#slot .rng { display: flex; align-items: center; gap: 8px; }
+#slot .rng input { flex: 1; }
+#slot .chk { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+@media (pointer: coarse) {
+  .lslot .lset { width: 44px; }
+  #slot select, #scene select, #scene input, #slot input:not([type=checkbox]) { min-height: 44px; }
+  #slot .chk input { width: 24px; height: 24px; }
+}

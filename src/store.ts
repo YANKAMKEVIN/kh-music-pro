@@ -92,8 +92,10 @@ export function revert() { if (hi >= 0 && JSON.stringify(S.project) !== hist[hi]
 export const redo = () => travel(1);
 
 export const findTrack = (id: string): Track | undefined => S.project.tracks.find(t => t.id === id);
-export function findClip(id: string): { track: Track; clip: Clip } | null {
+/** Clip par son identifiant : dans l'arrangement, ou dans la grille de la vue Session (V23, `slot` = numéro de scène). */
+export function findClip(id: string): { track: Track; clip: Clip; slot?: number } | null {
   for (const track of S.project.tracks) { const clip = track.clips.find(c => c.id === id); if (clip) return { track, clip }; }
+  for (const track of S.project.tracks) { const slot = track.slots?.findIndex(c => c?.id === id) ?? -1; if (slot >= 0) return { track, clip: track.slots![slot]!, slot }; }
   return null;
 }
 
@@ -131,7 +133,7 @@ function fromRaw(r: RawBuf): AudioBuffer {
 export function usedBuffers(p: Project): Set<string> {
   const used = new Set<string>();
   for (const t of p.tracks) {
-    for (const c of t.clips) if (c.bufferId) used.add(c.bufferId);
+    for (const c of [...t.clips, ...(t.slots ?? [])]) if (c?.bufferId) used.add(c.bufferId);
     for (const pad of t.pads ?? []) if (pad) used.add(pad.bufferId);
     if (t.synth?.bufferId) used.add(t.synth.bufferId);
   }

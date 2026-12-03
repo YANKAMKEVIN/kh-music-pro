@@ -1173,3 +1173,39 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
   - Firefox et Safari (correction des boucles d'écho, courbe du compresseur) ;
   - Windows ;
   - vrai téléphone.
+
+## 26. V23 — Vue Session et Live Loops (version 0.23.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Modèle** (`src/model/session.ts`, fonctions pures testées dans `tests/unit/session.test.ts`) :
+  - `Project.scenes` (nom, tempo et signature facultatifs) et `Track.slots` (une case par scène, `null` = vide). `Clip.launch` porte le mode, le legato, les enchaînements, leur probabilité et leur échéance.
+  - `ensureSession()` crée la grille depuis l'arrangement (copies, nouveaux identifiants, deux scènes vides en plus) quand le projet n'en a pas, et complète les cases des pistes ajoutées. Elle est appelée à l'affichage du Live et au lancement d'une scène.
+  - La grille et l'arrangement ne partagent jamais un clip. L'export et le gel ne lisent que l'arrangement.
+  - `findClip` cherche aussi dans la grille (`slot` = numéro de scène) : l'éditeur ouvre un clip de la grille. Scinder et « boucler sur le clip » le refusent ; dupliquer pose la copie dans une case ; supprimer vide la case.
+  - Fichier : schéma inchangé (ajouts facultatifs). `persist.ts` vide une case abîmée, oublie des réglages de lancement illisibles et retire un tempo de scène hors de 20-300 ou une signature hors de 1-16.
+- **Moteur** (`engine-core.ts`) :
+  - `press` / `release` appliquent les modes : tenir et répéter partent à l'appui et s'arrêtent au relâchement, bascule arrête un clip qui joue ou attend.
+  - Répéter remet le clip en attente à chaque calage tant qu'il est tenu.
+  - Legato : le clip garde le départ de boucle (`since`) de celui qu'il remplace.
+  - Enchaînements : vérifiés à chaque pas, appliqués sur le pas où tombe l'échéance (`followDue`), hors calage. Le hasard passe par `engine.rnd` (remplacé par les tests).
+  - Scènes : tempo et signature appliqués sur le calage où partent leurs clips (`applyScene`). Une signature change `BAR` et la mesure repart de ce pas (`liveOrigin`).
+  - Performance : chaque changement de clip passe par `setActive`, qui note les morceaux joués. À l'arrêt (ou au désarmement), `savePerformance` les écrit dans l'arrangement à partir de la mesure de la tête de lecture : un clip par tour de boucle, motif décalé ou son avancé (`sliceClip`), la plage écrasée sur les pistes jouées. Les tempos des scènes deviennent des changements de tempo, et le morceau garde son tempo de départ.
+- **Interface** (`src/ui/live.ts`, `src/ui/session-dlg.ts`) :
+  - Chaque case est un bouton de lancement plus un bouton ⋯ (44 px au doigt). Un clic droit ou un appui long ouvre aussi les réglages.
+  - Le glissé se fait au pointeur, avec un fantôme et une cible surlignée : case vers case, case vers piste de l'arrangement. L'arrangement accepte le dépôt sur une case (`dropOnSession`).
+  - Au clavier, Entrée ou Espace tenus suivent les modes tenir et répéter. Un clic sans pointeur (lecteur d'écran) fait un appui bref.
+
+### Limites connues
+
+- La signature d'une scène s'applique au jeu mais n'est pas écrite dans l'arrangement (le projet n'a qu'une signature).
+- Pas de « bouton stop » dans les cases vides : ＋ y crée un clip. L'arrêt d'une piste reste sur la ligne ■.
+- Le glissé au doigt entre la grille et l'arrangement n'est pas garanti (le défilement peut l'emporter) : au doigt, utiliser les menus « Copier dans… ».
+
+### Vérifications
+
+- 217 tests unitaires.
+- 17 cas de QA SE01-SE17 (grille, glissés, menus, modes, legato, enchaînements, scènes, performance, fichier, éditeur, accessibilité, langues).
+- Cas existants adaptés à la grille (prises à la volée rangées dans une case) : L02, LQ01, UX09a-b, LR01-LR05.
+- **Non vérifié** : écoute à l'oreille d'une performance, contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.
+

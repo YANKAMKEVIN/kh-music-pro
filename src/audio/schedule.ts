@@ -1,5 +1,5 @@
 /** Séquenceur : clips audio étirés au tempo, comping et fondus enchaînés, programmation des pas (lecture et Live). */
-import { COMP_XFADE, bpmAt, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
+import { COMP_XFADE, bpmAt, clipOn, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
 import { stretchBuffer } from './stretch';
 import { hitPad, playNote } from './voices';
 import type { Buffers, Mix, TrackNodes } from './graph';
@@ -177,7 +177,7 @@ export function scheduleStep(mix: Mix, p: Project, buffers: Buffers, s: number, 
 export function scheduleLive(mix: Mix, p: Project, buffers: Buffers, s: number, t: number,
   active: Map<string, { clipId: string; since: number }>, onSrc: (trackId: string, src: AudioBufferSourceNode) => void) {
   for (const tr of p.tracks) {
-    const a = active.get(tr.id), n = mix.tracks.get(tr.id), c = a && tr.clips.find(x => x.id === a.clipId);
+    const a = active.get(tr.id), n = mix.tracks.get(tr.id), c = a && clipOn(tr, a.clipId);
     if (!a || !n || !c || tr.frozen) continue;
     const rel = (s - a.since) % c.len;
     fireClip(mix, p, buffers, tr, n, c, rel, c.len - rel, t, rel === 0, onSrc);

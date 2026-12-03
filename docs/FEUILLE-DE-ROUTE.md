@@ -47,13 +47,13 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Assistant de mastering — fait en 0.22.0
 - [x] Compensation de latence sur tout le mixage — fait en 0.22.0
 
-## V23 · Vue Session et Live Loops — L — à faire
+## V23 · Vue Session et Live Loops — L — livrée (0.23.0, 03/12/2026)
 
-- [ ] Grille de clips indépendante de l'arrangement, glisser d'une vue à l'autre
-- [ ] Enchaînements automatiques (follow actions)
-- [ ] Modes de lancement : gate, bascule, répétition, legato
-- [ ] Tempo et signature portés par une scène
-- [ ] Enregistrer une performance Session dans l'arrangement
+- [x] Grille de clips indépendante de l'arrangement, glisser d'une vue à l'autre — fait en 0.23.0
+- [x] Enchaînements automatiques (follow actions) — fait en 0.23.0
+- [x] Modes de lancement : gate, bascule, répétition, legato — fait en 0.23.0
+- [x] Tempo et signature portés par une scène — fait en 0.23.0
+- [x] Enregistrer une performance Session dans l'arrangement — fait en 0.23.0
 
 ## V24 · Racks et batterie — L — à faire
 

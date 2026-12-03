@@ -1,32 +1,36 @@
-import { tapTempo } from '../actions';
+import { arrToSlot, moveSlotTo, newScene, newSlotClip, slotToArr, tapTempo, togglePerfRec } from '../actions';
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { S, commit } from '../store';
-import { BEAT, liveQuant } from '../types';
+import { BAR, BEAT, Clip, ensureSession, launchOf, liveQuant, Track } from '../types';
 import { typeIcon } from './icons';
-import { h, slider } from './dom';
+import { followDrag, h, slider } from './dom';
+import { openScene, openSlot } from './session-dlg';
 import { filterFmt } from './mixer';
 
-/** Vue Live : chaque colonne est une piste, chaque ligne une scène. */
+/** Vue Live (vue Session, V23) : chaque colonne est une piste, chaque ligne une scène ; les clips de la grille sont à part de l'arrangement. */
 export function renderLive(): HTMLElement {
-  const p = S.project;
-  const cols = p.tracks.map(tr => ({ tr, clips: [...tr.clips].sort((a, b) => a.start - b.start) }));
-  const rows = Math.max(1, ...cols.map(c => c.clips.length));
-  const grid = h('div', { class: 'lgrid', style: `grid-template-columns:76px repeat(${cols.length}, minmax(120px, 170px))` });
+  const p = S.project, scenes = ensureSession(p);
+  const cols = p.tracks.map(tr => ({ tr }));
+  const grid = h('div', { class: 'lgrid', style: `grid-template-columns:minmax(96px, 128px) repeat(${cols.length}, minmax(132px, 180px))` });
   grid.append(h('div', { class: 'lcorner' }, t('live.scene')));
   for (const { tr } of cols) grid.append(h('div', { class: 'lhead', style: `--c:${tr.color}`, title: tr.name },
     h('span', {}, typeIcon(tr.type, 15), ' ' + tr.name),
     h('button', { class: 'mini mute' + (tr.mute ? ' on' : ''), data: { lmute: tr.id }, title: t('mix.mute'), 'aria-label': `${t('mix.mute')} – ${tr.name}`, 'aria-pressed': String(tr.mute), onclick: () => { tr.mute = !tr.mute; commit(); } }, 'M')));
-  for (let i = 0; i < rows; i++) {
-    grid.append(h('button', { class: 'lscene', data: { scene: String(i) }, title: t('live.launchScene', i + 1), onclick: () => engine.launchScene(i) }, `▶ ${i + 1}`));
-    for (const { tr, clips } of cols) {
-      const c = clips[i];
-      grid.append(c
-        ? h('button', { class: 'lcell', style: `--c:${tr.color}`, data: { track: tr.id, clip: c.id, row: String(i), len: String(c.len) }, title: t('live.launch', c.name), onclick: () => engine.launch(tr.id, c.id) },
-          h('span', { class: 'lplay' }, '▶'), c.name, h('i', { class: 'lcount', 'aria-hidden': 'true' }))
-        : h('div', { class: 'lcell none' }));
+  scenes.forEach((sc, i) => {
+    const info = [sc.bpm ? `${sc.bpm}` : '', sc.sig ? `${sc.sig}/${sc.den ?? 4}` : ''].filter(Boolean).join(' · ');
+    grid.append(h('div', { class: 'lslot lsrow', data: { srow: String(i) } },
+      h('button', { class: 'lscene', data: { scene: String(i) }, title: t('live.launchScene', i + 1), onclick: () => engine.launchScene(i) },
+        h('span', { class: 'lsname' }, `▶ ${sc.name || i + 1}`), info ? h('small', { class: 'lsinfo', data: { role: 'sceneinfo' } }, info) : ''),
+      h('button', { class: 'lset', data: { sceneset: String(i) }, title: t('ses.sceneTitle', i + 1), 'aria-label': t('ses.sceneTitle', i + 1), onclick: () => openScene(i) }, '⋯')));
+    for (const { tr } of cols) {
+      const c = tr.slots![i];
+      grid.append(c ? slotCell(tr, c, i) : h('div', { class: 'lslot' },
+        h('button', { class: 'lcell none lempty', data: { etrack: tr.id, slot: String(i) }, title: t('ses.newClip', tr.name, i + 1), 'aria-label': t('ses.newClip', tr.name, i + 1), onclick: () => newSlotClip(tr, i) }, h('span', { 'aria-hidden': 'true' }, '＋'))));
     }
-  }
+  });
+  // Une scène de plus, sous la grille.
+  grid.append(h('button', { class: 'lscene ladd', data: { act: 'addscene' }, title: t('ses.addScene'), onclick: () => newScene() }, '＋ ' + t('ses.scene')), ...cols.map(() => h('div', { class: 'lgap' })));
   // Prise à la volée (suite, 21/11/2026) : une ligne de boutons ● sous les clips, pour les pistes d'instrument et de batterie.
   grid.append(h('div', { class: 'lcorner lrecl' }, t('live.recRow')));
   for (const { tr } of cols) grid.append(tr.type === 'synth' || tr.type === 'drums'
@@ -66,6 +70,7 @@ export function renderLive(): HTMLElement {
     h('h3', {}, t('live.perf')), h('label', { class: 'fld' }, t('live.q'), lq), h('label', { class: 'fld' }, t('live.recLen'), ll), filt,
     h('div', { class: 'fxgrid' }, fxBtn('echo'), fxBtn('reverb'), fxBtn('stut8'), fxBtn('stut16')),
     h('button', { class: 'pill', data: { act: 'filter0' }, onclick: () => { p.filter = 0; commit(); } }, t('live.filterReset')),
+    h('button', { class: 'pill perfrec' + (engine.perfArm ? ' on' : ''), data: { act: 'perfrec' }, 'aria-pressed': String(engine.perfArm), title: t('ses.perfTip'), onclick: togglePerfRec }, h('span', { class: 'lrdot', 'aria-hidden': 'true' }, '●'), ' ' + t('ses.perfRec')),
     h('button', { class: 'pill big', data: { act: 'tap' }, onclick: tapTempo }, `${t('top.tap')} · ${p.bpm} BPM`),
     h('p', { class: 'tip' }, t('live.help')));
   queueMicrotask(refreshLive);
@@ -116,4 +121,89 @@ export function updateLive() {
     if (a) el.style.setProperty('--p', loopPart(step, a.since, +el.dataset.len!).toFixed(3));
   });
   document.querySelectorAll<HTMLElement>('.lcell.queued .lcount').forEach(el => { const txt = left ? String(left) : ''; if (el.textContent !== txt) el.textContent = txt; });
+}
+
+const MODE_ICON: Record<string, string> = { gate: '⊓', toggle: '⇄', repeat: '↺' };
+/** Case pleine : bouton de lancement (appui, relâchement, glissé) et bouton ⋯ de ses réglages. */
+function slotCell(tr: Track, c: Clip, i: number): HTMLElement {
+  const l = launchOf(c), fol = (c.launch?.follow ?? 'none') !== 'none' || (c.launch?.follow2 ?? 'none') !== 'none';
+  const label = t('live.launch', c.name) + (l.mode !== 'trigger' ? ` (${t('ses.m.' + l.mode)})` : '');
+  const b = h('button', { class: 'lcell', style: `--c:${tr.color}`, title: label, 'aria-label': label,
+    data: { track: tr.id, clip: c.id, row: String(i), slot: String(i), len: String(c.len), mode: l.mode } },
+  h('span', { class: 'lplay' }, '▶'), h('span', { class: 'lname' }, c.name),
+  l.mode !== 'trigger' ? h('i', { class: 'lmode', 'aria-hidden': 'true' }, MODE_ICON[l.mode]) : '',
+  l.legato ? h('i', { class: 'lmode', 'aria-hidden': 'true' }, '∿') : '',
+  fol ? h('i', { class: 'lmode lfol', 'aria-hidden': 'true' }, '⤳') : '',
+  h('i', { class: 'lcount', 'aria-hidden': 'true' }));
+  b.onpointerdown = e => slotPointer(e, b, tr, c, i);
+  // Clavier : Entrée ou Espace appuyé = appui, relâché = relâchement (les modes « tenir » et « répéter » suivent la touche).
+  b.onkeydown = e => {
+    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); e.stopPropagation(); engine.press(tr.id, c.id);
+    const up = (u: KeyboardEvent) => { if (u.key !== e.key) return; removeEventListener('keyup', up, true); engine.release(tr.id, c.id); };
+    addEventListener('keyup', up, true);
+  };
+  // Clic sans pointeur (lecteur d'écran, accès par contacteur) : un appui bref.
+  b.onclick = e => { if (e.detail === 0) { engine.press(tr.id, c.id); engine.release(tr.id, c.id); } };
+  b.oncontextmenu = e => { e.preventDefault(); openSlot(tr.id, i); };
+  return h('div', { class: 'lslot' }, b,
+    h('button', { class: 'lset', data: { slotset: c.id }, title: t('ses.slotTitle', tr.name, i + 1), 'aria-label': t('ses.slotTitle', tr.name, i + 1), onclick: () => openSlot(tr.id, i) }, '⋯'));
+}
+
+/** Où tombe un glissé : une case de la grille, ou une piste de l'arrangement (au pas visé). */
+function dropAt(x: number, y: number): { track: Track; slot: number } | { track: Track; step: number } | null {
+  const el = document.elementFromPoint(x, y) as HTMLElement | null;
+  const cell = el?.closest<HTMLElement>('.lslot')?.querySelector<HTMLElement>('[data-slot]');
+  if (cell) { const tr = S.project.tracks.find(z => z.id === (cell.dataset.track ?? cell.dataset.etrack)); return tr ? { track: tr, slot: +cell.dataset.slot! } : null; }
+  const lane = el?.closest<HTMLElement>('.lane[data-id]');
+  if (lane) {
+    const tr = S.project.tracks.find(z => z.id === lane.dataset.id);
+    const step = Math.max(0, Math.round((x - lane.getBoundingClientRect().left) / S.px / BAR) * BAR);
+    return tr ? { track: tr, step } : null;
+  }
+  return null;
+}
+/**
+ * Appui sur une case : « tenir » et « répéter » partent dès l'appui et s'arrêtent au relâchement ; les autres modes partent au
+ * relâchement s'il n'y a pas eu de glissé. Glisser la case la déplace dans la grille (Alt ou Ctrl : la copie) ou la copie dans
+ * l'arrangement. Appui long au doigt : réglages du clip.
+ */
+function slotPointer(e: PointerEvent, b: HTMLElement, tr: Track, c: Clip, i: number) {
+  if (e.button !== 0) return;
+  const held = launchOf(c).mode === 'gate' || launchOf(c).mode === 'repeat';
+  if (held) engine.press(tr.id, c.id);
+  const sx = e.clientX, sy = e.clientY;
+  let ghost: HTMLElement | null = null, over: HTMLElement | null = null;
+  const hold = e.pointerType !== 'mouse' && !held ? window.setTimeout(() => { stop(); openSlot(tr.id, i); }, 550) : 0;
+  const mark = (x: number, y: number) => {
+    over?.classList.remove('droptgt'); over = null;
+    const d = dropAt(x, y); if (!d) return;
+    over = 'slot' in d ? document.querySelector<HTMLElement>(`.lslot [data-slot="${d.slot}"][data-track="${d.track.id}"], .lslot [data-slot="${d.slot}"][data-etrack="${d.track.id}"]`)?.parentElement ?? null
+      : document.querySelector<HTMLElement>(`.lane[data-id="${d.track.id}"]`);
+    over?.classList.add('droptgt');
+  };
+  const end = () => { clearTimeout(hold); ghost?.remove(); over?.classList.remove('droptgt'); };
+  const stop = followDrag(e, mv => {
+    if (!ghost && !held && Math.hypot(mv.clientX - sx, mv.clientY - sy) > 10) {
+      clearTimeout(hold);
+      ghost = h('div', { class: 'lghost', style: `--c:${tr.color}` }, c.name); document.body.append(ghost);
+    }
+    if (ghost) { ghost.style.left = mv.clientX + 8 + 'px'; ghost.style.top = mv.clientY + 8 + 'px'; mark(mv.clientX, mv.clientY); }
+  }, up => {
+    const dragged = !!ghost; end();
+    if (held) { engine.release(tr.id, c.id); return; }
+    if (!dragged) { if (up.timeStamp - e.timeStamp < 550 || e.pointerType === 'mouse') engine.press(tr.id, c.id); return; }
+    const d = dropAt(up.clientX, up.clientY);
+    if (!d) return;
+    if ('slot' in d) moveSlotTo(tr, i, d.track, d.slot, up.altKey || up.ctrlKey || up.metaKey);
+    else slotToArr(tr, i, d.step, d.track);
+  }, () => { end(); if (held) engine.release(tr.id, c.id); });
+  b.focus({ preventScroll: true });
+}
+/** Glissé d'un clip de l'arrangement lâché sur une case de la grille : il y est copié. Renvoie vrai si c'est le cas. */
+export function dropOnSession(trackId: string, clipId: string, x: number, y: number, before: () => void): boolean {
+  const d = dropAt(x, y);
+  if (!d || !('slot' in d)) return false;
+  before(); arrToSlot(trackId, clipId, d.track.id, d.slot);
+  return true;
 }

@@ -654,7 +654,7 @@ test('L01', 'Live', 'Lancer un clip : il démarre à la mesure et tourne en bouc
 });
 test('L02', 'Live', 'Enchaîner un autre clip sur la même piste : bascule à la mesure suivante', async () => {
   await S(() => { window.kh.S.project.bpm = 240; window.kh.commit(); }); await tab('live');
-  const ids = await S(() => window.kh.S.project.tracks[0].clips.map(c => c.id));
+  const ids = await S(() => window.kh.S.project.tracks[0].slots.filter(Boolean).map(c => c.id));
   await page.click(`.lcell[data-clip="${ids[0]}"]`); await sleep(1300); await page.click(`.lcell[data-clip="${ids[1]}"]`);
   expect(await page.$eval(`.lcell[data-clip="${ids[1]}"]`, e => e.classList.contains('queued')), 'clip non mis en attente');
   await sleep(1300);
@@ -1992,7 +1992,7 @@ test('LQ01', 'Live', 'Calage du lancement : à la mesure, au temps ou immédiat 
   await page.click(`.lcell[data-track="${t3}"]`); await sleep(400); const before = await S(() => window.__askStep); const b = await page.evaluate(id => { const x = window.kh.engine.liveActive.get(id); return x ? x.since : -1; }, t3);
   expect(b >= before && b <= before + 3, `immédiat : demandé au pas ${before}, parti au pas ${b}`);
   await S(() => window.kh.engine.stop()); await sleep(200); await page.keyboard.press('2'); await sleep(900);
-  const sc = await S(() => { const k = window.kh, x = k.engine.liveActive.get(k.S.project.tracks[0].id); return x && k.S.project.tracks[0].clips.find(c => c.id === x.clipId).name; });
+  const sc = await S(() => { const k = window.kh, x = k.engine.liveActive.get(k.S.project.tracks[0].id); return x && k.S.project.tracks[0].slots.find(c => c && c.id === x.clipId).name; });
   expect(sc === 'Break', `la touche 2 doit lancer la scène 2 (clip actif : ${sc})`);
 });
 
@@ -5238,11 +5238,11 @@ test('UX02d', 'Téléphone', 'Pincer à deux doigts zoome l’arrangement ; un c
 });
 
 const ctxItems = () => page.$$eval('.menu-list.ctx [role=menuitem]', l => l.map(b => ({ id: b.dataset.ctx, txt: b.querySelector('span').textContent, key: b.querySelector('kbd')?.textContent ?? '', off: b.disabled })));
-test('UX03a', 'Arrangement', 'Clic droit sur un clip : menu avec Renommer, Dupliquer, Scinder ici, Boucler, Copier, Supprimer et leurs raccourcis', async () => {
+test('UX03a', 'Arrangement', 'Clic droit sur un clip : menu avec Renommer, Dupliquer, Scinder ici, Boucler, Copier, Copier dans la vue Session, Supprimer et leurs raccourcis', async () => {
   const sel = await clipSel(1, 0); await page.click(sel, { button: 'right', position: { x: 200, y: 40 } });
   expect(await page.isVisible('.menu-list.ctx'), 'menu du clip absent');
-  const it = await ctxItems(); expect(it.map(x => x.id).join() === 'rename,dup,split,loop,copy,del', 'lignes : ' + JSON.stringify(it));
-  expect(it[1].key === 'Ctrl+D' && it[4].key === 'Ctrl+C' && it[5].key === 'Suppr' && it[2].txt === 'Scinder ici', 'raccourcis ou libellés : ' + JSON.stringify(it));
+  const it = await ctxItems(); expect(it.map(x => x.id).join() === 'rename,dup,split,loop,copy,toslot,del', 'lignes : ' + JSON.stringify(it));
+  expect(it[1].key === 'Ctrl+D' && it[4].key === 'Ctrl+C' && it[6].key === 'Suppr' && it[2].txt === 'Scinder ici', 'raccourcis ou libellés : ' + JSON.stringify(it));
   expect(await page.getAttribute('.menu-list.ctx', 'role') === 'menu' && (await page.getAttribute('.menu-list.ctx', 'aria-label')).includes('Ligne de basse'), 'nom accessible du menu');
   expect(await S(() => window.kh.S.selClip === window.kh.S.project.tracks[1].clips[0].id), 'le clip visé doit être sélectionné');
   const m = await box('.menu-list.ctx'); expect(m.x >= 0 && m.y >= 0 && m.x + m.width <= 1500 && m.y + m.height <= 900, 'menu hors de l’écran');
@@ -5279,8 +5279,8 @@ test('UX03c', 'Accessibilité', 'Menu du clip au clavier : Maj+F10 l’ouvre, le
   await page.focus(sel); await page.keyboard.press('Shift+F10');
   await page.keyboard.press('ArrowDown'); expect(await page.evaluate(() => document.activeElement?.dataset.ctx) === 'dup', 'flèche bas');
   await page.keyboard.press('End'); expect(await page.evaluate(() => document.activeElement?.dataset.ctx) === 'del', 'touche Fin');
-  await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowUp'); expect(await page.evaluate(() => document.activeElement?.dataset.ctx) === 'loop', 'flèche haut (la ligne grisée est sautée)');
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp'); expect(await page.evaluate(() => document.activeElement?.dataset.ctx) === 'loop', 'flèche haut (la ligne grisée est sautée)');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   near((await proj()).tracks[2].clips.length, 0, 0, 'Entrée sur Supprimer');
   for (const [l, w] of [['en', 'Split here'], ['es', 'Dividir aquí'], ['fr', 'Scinder ici']]) { await page.evaluate(l => window.kh.setLang(l), l); await page.click(await clipSel(1, 0), { button: 'right', position: { x: 100, y: 40 } }); expect((await ctxItems())[2].txt === w, 'non traduit en ' + l); await page.keyboard.press('Escape'); }
 });
@@ -5485,7 +5485,7 @@ test('UX08b', 'Mixeur', 'Crête retenue une seconde ; le témoin de saturation r
   await S(() => window.kh.emit()); expect(!(await page.$('.meter.clip')), 'le témoin revient après un redessin');
 });
 
-const liveCell = (ti, ci) => page.evaluate(([a, b]) => { const t = window.kh.S.project.tracks[a], c = [...t.clips].sort((x, y) => x.start - y.start)[b]; return `.lcell[data-clip="${c.id}"]`; }, [ti, ci]);
+const liveCell = (ti, ci) => page.evaluate(([a, b]) => { const t = window.kh.S.project.tracks[a], c = t.slots[b]; return `.lcell[data-clip="${c.id}"]`; }, [ti, ci]);
 test('UX09a', 'Live', 'La case qui joue se remplit au fil de sa boucle, puis repart de zéro', async () => {
   const r = await S(() => { const f = window.kh.loopPart, g = window.kh.beatsToLaunch; return [f(0, 0, 16), f(4, 0, 16), f(20, 0, 16), f(40, 32, 16), f(3, 0, 0), g(0, 16), g(1, 16), g(12, 16), g(15.5, 16), g(2, 4), g(7, 1)].join(); });
   expect(r === '0,0.25,0.25,0.5,0,4,4,1,1,1,0', 'calculs du Live : ' + r);
@@ -6004,7 +6004,7 @@ async function liveRecSetup(len = '1') {
 }
 const takeState = () => S(() => { const r = window.kh.engine.liveRec; return r ? { from: r.from, clipId: r.clipId } : null; });
 test('LR01', 'Live', 'Enregistrer un clip à la volée : ● sur une piste, la prise part à la mesure, les notes jouées s’y rangent, puis le clip tourne en boucle', async () => {
-  const tid = await liveRecSetup('1'), n0 = await S(() => window.kh.S.project.tracks[1].clips.length);
+  const tid = await liveRecSetup('1'), n0 = await S(() => window.kh.S.project.tracks[1].slots.filter(Boolean).length);
   expect(await S(() => window.kh.S.project.liveLen) === 1, 'longueur de prise non enregistrée');
   await page.click(`.lrec[data-rec="${tid}"]`);
   expect(await S(() => window.kh.engine.playing && window.kh.engine.mode === 'live'), 'le Live doit démarrer');
@@ -6016,35 +6016,36 @@ test('LR01', 'Live', 'Enregistrer un clip à la volée : ● sur une piste, la p
   await until(() => S(() => window.kh.engine.currentStep() - window.kh.engine.liveRec.from >= 3.6), 'position', 3000);
   await S(() => window.kh.noteOn(64, 0.9)); await sleep(200); await S(() => window.kh.noteOff(64));
   await until(async () => !(await takeState()), 'la prise ne se termine pas', 4000); await sleep(150);
-  const r = await S(() => { const k = window.kh, tr = k.S.project.tracks[1], c = tr.clips[tr.clips.length - 1]; return { n: tr.clips.length, c, act: k.engine.liveActive.get(tr.id)?.clipId }; });
+  const r = await S(() => { const k = window.kh, tr = k.S.project.tracks[1], c = tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1]; return { n: tr.slots.filter(Boolean).length, c, act: k.engine.liveActive.get(tr.id)?.clipId }; });
   expect(r.n === n0 + 1 && r.c.len === 16 && r.c.patLen === 16, `clip créé : ${JSON.stringify([r.n, r.c.len])}`);
   expect(r.c.notes.length === 1 && r.c.notes[0].p === 64 && Math.abs(r.c.notes[0].s - 4) <= 1 && r.c.notes[0].l >= 1, 'note enregistrée : ' + JSON.stringify(r.c.notes));
   expect(r.act === r.c.id, 'le clip enregistré doit tourner aussitôt');
   await until(() => page.$(`.lcell.playing[data-clip="${r.c.id}"]`), 'le clip enregistré n’est pas marqué en lecture', 3000);
   await page.click('[data-act=stopall]'); await sleep(200);
-  await page.keyboard.press('Control+z'); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0, 'Annuler doit retirer la prise');
+  await page.keyboard.press('Control+z'); expect(await S(() => window.kh.S.project.tracks[1].slots.filter(Boolean).length) === n0, 'Annuler doit retirer la prise');
 });
-test('LR02', 'Live', 'Batterie : les pads joués pendant la prise remplissent le motif ; le clip enregistré sonne en boucle et apparaît dans l’arrangement', async () => {
+test('LR02', 'Live', 'Batterie : les pads joués pendant la prise remplissent le motif ; le clip enregistré sonne en boucle et se range dans la grille', async () => {
   await liveRecSetup('2');
   const did = await S(() => window.kh.S.project.tracks[0].id);
   await page.click(`.lrec[data-rec="${did}"]`); await until(async () => (await takeState())?.from != null, 'la prise ne part pas');
   await until(() => S(() => window.kh.engine.currentStep() - window.kh.engine.liveRec.from >= 0.5), 'position', 3000);
   await S(() => window.kh.padHit(0, 1)); await sleep(500); await S(() => window.kh.padHit(1, 0.6));
   await until(async () => !(await takeState()), 'la prise ne se termine pas', 5000);
-  const c = await S(() => { const tr = window.kh.S.project.tracks[0]; return tr.clips[tr.clips.length - 1]; });
+  const c = await S(() => { const tr = window.kh.S.project.tracks[0]; return tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1]; });
   expect(c.len === 32 && c.drums[0].filter(Boolean).length === 1 && c.drums[1].filter(Boolean).length === 1, 'motif enregistré : ' + JSON.stringify([c.len, c.drums[0].filter(Boolean), c.drums[1].filter(Boolean)]));
   const k0 = c.drums[0].findIndex(Boolean), k1 = c.drums[1].findIndex(Boolean);
   expect(k0 <= 2 && k1 >= 6 && k1 <= 12 && Math.abs(c.drums[1][k1] - 0.6) < 0.01, `places et nuance des coups : kick ${k0}, caisse ${k1}`);
   const lv = await S(() => window.qa.level(1500)); expect(lv > 0.02, 'le clip enregistré doit sonner en boucle : ' + lv);
-  await page.click('[data-act=stopall]'); await tab('editor');
-  expect(await page.$(`.clip[data-id="${c.id}"]`), 'le clip enregistré doit être dans l’arrangement');
+  await page.click('[data-act=stopall]'); await sleep(150);
+  expect(await page.$(`.lcell[data-clip="${c.id}"]`), 'le clip enregistré doit être dans la grille de la vue Session');
+  expect(!(await page.$(`.clip[data-id="${c.id}"]`)), 'la prise ne doit pas aller dans l’arrangement (V23 : grille séparée)');
 });
 test('LR03', 'Live', 'Un second appui abandonne la prise (rien n’est gardé, la musique continue) ; Arrêter pendant une prise garde ce qui a été joué', async () => {
-  const tid = await liveRecSetup('4'), n0 = await S(() => window.kh.S.project.tracks[1].clips.length);
+  const tid = await liveRecSetup('4'), n0 = await S(() => window.kh.S.project.tracks[1].slots.filter(Boolean).length);
   await page.click('.lcell[data-clip] >> nth=0'); await sleep(300);
   await page.click(`.lrec[data-rec="${tid}"]`); await until(async () => (await takeState())?.from != null, 'la prise ne part pas');
   await page.click(`.lrec[data-rec="${tid}"]`); await sleep(200);
-  expect(!(await takeState()) && await S(() => window.kh.S.project.tracks[1].clips.length) === n0, 'prise non abandonnée');
+  expect(!(await takeState()) && await S(() => window.kh.S.project.tracks[1].slots.filter(Boolean).length) === n0, 'prise non abandonnée');
   expect(await S(() => window.kh.engine.playing && window.kh.engine.liveActive.size > 0), 'la musique doit continuer');
   expect(!(await page.$(`.lrec.on, .lrec.armed`)), 'bouton encore allumé');
   // Arrêter tout pendant une prise : ce qui a été joué est gardé (et annulable).
@@ -6053,11 +6054,11 @@ test('LR03', 'Live', 'Un second appui abandonne la prise (rien n’est gardé, l
   await S(() => window.kh.noteOn(67)); await sleep(150); await S(() => window.kh.noteOff(67));
   await page.click('[data-act=stopall]'); await sleep(200);
   const tr = await S(() => window.kh.S.project.tracks[1]);
-  expect(tr.clips.length === n0 + 1 && tr.clips[tr.clips.length - 1].notes.length === 1, 'la prise arrêtée doit garder sa note');
+  expect(tr.slots.filter(Boolean).length === n0 + 1 && tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1].notes.length === 1, 'la prise arrêtée doit garder sa note');
   // Une prise arrêtée sans rien jouer ne laisse pas de clip vide.
   await page.click(`.lrec[data-rec="${tid}"]`); await until(async () => (await takeState())?.from != null, 'la prise ne part pas');
   await page.click('[data-act=stopall]'); await sleep(200);
-  expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 1, 'clip vide laissé par une prise arrêtée');
+  expect(await S(() => window.kh.S.project.tracks[1].slots.filter(Boolean).length) === n0 + 1, 'clip vide laissé par une prise arrêtée');
 });
 test('LR04', 'Live', 'Au clavier : ● se déclenche avec Entrée ; une piste audio n’a pas de bouton ; longueur gardée dans le fichier ; textes traduits', async () => {
   const tid = await liveRecSetup('8');
@@ -6089,7 +6090,7 @@ test('LR05', 'Live', 'Arpégiateur et répétition de notes pendant une prise à
     await until(() => S(() => { const r = window.kh.engine.liveRec; return !r || window.kh.engine.currentStep() - r.from >= 13; }), 'position de fin', 3000);
     await S(() => { window.kh.noteOff(60); window.kh.noteOff(64); });
     await until(async () => !(await takeState()), 'la prise ne se termine pas', 4000); await sleep(150);
-    const c = await S(() => { const tr = window.kh.S.project.tracks[1]; return tr.clips[tr.clips.length - 1]; });
+    const c = await S(() => { const tr = window.kh.S.project.tracks[1]; return tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1]; });
     const ns = [...c.notes].sort((a, b) => a.s - b.s);
     expect(ns.length >= 3 && ns.length <= 5, 'notes égrenées rangées : ' + JSON.stringify(ns));
     expect(ns.every(n => (n.p === 60 || n.p === 64) && n.s >= 0 && n.s + n.l <= 16 && Math.abs(n.s - Math.round(n.s)) < 1e-6 && Math.abs(n.v - 0.7) < 0.01), 'hauteurs, places ou nuances : ' + JSON.stringify(ns));
@@ -6104,7 +6105,7 @@ test('LR05', 'Live', 'Arpégiateur et répétition de notes pendant une prise à
     await until(() => S(() => { const r = window.kh.engine.liveRec; return !r || window.kh.engine.currentStep() - r.from >= 9; }), 'position de fin', 3000);
     await S(() => window.kh.noteOff(36));
     await until(async () => !(await takeState()), 'la prise de batterie ne se termine pas', 4000);
-    const d = await S(() => { const tr = window.kh.S.project.tracks[0]; return tr.clips[tr.clips.length - 1].drums[0]; });
+    const d = await S(() => { const tr = window.kh.S.project.tracks[0]; return tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1].drums[0]; });
     const hits = d.map((v, i) => v ? i : -1).filter(i => i >= 0);
     expect(hits.length >= 3 && hits.every(i => i <= 11), 'coups répétés rangés : ' + JSON.stringify(hits));
   } finally { await S(() => { window.kh.kb.arp = 'off'; window.kh.kb.repeat = 0; window.kh.kb.arpRate = 2; }); }
@@ -6124,7 +6125,7 @@ test('LR06', 'Live', 'Pitch bend et molette joués pendant une prise à la volé
     await w(100); k.onMidi([0x80, 69, 0]);
   });
   await until(async () => !(await takeState()), 'la prise ne se termine pas', 5000); await sleep(150);
-  const c = await S(() => { const tr = window.kh.S.project.tracks[1]; return tr.clips[tr.clips.length - 1]; });
+  const c = await S(() => { const tr = window.kh.S.project.tracks[1]; return tr.slots.filter(Boolean)[tr.slots.filter(Boolean).length - 1]; });
   const pb = c.ctl?.pb ?? [], mod = c.ctl?.mod ?? [];
   expect(c.notes.length === 1 && c.notes[0].p === 69, 'note de la prise : ' + JSON.stringify(c.notes));
   expect(pb.length >= 4 && Math.max(...pb.map(p => p.v)) > 0.99 && pb[pb.length - 1].v === 0, 'courbe de bend : ' + JSON.stringify(pb));
@@ -9064,6 +9065,281 @@ test('LC03', 'Latence compensée', 'Gros projet en parallèle avec des limiteurs
   });
   expect(r.parts > 1 && r.m < 1e-3 && r.oa === r.ob, 'parallèle calé : ' + JSON.stringify(r));
 });
+
+// ============ V23 : vue Session et Live Loops ============
+const slotId = (ti, si) => page.evaluate(([a, b]) => window.kh.S.project.tracks[a].slots[b]?.id ?? null, [ti, si]);
+const slotCellSel = async (ti, si) => `.lcell[data-clip="${await slotId(ti, si)}"]`;
+const liveOn = () => S(() => { const e = window.kh.engine, o = {}; for (const [k, v] of e.liveActive) o[k] = v; return o; });
+const sessionAt = bpm => S(() => { const p = window.kh.S.project; p.bpm = 240; p.metronome = false; p.liveQ = 0; window.kh.commit(); });
+test('SE01', 'Vue Session', 'Grille à part de l’arrangement : créée depuis l’arrangement à la première ouverture, clips copiés (modifier l’un ne touche pas l’autre)', async () => {
+  await tab('live');
+  const r = await S(() => { const p = window.kh.S.project; return { sc: p.scenes.length, max: Math.max(...p.tracks.map(t => t.clips.length)), lens: p.tracks.map(t => t.slots.length), same: p.tracks.some(t => t.slots.some(c => c && t.clips.some(x => x.id === c.id))), names: p.tracks[0].slots.map(c => c && c.name) }; });
+  expect(r.sc === r.max + 2 && r.lens.every(n => n === r.sc), 'scènes créées : ' + JSON.stringify(r));
+  expect(!r.same, 'la grille et l’arrangement ne doivent pas partager un clip');
+  expect(r.names[0] === 'Beat' && r.names[1] === 'Break' && r.names[2] === null, 'ordre des clips : ' + JSON.stringify(r.names));
+  near(await page.$$eval('.lscene[data-scene]', e => e.length), r.sc, 0, 'lignes de scène affichées');
+  // Modifier le clip de la grille (motif) ne touche pas l’arrangement.
+  await S(() => { const t = window.kh.S.project.tracks[0]; t.slots[0].drums[0][3] = 1; window.kh.commit(); });
+  expect(await S(() => window.kh.S.project.tracks[0].clips[0].drums[0][3] !== 1), 'l’arrangement a changé avec la grille');
+  // L’export (l’arrangement) ignore la grille : même durée qu’avant.
+  const d = await S(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)), a = await k.renderOffline(p); p.tracks.forEach(t => { t.slots = t.slots.map(() => null); }); const b = await k.renderOffline(p); return [a.length, b.length]; });
+  expect(d[0] === d[1], 'la grille change la durée de l’export : ' + d);
+});
+test('SE02', 'Vue Session', 'Case vide : ＋ crée un motif vide de la longueur des prises (instrument), annulable ; ⋯ ouvre ses réglages', async () => {
+  await tab('live'); await page.selectOption('[data-role=livelen]', '2');
+  const tid = await S(() => window.kh.S.project.tracks[1].id), n = await S(() => window.kh.S.project.tracks[1].slots.findIndex(c => !c));
+  await page.click(`.lempty[data-etrack="${tid}"][data-slot="${n}"]`);
+  const c = await page.evaluate(([i]) => window.kh.S.project.tracks[1].slots[i], [n]);
+  expect(c && c.len === 32 && c.patLen === 32 && c.notes.length === 0, 'clip créé : ' + JSON.stringify(c && [c.len, c.notes]));
+  expect(await page.$(`.lcell[data-clip="${c.id}"]`), 'la case ne montre pas le nouveau clip');
+  await page.click(`[data-slotset="${c.id}"]`); await page.waitForSelector('#slot[open]');
+  expect((await page.textContent('#slot h2')).includes('scène ' + (n + 1)), 'titre des réglages');
+  await page.click('#slot [data-act=close]'); await sleep(80);
+  await page.keyboard.press('Control+z'); expect(await page.evaluate(i => window.kh.S.project.tracks[1].slots[i], n) === null, 'Annuler doit vider la case');
+});
+test('SE03', 'Vue Session', 'Glisser une case vers une autre : déplacement, copie avec Ctrl, refus vers une piste d’un autre genre', async () => {
+  await tab('live');
+  const a = await slotCellSel(1, 0), id = await slotId(1, 0), dst = await S(() => `.lempty[data-etrack="${window.kh.S.project.tracks[1].id}"][data-slot="3"]`);
+  const ba = await box(a), bd = await box(dst);
+  await page.mouse.move(ba.x + 20, ba.y + 20); await page.mouse.down(); await page.mouse.move(ba.x + 40, ba.y + 40, { steps: 4 });
+  expect(await page.$('.lghost'), 'pas de fantôme pendant le glissé'); await page.mouse.move(bd.x + bd.width / 2, bd.y + bd.height / 2, { steps: 6 }); await page.mouse.up(); await sleep(120);
+  let r = await S(() => window.kh.S.project.tracks[1].slots.map(c => c && c.id));
+  expect(r[0] === null && r[3] === id, 'déplacement : ' + JSON.stringify(r)); expect(!(await S(() => window.kh.engine.playing)), 'un glissé ne doit pas lancer le clip');
+  // Copie (Ctrl) vers la piste 2 (même genre).
+  const src = `.lcell[data-clip="${id}"]`, d2 = await S(() => `.lempty[data-etrack="${window.kh.S.project.tracks[2].id}"][data-slot="2"]`);
+  const bs = await box(src), b2 = await box(d2);
+  await page.keyboard.down('Control'); await page.mouse.move(bs.x + 20, bs.y + 20); await page.mouse.down(); await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, { steps: 8 }); await page.mouse.up(); await page.keyboard.up('Control'); await sleep(120);
+  r = await S(() => ({ a: window.kh.S.project.tracks[1].slots[3]?.id, b: window.kh.S.project.tracks[2].slots[2] }));
+  expect(r.a === id && r.b && r.b.id !== id, 'copie avec Ctrl : ' + JSON.stringify([r.a, r.b && r.b.id]));
+  // Vers la batterie : refusé.
+  const bs2 = await box(src), d3 = await S(() => `.lempty[data-etrack="${window.kh.S.project.tracks[0].id}"][data-slot="3"]`), b3 = await box(d3);
+  await page.mouse.move(bs2.x + 20, bs2.y + 20); await page.mouse.down(); await page.mouse.move(b3.x + b3.width / 2, b3.y + b3.height / 2, { steps: 8 }); await page.mouse.up(); await sleep(120);
+  expect(await S(() => window.kh.S.project.tracks[0].slots[3] === null && !!window.kh.S.project.tracks[1].slots[3]), 'un clip d’instrument ne doit pas aller sur la batterie');
+  expect((await page.textContent('#toast')).includes('même genre'), 'message du refus');
+});
+test('SE04', 'Vue Session', 'Glisser entre les vues : une case vers l’arrangement (calée sur la mesure), un clip de l’arrangement vers une case', async () => {
+  await S(() => { window.kh.S.px = 8; window.kh.emit(); }); await tab('live');
+  const id = await slotId(1, 0), n0 = await S(() => window.kh.S.project.tracks[1].clips.length);
+  const lane = await S(() => `.lane[data-id="${window.kh.S.project.tracks[1].id}"]`), bl = await box(lane), bc = await box(`.lcell[data-clip="${id}"]`);
+  // Mesure 9 (pas 128) : 128 × 8 px depuis le bord de la piste.
+  await page.mouse.move(bc.x + 20, bc.y + 20); await page.mouse.down(); await page.mouse.move(bl.x + 128 * 8 + 30, bl.y + bl.height / 2, { steps: 10 }); await page.mouse.up(); await sleep(150);
+  const t = await S(() => window.kh.S.project.tracks[1]);
+  expect(t.clips.length === n0 + 1, 'clip non copié dans l’arrangement'); const c = t.clips.find(x => x.start === 128);
+  expect(c && c.id !== id && !c.launch && t.slots[0]?.id === id, 'copie dans l’arrangement : ' + JSON.stringify(t.clips.map(x => x.start)));
+  // Clip de l’arrangement → case vide de la grille : copié, l’arrangement ne bouge pas.
+  const ac = await S(() => `.clip[data-id="${window.kh.S.project.tracks[1].clips[0].id}"]`), dst = await S(() => `.lempty[data-etrack="${window.kh.S.project.tracks[1].id}"][data-slot="2"]`);
+  const ba = await box(ac), bd = await box(dst), before = await S(() => window.kh.S.project.tracks[1].clips.map(x => x.start).join());
+  await page.mouse.move(ba.x + 10, ba.y + 20); await page.mouse.down(); await page.mouse.move(bd.x + bd.width / 2, bd.y + bd.height / 2, { steps: 12 }); await page.mouse.up(); await sleep(150);
+  const r = await S(() => ({ s: window.kh.S.project.tracks[1].slots[2], arr: window.kh.S.project.tracks[1].clips.map(x => x.start).join(), id0: window.kh.S.project.tracks[1].clips[0].id }));
+  expect(r.s && r.s.id !== r.id0 && r.s.start === 0, 'clip non copié dans la case'); expect(r.arr === before, `l’arrangement a bougé : ${before} → ${r.arr}`);
+});
+test('SE05', 'Vue Session', 'Menus : « Copier dans la vue Session » sur un clip de l’arrangement, « Copier dans l’arrangement » dans les réglages d’une case (à la tête de lecture)', async () => {
+  await tab('live'); const n = await S(() => window.kh.S.project.tracks[2].slots.filter(Boolean).length);
+  await page.click(await clipSel(2, 0), { button: 'right' }); await page.click('.menu-list.ctx [data-ctx=toslot]'); await sleep(100);
+  expect(await S(() => window.kh.S.project.tracks[2].slots.filter(Boolean).length) === n + 1, 'clip non copié dans la grille');
+  expect((await page.textContent('#toast')).includes('vue Session'), 'message de confirmation');
+  await S(() => { window.kh.engine.pos = 70; }); const id = await slotId(2, 0);
+  await page.click(`[data-slotset="${id}"]`); await page.click('#slot [data-act=s2arr]'); await sleep(100);
+  const r = await S(() => window.kh.S.project.tracks[2].clips.map(c => c.start));
+  expect(r.includes(64), 'la copie doit se caler sur la mesure de la tête de lecture : ' + r);
+  expect(!(await page.$('#slot[open]')), 'les réglages restent ouverts');
+});
+test('SE06', 'Vue Session', 'Modes « tenir » (joue tant qu’on appuie) et « bascule » (un appui lance, le suivant arrête)', async () => {
+  await sessionAt(); await tab('live'); await S(() => { window.kh.S.project.liveQ = 1; window.kh.commit(); });
+  const tid = await S(() => window.kh.S.project.tracks[1].id), id = await slotId(1, 0);
+  await page.click(`[data-slotset="${id}"]`); await page.selectOption('#slot [data-role=smode]', 'gate');
+  expect((await page.textContent('#slot [data-role=smodetip]')).includes('tant que'), 'explication du mode');
+  await page.click('#slot [data-act=close]'); await sleep(80);
+  expect(await S(() => window.kh.S.project.tracks[1].slots[0].launch.mode === 'gate'), 'mode non enregistré');
+  const sel = `.lcell[data-clip="${id}"]`, b = await box(sel);
+  expect((await page.getAttribute(sel, 'aria-label')).includes('Tenir'), 'mode annoncé aux lecteurs d’écran');
+  await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === id), 'tenir : le clip ne part pas à l’appui', 2000);
+  await sleep(500); expect(await page.evaluate(t => window.kh.engine.liveActive.has(t), tid), 'tenir : le clip s’arrête alors qu’on appuie');
+  await page.mouse.up(); await until(() => page.evaluate(t => !window.kh.engine.liveActive.has(t), tid), 'tenir : le clip ne s’arrête pas au relâchement', 2000);
+  await S(() => window.kh.engine.stop());
+  // Bascule.
+  await S(() => { window.kh.S.project.tracks[1].slots[0].launch = { mode: 'toggle' }; window.kh.commit(); }); await sleep(60);
+  await page.click(sel); await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === id), 'bascule : premier appui', 2000);
+  await sleep(300); await page.click(sel); await until(() => page.evaluate(t => !window.kh.engine.liveActive.has(t), tid), 'bascule : le second appui doit arrêter le clip', 2000);
+  await S(() => window.kh.engine.stop());
+});
+test('SE07', 'Vue Session', 'Mode « répéter » : tenu, le clip repart du début à chaque temps ; relâché, il s’arrête. Au clavier, la touche tenue fait pareil', async () => {
+  await sessionAt(); await tab('live'); await S(() => { const p = window.kh.S.project; p.liveQ = 4; p.tracks[1].slots[0].launch = { mode: 'repeat' }; window.kh.commit(); });
+  const tid = await S(() => window.kh.S.project.tracks[1].id), sel = await slotCellSel(1, 0), b = await box(sel);
+  await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down();
+  const seen = new Set(); for (let i = 0; i < 30; i++) { const s = await page.evaluate(t => window.kh.engine.liveActive.get(t)?.since, tid); if (s !== undefined) seen.add(s); await sleep(60); }
+  expect(seen.size >= 3 && [...seen].every(s => s % 4 === 0), 'le clip doit repartir à chaque temps : ' + [...seen]);
+  await page.mouse.up(); await until(() => page.evaluate(t => !window.kh.engine.liveActive.has(t), tid), 'répéter : arrêt au relâchement', 2000);
+  await S(() => window.kh.engine.stop()); await sleep(100);
+  // Clavier : « tenir » suit la touche Entrée.
+  await S(() => { window.kh.S.project.tracks[1].slots[0].launch = { mode: 'gate' }; window.kh.S.project.liveQ = 1; window.kh.commit(); }); await sleep(60);
+  await page.focus(await slotCellSel(1, 0)); await page.keyboard.down('Enter');
+  await until(() => page.evaluate(t => window.kh.engine.liveActive.has(t), tid), 'Entrée tenue ne lance pas le clip', 2000); await sleep(300);
+  expect(await page.evaluate(t => window.kh.engine.liveActive.has(t), tid), 'le clip s’arrête alors que la touche est tenue');
+  await page.keyboard.up('Enter'); await until(() => page.evaluate(t => !window.kh.engine.liveActive.has(t), tid), 'Entrée relâchée n’arrête pas le clip', 2000);
+  await S(() => window.kh.engine.stop());
+});
+test('SE08', 'Vue Session', 'Legato : le clip lancé reprend là où en était celui qu’il remplace (même départ de boucle)', async () => {
+  await sessionAt(); await tab('live');
+  await S(() => { const t = window.kh.S.project.tracks[0]; t.slots[1].launch = { legato: true }; window.kh.commit(); }); await sleep(60);
+  const tid = await S(() => window.kh.S.project.tracks[0].id);
+  await page.click(await slotCellSel(0, 0)); await until(() => page.evaluate(t => window.kh.engine.liveActive.has(t), tid), 'premier clip', 3000);
+  const s0 = await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid); await sleep(700);
+  await page.click(await slotCellSel(0, 1)); const id1 = await slotId(0, 1);
+  await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === id1), 'le clip legato ne part pas', 3000);
+  const s1 = await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid);
+  expect(s1 === s0, `legato : départ de boucle ${s1} au lieu de ${s0}`);
+  expect(await page.$(`.lcell[data-clip="${id1}"] .lmode`), 'le legato doit être signalé sur la case');
+  // Sans legato : le clip repart de son début.
+  await S(() => { delete window.kh.S.project.tracks[0].slots[0].launch; window.kh.commit(); }); await sleep(60);
+  await page.click(await slotCellSel(0, 0)); const id0 = await slotId(0, 0);
+  await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === id0), 'retour au premier clip', 3000);
+  expect(await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid) > s0, 'sans legato, le clip doit repartir de son début');
+  await S(() => window.kh.engine.stop());
+});
+test('SE09', 'Vue Session', 'Enchaînements automatiques : « clip suivant » après une mesure, « arrêter », et l’action « sinon » quand la probabilité ne tombe pas', async () => {
+  await sessionAt(); await tab('live');
+  const tid = await S(() => window.kh.S.project.tracks[0].id), [a, b] = [await slotId(0, 0), await slotId(0, 1)];
+  await page.click(`[data-slotset="${a}"]`); await page.selectOption('#slot [data-role=sbars]', '1'); await page.selectOption('#slot [data-role=sfollow1]', 'next');
+  expect((await page.textContent('#slot .sfollow .tip')).includes('⤳'), 'explication de l’enchaînement actif'); await page.click('#slot [data-act=close]'); await sleep(80);
+  await S(() => { const t = window.kh.S.project.tracks[0]; t.slots[1].launch = { follow: 'stop', bars: 1 }; window.kh.commit(); }); await sleep(60);
+  expect(await page.$(`.lcell[data-clip="${a}"] .lfol`), 'enchaînement non signalé sur la case');
+  await page.click(`.lcell[data-clip="${a}"]`); await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === a), 'départ', 3000);
+  const since = await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid);
+  await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.clipId, tid).then(x => x === b), 'le clip suivant ne s’enchaîne pas', 3000);
+  expect(await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid) === since + 16, 'enchaînement hors de la mesure');
+  await until(() => page.evaluate(t => !window.kh.engine.liveActive.has(t), tid), '« arrêter » ne coupe pas la piste', 3000);
+  expect(await S(() => window.kh.engine.playing), 'les autres pistes doivent continuer (le transport tourne)');
+  await S(() => window.kh.engine.stop());
+  // Probabilité 0 % : l’action « sinon » (premier clip) prend la main, « au hasard » suit le tirage.
+  await S(() => { const t = window.kh.S.project.tracks[0]; t.slots[0].launch = { follow: 'next', follow2: 'again', chance: 0, bars: 1 }; window.kh.engine.rnd = () => 0.5; window.kh.commit(); });
+  await page.click(`.lcell[data-clip="${a}"]`); await until(() => page.evaluate(t => window.kh.engine.liveActive.get(t)?.since, tid).then(x => x !== undefined), 'départ', 3000);
+  const s0 = await page.evaluate(t => window.kh.engine.liveActive.get(t).since, tid);
+  await until(() => page.evaluate(([t, s]) => window.kh.engine.liveActive.get(t)?.since > s, [tid, s0]), 'l’action « sinon » ne se fait pas', 3000);
+  expect(await page.evaluate(t => window.kh.engine.liveActive.get(t).clipId, tid) === a, '« rejouer » doit relancer le même clip');
+  await S(() => { window.kh.engine.stop(); window.kh.engine.rnd = Math.random; });
+  const f = await S(() => { const k = window.kh, t = { slots: [{ id: 'a' }, null, { id: 'b' }, { id: 'c' }] }; return ['next', 'prev', 'first', 'last', 'again', 'stop', 'none'].map(x => k.session.followTarget(t, 3, x, 0)).concat([k.session.followTarget(t, 0, 'any', 0.99), k.session.followTarget(t, 0, 'other', 0)]); });
+  expect(JSON.stringify(f) === JSON.stringify([0, 2, 0, 3, 3, null, 'keep', 3, 2]), 'cibles des enchaînements : ' + JSON.stringify(f));
+});
+test('SE10', 'Vue Session', 'Scène avec tempo et signature : réglés dans ⋯, montrés sur la scène, appliqués à son lancement', async () => {
+  await tab('live'); await S(() => { window.kh.S.project.bpm = 200; window.kh.S.project.liveQ = 1; window.kh.commit(); });
+  await page.click('[data-sceneset="1"]'); await page.waitForSelector('#scene[open]');
+  await page.fill('#scene [data-role=scname]', 'Refrain'); await page.press('#scene [data-role=scname]', 'Tab');
+  await page.fill('#scene [data-role=scbpm]', '150'); await page.press('#scene [data-role=scbpm]', 'Tab');
+  await page.selectOption('#scene [data-role=scsig]', '3/4'); await page.click('#scene [data-act=close]'); await sleep(80);
+  const sc = await S(() => window.kh.S.project.scenes[1]);
+  expect(sc.name === 'Refrain' && sc.bpm === 150 && sc.sig === 3 && sc.den === 4, 'réglages de la scène : ' + JSON.stringify(sc));
+  expect((await page.textContent('.lscene[data-scene="1"]')).includes('Refrain') && (await page.textContent('.lscene[data-scene="1"] [data-role=sceneinfo]')) === '150 · 3/4', 'la scène ne montre pas ses réglages');
+  await page.click('.lscene[data-scene="0"]'); await sleep(400); expect(await S(() => window.kh.S.project.bpm) === 200, 'la scène 1 ne doit pas changer le tempo');
+  await page.click('.lscene[data-scene="1"]'); await until(() => S(() => window.kh.S.project.bpm === 150), 'le tempo de la scène ne s’applique pas', 3000);
+  expect(await S(() => window.kh.bar()) === 12 && await page.inputValue('#sig') === '3', 'la signature 3/4 ne s’applique pas');
+  // Tempo invalide : refusé (le champ se vide, la scène garde son tempo).
+  await page.click('[data-sceneset="1"]'); await page.fill('#scene [data-role=scbpm]', '999'); await page.press('#scene [data-role=scbpm]', 'Tab');
+  expect(await S(() => window.kh.S.project.scenes[1].bpm === undefined), 'un tempo hors limites doit être retiré'); await page.click('#scene [data-act=close]');
+  await S(() => window.kh.engine.stop()); await page.selectOption('#sig', '4');
+});
+test('SE11', 'Vue Session', 'Scènes : ajouter, insérer, dupliquer (avec ses clips), supprimer ; la dernière ne peut pas partir', async () => {
+  await tab('live'); const n = await S(() => window.kh.S.project.scenes.length);
+  await page.click('[data-act=addscene]'); near(await page.$$eval('.lscene[data-scene]', e => e.length), n + 1, 0, 'scène ajoutée en bas');
+  await page.click('[data-sceneset="0"]'); await page.click('#scene [data-act=scdup]'); await sleep(80);
+  const r = await S(() => { const p = window.kh.S.project; return { n: p.scenes.length, a: p.tracks[0].slots[0], b: p.tracks[0].slots[1] }; });
+  expect(r.n === n + 2 && r.b && r.b.name === r.a.name && r.b.id !== r.a.id, 'duplication de la scène 1 avec ses clips');
+  await page.click('[data-sceneset="1"]'); await page.click('#scene [data-act=scadd]'); await sleep(80);
+  expect(await S(() => window.kh.S.project.scenes.length === window.kh.S.project.tracks[0].slots.length && window.kh.S.project.tracks[0].slots[2] === null), 'insertion sous la scène 2');
+  await page.click('[data-sceneset="2"]'); await page.click('#scene [data-act=scdel]'); await sleep(80);
+  near(await S(() => window.kh.S.project.scenes.length), n + 2, 0, 'suppression');
+  await page.keyboard.press('Control+z'); near(await S(() => window.kh.S.project.scenes.length), n + 3, 0, 'annulation de la suppression');
+  await S(() => { const p = window.kh.S.project; p.scenes = [p.scenes[0]]; p.tracks.forEach(t => t.slots.length = 1); window.kh.commit(); }); await sleep(80);
+  await page.click('[data-sceneset="0"]'); expect(await page.isDisabled('#scene [data-act=scdel]'), 'la dernière scène ne doit pas pouvoir être supprimée'); await page.click('#scene [data-act=close]');
+});
+test('SE12', 'Vue Session', 'Enregistrer une performance dans l’arrangement : scènes jouées, écrites à partir de la tête de lecture, tempo de scène compris ; annulable', async () => {
+  await sessionAt(); await tab('live');
+  await S(() => { const p = window.kh.S.project; p.scenes[1].bpm = 180; window.kh.engine.pos = 128; window.kh.commit(); });
+  const before = await S(() => JSON.stringify(window.kh.S.project.tracks.map(t => t.clips)));
+  await page.click('[data-act=perfrec]'); expect(await page.getAttribute('[data-act=perfrec]', 'aria-pressed') === 'true', 'bouton non armé');
+  await page.click('.lscene[data-scene="0"]'); await until(() => S(() => window.kh.engine.liveActive.size > 0), 'scène 1', 3000);
+  await until(() => S(() => window.kh.engine.currentStep() >= 30), 'deux mesures', 5000);
+  await page.click('.lscene[data-scene="1"]'); await until(() => S(() => window.kh.S.project.bpm === 180), 'scène 2', 3000);
+  await until(() => S(() => window.kh.engine.currentStep() >= 50), 'une mesure de plus', 5000);
+  await page.click('[data-act=stopall]'); await sleep(200);
+  const r = await S(() => { const p = window.kh.S.project, t = p.tracks[0]; return { bpm: p.bpm, tempos: p.tempos, clips: t.clips.filter(c => c.start >= 128 && c.start < 200).map(c => [c.start, c.len, c.name]) }; });
+  expect(r.clips.length >= 2 && r.clips[0][0] === 128 && r.clips[0][2] === 'Beat' && r.clips.some(c => c[2] === 'Break'), 'clips écrits : ' + JSON.stringify(r.clips));
+  const at = r.clips.find(c => c[2] === 'Break')[0];
+  expect(at % 16 === 0 && at >= 128 + 32, 'le clip de la scène 2 doit commencer sur la mesure où elle a été lancée : ' + at);
+  expect(r.bpm === 240 && r.tempos.some(m => m.s === at && m.bpm === 180), 'tempo de la scène dans l’arrangement : ' + JSON.stringify([r.bpm, r.tempos]));
+  expect((await page.textContent('#toast')).includes('arrangement'), 'message de fin');
+  await page.keyboard.press('Control+z'); expect(await S(() => JSON.stringify(window.kh.S.project.tracks.map(t => t.clips))) === before, 'Annuler doit retirer la performance');
+  await page.click('[data-act=perfrec]'); expect(await page.getAttribute('[data-act=perfrec]', 'aria-pressed') === 'false', 'bouton non désarmé');
+});
+test('SE13', 'Vue Session', 'Armer l’enregistrement en plein jeu : la performance commence à la mesure en cours ; désarmer l’écrit aussitôt', async () => {
+  await sessionAt(); await tab('live'); await S(() => { window.kh.engine.pos = 0; });
+  await page.click('.lscene[data-scene="0"]'); await until(() => S(() => window.kh.engine.currentStep() >= 20), 'jeu', 5000);
+  await page.click('[data-act=perfrec]'); const from = await S(() => window.kh.engine.perfRec?.start);
+  expect(from === 16, 'départ de la performance : ' + from);
+  await until(() => S(() => window.kh.engine.currentStep() >= 40), 'jeu', 5000); await page.click('[data-act=perfrec]'); await sleep(150);
+  const c = await S(() => window.kh.S.project.tracks[0].clips.filter(c => c.start === 0 && c.len < 64).map(x => [x.start, x.len, x.offset, x.patLen]));
+  // Le morceau écrit commence en mesure 2 du clip (motif décalé de 16 pas, modulo sa longueur), à la tête de lecture.
+  expect(c.length === 1 && c[0][1] >= 20 && c[0][1] <= 32 && c[0][2] === 16 % c[0][3], 'morceau écrit : ' + JSON.stringify(c));
+  expect(await S(() => window.kh.engine.playing), 'désarmer ne doit pas arrêter la musique'); await S(() => window.kh.engine.stop());
+});
+test('SE14', 'Vue Session', 'Fichier : grille, scènes et réglages de lancement gardés ; un ancien projet reçoit sa grille ; des cases abîmées sont écartées sans perdre le reste', async () => {
+  await tab('live'); await S(() => { const p = window.kh.S.project; p.scenes[0].bpm = 99; p.scenes[0].name = 'Intro'; p.tracks[1].slots[0].launch = { mode: 'toggle', follow: 'next', chance: 0.5 }; window.kh.commit(); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), menu('bSave')]); const f = path.join(TMP, 'session.khm'); await dl.saveAs(f);
+  const saved = JSON.parse(fs.readFileSync(f, 'utf8'));
+  expect(saved.project.scenes[0].bpm === 99 && saved.project.tracks[1].slots[0].launch.mode === 'toggle', 'grille absente du fichier');
+  await newBlank(); await page.setInputFiles('#fProj', f); await sleep(400); await tab('live');
+  const r = await S(() => { const p = window.kh.S.project; return { n: p.scenes[0].name, l: p.tracks[1].slots[0].launch }; });
+  expect(r.n === 'Intro' && r.l.follow === 'next' && r.l.chance === 0.5, 'réglages relus : ' + JSON.stringify(r));
+  expect((await page.textContent('.lscene[data-scene="0"]')).includes('Intro'), 'nom de scène affiché');
+  // Cases abîmées.
+  saved.project.tracks[1].slots[1] = { nope: 1 }; saved.project.tracks[1].slots[0].launch = 'x'; saved.project.scenes[1].bpm = -5;
+  const g = path.join(TMP, 'session-bad.khm'); fs.writeFileSync(g, JSON.stringify(saved)); await page.setInputFiles('#fProj', g); await sleep(400);
+  const q = await S(() => { const p = window.kh.S.project; return { s1: p.tracks[1].slots[1], l: p.tracks[1].slots[0]?.launch, bpm: p.scenes[1].bpm, n: p.tracks[1].slots[0]?.name }; });
+  expect(q.s1 === null && q.l === undefined && q.bpm === undefined && !!q.n, 'nettoyage : ' + JSON.stringify(q));
+  // Ancien projet (sans grille) : la grille est recréée depuis l’arrangement.
+  delete saved.project.scenes; saved.project.tracks.forEach(t => delete t.slots); const o = path.join(TMP, 'old-session.khm'); fs.writeFileSync(o, JSON.stringify(saved));
+  await page.setInputFiles('#fProj', o); await sleep(400); await tab('editor'); await tab('live');
+  expect(await S(() => window.kh.S.project.tracks[0].slots[0]?.name === 'Beat'), 'grille non recréée');
+});
+test('SE15', 'Vue Session', 'Éditer un clip de la grille : « Modifier les notes » ouvre l’éditeur ; scinder est refusé ; supprimer vide la case', async () => {
+  await tab('live'); const id = await slotId(1, 0);
+  await page.click(`[data-slotset="${id}"]`); await page.click('#slot [data-act=sedit]'); await sleep(150);
+  expect(await S(() => window.kh.S.tab === 'editor' && window.kh.S.selClip) === id, 'l’éditeur ne montre pas le clip de la grille');
+  expect(await page.inputValue('#panel .cname-in') === await S(() => window.kh.S.project.tracks[1].slots[0].name), 'nom du clip dans l’éditeur');
+  await page.click('#panel [data-act=split]'); expect((await page.textContent('#toast')).includes('vue Session'), 'scinder doit expliquer le refus');
+  await page.click('#panel [data-act=dup]'); await sleep(80);
+  expect(await S(() => window.kh.S.project.tracks[1].slots.filter(c => c && c.name === window.kh.S.project.tracks[1].slots[0].name).length) === 2, 'dupliquer doit poser la copie dans une case');
+  await S(() => { window.kh.S.selClip = window.kh.S.project.tracks[1].slots[0].id; window.kh.emit(); });
+  await page.click('#panel [data-act=del]'); await sleep(80);
+  expect(await S(() => window.kh.S.project.tracks[1].slots[0] === null && window.kh.S.project.tracks[1].clips.length > 0), 'supprimer doit vider la case, sans toucher l’arrangement');
+});
+test('SE16', 'Vue Session', 'Accessibilité : cases et ⋯ nommées, Échap ferme les réglages, ⋯ de 44 px au doigt, clic droit ouvre les réglages', async () => {
+  await tab('live');
+  const labels = await page.$$eval('.lslot [data-slotset], .lslot [data-sceneset], .lempty', l => l.map(e => e.getAttribute('aria-label') || ''));
+  expect(labels.length > 10 && labels.every(x => x.length > 4), 'boutons sans nom : ' + labels.filter(x => x.length <= 4).length);
+  const id = await slotId(1, 0); await page.click(`.lcell[data-clip="${id}"]`, { button: 'right' }); await page.waitForSelector('#slot[open]');
+  expect(await page.evaluate(() => document.activeElement?.dataset.role) === 'smode', 'le focus doit aller sur le mode de lancement');
+  await page.keyboard.press('Escape'); await sleep(80); expect(!(await page.$('#slot[open]')), 'Échap ne ferme pas les réglages');
+  expect(!(await S(() => window.kh.engine.playing)), 'le clic droit ne doit pas lancer le clip');
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.tap('#tabs [data-tab=live]'); await pg.waitForSelector('.lset');
+    const w = await pg.$$eval('.lslot .lset', l => Math.min(...l.map(e => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))));
+    expect(w >= 44, 'boutons ⋯ trop petits au doigt : ' + w);
+    await pg.tap('.lslot .lset >> nth=1'); await pg.waitForSelector('#slot[open], #scene[open]'); await pg.waitForTimeout(450);   // fin de l’animation d’ouverture
+    const h = await pg.$$eval('dialog[open] select', l => Math.min(...l.map(e => e.getBoundingClientRect().height))); expect(h >= 44, 'menus des réglages trop petits au doigt : ' + h);
+  } finally { await ctx2.close(); }
+});
+test('SE17', 'Vue Session', 'Trois langues : réglages d’une case et d’une scène, bouton d’enregistrement de la performance', async () => {
+  for (const [l, a, b, c] of [['en', 'Launch mode', 'Scene 1 settings', 'Record to arrangement'], ['es', 'Modo de lanzamiento', 'Ajustes de la escena 1', 'Grabar en el arreglo'], ['fr', 'Lancement', 'Réglages de la scène 1', 'Enregistrer dans l’arrangement']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await tab('live');
+    expect((await page.textContent('[data-act=perfrec]')).includes(c), `bouton de performance (${l})`);
+    await page.click('[data-slotset] >> nth=0'); expect((await page.textContent('#slot')).includes(a), `réglages d’une case (${l})`); await page.keyboard.press('Escape');
+    await page.click('[data-sceneset="0"]'); expect((await page.textContent('#scene h2')) === b, `réglages d’une scène (${l})`); await page.keyboard.press('Escape');
+  }
+});
+
 
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
