@@ -1,4 +1,5 @@
 // Éditeur de batterie : séquenceur pas à pas et pads.
+import { grooveMenu } from './miditools';
 import { drumBank } from '../../audio/banks';
 import { audioFiles, doublePattern, loadSample, pickFiles, shiftPattern } from '../../actions';
 import { engine } from '../../audio/engine';
@@ -30,7 +31,7 @@ function drumBar(tr: Track, c: Clip | null) {
   }, label);
   return h('div', { class: 'ebar' }, h('strong', {}, typeIcon('drums'), ' ' + tr.name),
     h('div', { class: 'segs', role: 'group' }, view('seq', t('drum.seq')), view('pads', t('drum.pads'))),
-    c && clipTools(c), c && lengthSelect(c, [1, 2, 4]), c && resSelect(c),
+    c && clipTools(c), c && lengthSelect(c, [1, 2, 4]), c && resSelect(c), c && grooveMenu(c),
     h('label', { class: 'fld' }, t('drum.kit'), kit),
     slider(t('drum.swing'), 0, 0.6, 0.01, S.project.swing, v => S.project.swing = v, pct, '', false, 0),
     c && h('button', { title: t('tip.clear'), data: { act: 'clear' }, onclick: () => { c.drums = c.drums!.map(r => r.map(() => 0)); commit(); } }, t('act.clear')),

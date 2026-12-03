@@ -1,4 +1,5 @@
-import { addTrack, arrToSlot, consolidate, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTrack, editTempo, freezeTrack, moveTrack, pickAudio, removeTempo, renameMarker, selectedClips, setLoopToClip, splitClipAt, unfreezeTrack } from '../actions';
+import { showMidiIn } from './midiin';
+import { addTrack, arrToSlot, consolidate, setMidiIn, copyClip, deleteClip, deleteTrack, duplicateClip, duplicateTrack, editTempo, freezeTrack, moveTrack, pickAudio, removeTempo, renameMarker, selectedClips, setLoopToClip, splitClipAt, unfreezeTrack } from '../actions';
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { buffers, commit, emit, findTrack, revert, S, select } from '../store';
@@ -44,6 +45,7 @@ function head(tr: Track, depth = 0) {
     act('tdup', '⧉', t('track.dup'), () => duplicateTrack(tr.id)),
     // Groupes et couleur (V21).
     ...groupItems(tr, menuAct(tmenu)), swatches(tr, () => { tmenu.open = false; }),
+    ...(tr.type !== 'audio' ? [act('tmidi', '🎹', t('mi.menu'), () => showMidiIn(tr.id), { data: { act: 'midiin' } })] : []),
     ...(tr.type !== 'audio' ? [act('tfrz' + (tr.frozen ? ' on' : ''), '❄', t(frz), () => { if (tr.frozen) unfreezeTrack(tr.id); else freezeTrack(tr.id); }, { data: { act: 'freeze' }, 'aria-pressed': String(!!tr.frozen) })] : []),
     h('hr', {}), act('del danger', '✕', t('track.delete'), () => deleteTrack(tr.id))));
   const hasAuto = Object.values(tr.auto ?? {}).some(l => l?.length);
@@ -62,7 +64,12 @@ function head(tr: Track, depth = 0) {
       h('button', {
         class: 'mini autob' + (tr.autoShow ? ' on' : '') + (hasAuto ? ' has' : ''), title: t('auto.toggle'), 'aria-label': `${t('auto.toggle')} – ${tr.name}`, 'aria-pressed': String(!!tr.autoShow),
         onclick: (e: Event) => { e.stopPropagation(); tr.autoShow = tr.autoShow ? '' : 'vol'; commit(); },
-      }, 'A'), vol),
+      }, 'A'),
+      // Armement MIDI (V28) : plusieurs pistes armées jouent ensemble depuis un même clavier (et s'enregistrent ensemble).
+      tr.type !== 'audio' && h('button', {
+        class: 'mini armb' + (tr.midiIn?.arm ? ' on' : ''), title: t('mi.armTip'), 'aria-label': `${t('mi.arm')} – ${tr.name}`, 'aria-pressed': String(!!tr.midiIn?.arm), data: { act: 'arm' },
+        onclick: (e: Event) => { e.stopPropagation(); setMidiIn(tr.id, { arm: !tr.midiIn?.arm }); },
+      }, '●'), vol),
     // Niveau de la piste, visible sans quitter l'arrangement (même mesure que le vumètre du mixeur).
     meter(tr.id, tr.name, 'hmeter'),
   );

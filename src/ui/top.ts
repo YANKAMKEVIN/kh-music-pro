@@ -1,5 +1,6 @@
 import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
 import { showLoops } from './loops';
+import { captureMidi } from '../actions/midi';
 import { showBand } from './band';
 import { engine } from '../audio/engine';
 import { LANGS, Lang, lang, setLang, t } from '../i18n';
@@ -158,7 +159,7 @@ export function buildTop(onLang: () => void) {
       b('bTap', 'pill', 'Tap', t('top.tapTip'), tapTempo), sig,
       tgl('bMetro', '♪', t('top.metroTip'), () => { S.project.metronome = !S.project.metronome; commit(); }),
       tgl('bLoop', '⟲', t('top.loopTip'), () => { S.project.loop = !S.project.loop; commit(); }),
-      take),
+      take, b('bCapture', 'pill', '⊕', t('cap.tip'), () => { captureMidi(); })),
     more);
 
   // Barre d'arrangement (V18), juste au-dessus des pistes : ajout de pistes (comme la maquette), grille, zoom, tempo, repères, notes.
@@ -262,7 +263,7 @@ function buildHelp() {
   const k = (s: string) => `<kbd>${s}</kbd>`;
   const piano = ['A', 'S', 'D', 'F', 'G', 'H', 'J'].map(x => k(keyLabel(x))).join('');
   const rows: [string, string][] = [
-    [k(t('help.key.space')), 'space'], [k(t('help.key.enter')), 'enter'], [k('R'), 'rec'], [`${k('L')} / ${k('M')}`, 'loop'],
+    [k(t('help.key.space')), 'space'], [k(t('help.key.enter')), 'enter'], [k('R'), 'rec'], [`${k(t('help.key.shift'))}+${k('R')}`, 'capture'], [`${k('L')} / ${k('M')}`, 'loop'],
     [`${k('Ctrl')}+${k('Z')} / ${k('Y')}`, 'undo'], [`${k('Ctrl')}+${k('D')}`, 'dup'], [`${k('Ctrl')}+${k('E')}`, 'split'],
     [k(t('help.key.del')), 'del'], [`${k('Ctrl')}+${k('S')}`, 'save'], [`${k('Ctrl')}+${k('G')}`, 'group'], [piano + '…', 'piano'],
     [`${k(keyLabel('Z'))} / ${k('X')}`, 'octave'], [`${k('Ctrl')}+${k('A')} / ${k('C')} / ${k('V')}`, 'notes'], [`${k('←')} ${k('→')} ${k('↑')} ${k('↓')}`, 'arrows'], [`${k('1')}–${k('9')}`, 'scenes'], [k(t('help.key.shiftClick')), 'multi'], [k(t('help.key.shiftDrag')), 'looprule'], [k(t('help.key.ctrlWheel')), 'zoom'], [k(t('help.key.shiftWheel')), 'hscroll'], [`${k('1')}–${k('8')} · ${k(keyLabel('A'))}–${k('K')}`, 'pads'],

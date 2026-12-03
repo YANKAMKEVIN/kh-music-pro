@@ -1,3 +1,5 @@
+import { synTarget } from '../../input';
+import { learnBar, mapSlider } from '../learn';
 // Réglages de l'instrument, instruments du Mac (version bureau) et sampler.
 import { SUSTAIN_BANKS } from '../../audio/sustain';
 import { recordedDynamics } from '../../audio/banks';
@@ -31,7 +33,7 @@ export function synthPanel(tr: Track, collapsible = false) {
   };
   const ms = (v: number) => Math.round(v * 1000) + ' ms';
   const sl = (key: string, min: number, max: number, step: number, prop: keyof typeof sp, fmt?: (v: number) => string) =>
-    slider(t('syn.' + key), min, max, step, clamp(sp[prop] as number, min, max), v => { (sp as any)[prop] = v; }, fmt);
+    mapSlider(slider(t('syn.' + key), min, max, step, clamp(sp[prop] as number, min, max), v => { (sp as any)[prop] = v; }, fmt), synTarget(tr.id, prop as string, min, max, step));
   const specific: (HTMLElement | false)[] =
     sp.engine === 'au' ? [] : sp.engine === 'fm' ? [sl('ratio', 0.5, 8, 0.5, 'ratio', v => '×' + v), sl('fmAmt', 0, 6, 0.05, 'fmAmt', v => v.toFixed(1)), sl('fmDecay', 0.02, 2, 0.01, 'fmDecay', ms)]
       : sp.engine === 'pluck' ? [sl('damp', 0, 1, 0.01, 'damp', pct)]
@@ -51,6 +53,7 @@ export function synthPanel(tr: Track, collapsible = false) {
     sp.engine === 'au' && engine.mix.instOf(tr.id) === undefined && h('span', { class: 'tip', role: 'status', data: { aui: 'state' } }, t(auBridge() ? 'aui.loading' : 'aui.missing')),
     collapsible && h('button', { class: 'pill' + (open ? ' on' : ''), data: { act: 'synthopen' }, 'aria-expanded': String(open), title: t('syn.settingsTip'), onclick: () => { S.synthOpen = !S.synthOpen; emit(); } }, `🎚 ${t('syn.settings')} ${open ? '▴' : '▾'}`),
     h('button', { class: 'pill' + (S.kbShow ? ' on' : ''), data: { act: 'okb' }, 'aria-pressed': String(S.kbShow), title: t('okb.tip'), onclick: () => { S.kbShow = !S.kbShow; emit(); } }, '🎹 ' + t('okb.title')),
+    open && learnBar(),
     collapsible && h('span', { class: 'tip' }, t('hint.pianoRoll'))];
   if (!open) return h('div', { class: 'synth' }, ...head);
   // Instrument du Mac : ses réglages sont dans sa propre fenêtre ; ici, seulement l'octave et la plage du pitch bend.

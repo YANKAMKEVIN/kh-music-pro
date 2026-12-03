@@ -1321,3 +1321,22 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 14 cas de QA : VF01-VF04 (menu Voix, vocodeur, transformateur, dé-esseur mesurés au rendu), WM01-WM04 (onglets au clavier, algorithme, « Caler les attaques » au rendu, repères à la souris, au clavier et au double clic, enregistrement), EV01-EV02 (enveloppe), FN01-FN02 (notes trouvées, justesse recalée et mesurée, glisser d'un demi-ton, vibrato, durée), CN01-CN02 (consolider audio et instrument), V27L (trois langues, au doigt sur téléphone).
 - **Non vérifié** : écoute à l'oreille sur une vraie voix (naturel de la retouche, du vocodeur et du transformateur), Windows.
 
+## 31. V28 — MIDI créatif (version 0.28.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Groove** (`src/model/groove.ts`) : `Groove { id, name, pts: {d, v}[16] }` (décalage en pas et facteur de force par double-croche). `GROOVES` (9 d'usine, noms `groove.<id>`), `Project.grooves?` (tirés d'un clip), `Clip.groove? { id, amt }`. `grooveAt()` n'agit que sur les notes à moins de 0,26 pas d'une double-croche (triolets et placement libre intacts). Appliqué à l'écoute dans `schedule.ts` (notes et batterie : retard × durée du pas, force × `vm`). `commitGroove` déplace les notes ; en batterie seule la force pourrait être gardée, donc pas de bouton « Appliquer pour de bon ». `grooveFromHits` moyenne les écarts par double-croche ; un son enregistré passe par `transients()`.
+- **Outils MIDI** (`src/model/miditools.ts`, fonctions pures à graine) : `strum`, `euclid`/`rhythm`, `vary` (1re note de chaque mesure gardée), `randomize`, `stepInScale`. Actions dans `src/actions/midi.ts`, interface dans `src/ui/editor/miditools.ts` (`midiToolsMenu`, `grooveMenu`, `memorizeButton`, `stepSeq`). Réglages de séance dans `S.mt`.
+- **Capture** (`src/model/capture.ts`) : `CaptureLog` garde 2 minutes / 2000 coups de tout ce qui est joué (clavier MIDI, ordinateur, écran, pads) ; la phrase = ce qui suit le dernier silence de plus de 3 s, sur la dernière piste jouée. `captureMidi()` : place absolue si tout a été joué en lecture, sinon depuis la tête de lecture (arrondie à la mesure) au tempo.
+- **Entrée MIDI des pistes** : `Track.midiIn? { ch, lo, hi, arm }`, effacé quand il revient à « tous canaux, tout le clavier, non armé ». `targetsFor()` dans `input.ts` : pistes armées dont canal et zone conviennent, sinon la piste choisie. `held` est indexé `piste:note`. L'arpégiateur ne joue que la piste choisie. Fenêtre `src/ui/midiin.ts`, bouton ● dans l'en-tête de piste.
+- **MPE** : `mpe = { on, range }` (localStorage `kh-mpe`). Sur les canaux 2 à 16, bend, pression (0xD0) et CC74 vont à la note du canal (`mpeExpr`), joués par des `ConstantSource` par voix (`PerNote` dans `voices.ts`) et écrits dans `Note.x { pb, pr, sl }` (pb en demi-tons). `noteExpr()` les rejoue au rendu.
+- **Assigner MIDI partout** (`src/ui/learn.ts`) : `tagMap`/`mapSlider` marquent un réglage, `installLearnPicker()` capte le clic en mode assignation n'importe où (classe `learning` sur `body`). Cibles `fx:<tranche>:<effet>:<réglage>:<min>:<max>:<pas>` et `syn:<piste>:<réglage>:...` décodées par `applyAny()` ; le curseur relié suit même dans une fenêtre qui n'est pas redessinée.
+- **Pas à pas** : `S.stepView`, 16 lignes dans la gamme à partir de la note la plus basse du clip, octave ▲▼, mêmes cases et même tête de lecture que la batterie.
+- **Accord mémorisé** : `kb.mem` (intervalles), `kb.chord === 0`.
+
+### Vérifications
+
+- 322 tests unitaires (dont 30 dans `tests/unit/v28.test.ts`).
+- 21 cas de QA : GV01-GV04 (grooves mesurés au rendu, dosage, appliquer, batterie, groove tiré de notes et d'un son, rechargement, suppression), MT01-MT04 (strum, rythme euclidien entendu, variation, hasard), CQ01-CQ02 (capture à l'arrêt, en lecture, batterie, Maj+R), MZ01-MZ03 (armement multiple, zones, canaux), XE01-XE02 (MPE enregistré par note, bend rejoué mesuré), LN01-LN02 (assigner un effet et un instrument, rechargement), SQ01-SQ02 (pas à pas souris, clavier, écoute, tête de lecture), CM01 (accord mémorisé), V28L (trois langues, au doigt).
+- **Non vérifié** : vrai clavier MPE et vrai clavier MIDI à plusieurs canaux (les messages sont simulés), écoute à l'oreille des grooves, Windows.
+

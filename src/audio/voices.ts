@@ -1,6 +1,6 @@
 /** Voix : boîte à rythmes synthétisée, pads, instruments mélodiques (synthés, échantillons, corde pincée). */
 import { playGranular, playOrgan, playPhysical, playTine, playWavetable } from './synths';
-import { KITS, type SynthParams, type Track } from '../types';
+import { KITS, type NoteExpr, type Pt, type SynthParams, type Track } from '../types';
 import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
 import { warpedBy } from './warp';
@@ -175,7 +175,9 @@ export function samplerPlay(p: SynthParams, buf: { duration: number }, midi: num
   const warp = p.smpWarp && p.smpBpm && bpm > 0 ? p.smpBpm / bpm : 1;
   return { a, b, rate, warp, mode };
 }
-export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number, t: number, dur: number | null, vel = 0.8, buffers?: Buffers): Voice | undefined {
+/** Expression propre à une note (V28, MPE) : hauteur et coupure (en cents) et volume (gain), branchés sur cette voix seulement. */
+export interface PerNote { bend?: AudioNode; cut?: AudioNode; amp?: GainNode }
+export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number, t: number, dur: number | null, vel = 0.8, buffers?: Buffers, pn?: PerNote | null): Voice | undefined {
   const c = mix.ctx;
   // Instrument du Mac (V19) : la note part en message MIDI vers le plugin, à l'échantillon près.
   if (p.engine === 'au') {
@@ -256,9 +258,12 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
   const peak = vel * level, sus = peak * p.s, a = Math.max(0.002, p.a, softAttack), dk = Math.max(0.01, p.d / 3), rk = Math.max(0.01, p.r / 3);
   const g = vca.gain;
   g.setValueAtTime(0, t);
-  filt.connect(vca).connect(dest);
+  filt.connect(vca).connect(pn?.amp ?? dest);
+  if (pn?.amp) pn.amp.connect(dest);
+  if (pn?.cut) pn.cut.connect(filt.detune);
   // Pitch bend et vibrato (V19) : toutes les voix de la piste suivent la même hauteur commune.
   const pitch = mix.pitchFor.get(dest);
+  if (pn?.bend) for (const s of srcs) { const d = (s as OscillatorNode | AudioBufferSourceNode).detune; if (d) pn.bend.connect(d); }
   if (pitch) for (const s of srcs) {
     const d = (s as OscillatorNode | AudioBufferSourceNode).detune;
     if (!d) continue;
@@ -294,4 +299,20 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
   }
   g.setTargetAtTime(0, tR, rk);
   for (const s of srcs) s.stop(tR + tail);
+}
+
+/**
+ * Expression enregistrée d'une note (V28, MPE) jouée à `t` : courbes de hauteur (demi-tons → cents), de glisse (CC74 → coupure,
+ * jusqu'à ±3 octaves autour du milieu) et de pression (volume de 0,5 à 1,25 de la note), à `dur` secondes par pas.
+ */
+export function noteExpr(mix: Mix, x: NoteExpr, t: number, dur: number, len: number): PerNote {
+  const c = mix.ctx, pn: PerNote = {};
+  const curve = (pts: Pt[], prm: AudioParam, f: (v: number) => number) => {
+    prm.setValueAtTime(f(pts[0].v), t);
+    for (const pt of pts) prm.linearRampToValueAtTime(f(pt.v), t + Math.max(0, pt.s) * dur);
+  };
+  if (x.pb?.length) { const k = mix.reg(c.createConstantSource()); k.offset.value = 0; curve(x.pb, k.offset, v => v * 100); k.start(t); pn.bend = k; k.stop(t + (len + 16) * dur); }
+  if (x.sl?.length) { const k = mix.reg(c.createConstantSource()); k.offset.value = 0; curve(x.sl, k.offset, v => (v - 0.5) * 7200); k.start(t); pn.cut = k; k.stop(t + (len + 16) * dur); }
+  if (x.pr?.length) { const g = c.createGain(); curve(x.pr, g.gain, v => 0.5 + 0.75 * v); pn.amp = g; }
+  return pn;
 }

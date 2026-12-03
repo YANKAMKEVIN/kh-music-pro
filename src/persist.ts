@@ -53,6 +53,14 @@ function cleanClip(c: unknown): boolean {
     const f = c.flex, ok = isObj(f) && typeof f.src === 'string' && Array.isArray(f.notes) && (f.notes as unknown[]).every(n => isObj(n) && ['t0', 't1', 'p', 'shift', 'vib', 'len'].every(k => finite(n[k])));
     if (!ok) delete c.flex;
   }
+  // V28 : groove suivi (identifiant et dosage lisibles), expression des notes (courbes de points finis).
+  if (c.groove !== undefined && !(isObj(c.groove) && typeof c.groove.id === 'string' && finite(c.groove.amt) && c.groove.amt >= 0 && c.groove.amt <= 1.5)) delete c.groove;
+  for (const n of (c.notes as Raw[] | undefined) ?? []) if (n.x !== undefined) {
+    if (!isObj(n.x)) { delete n.x; continue; }
+    const x = n.x;
+    for (const k of ['pb', 'pr', 'sl']) if (x[k] !== undefined && !(Array.isArray(x[k]) && (x[k] as unknown[]).every(q => isObj(q) && finite(q.s) && finite(q.v)))) delete x[k];
+    if (!x.pb && !x.pr && !x.sl) delete n.x;
+  }
   return true;
 }
 
@@ -120,6 +128,12 @@ function cleanTrack(t: unknown): boolean {
     if (!isObj(b) || !['drums', 'bass', 'keys'].includes(b.role as string) || typeof b.style !== 'string' || !frac(b.intensity) || !frac(b.complexity) || !finite(b.seed)) delete t.band;
     else if (b.clips !== undefined && !(Array.isArray(b.clips) && b.clips.every(x => typeof x === 'string'))) delete b.clips;
   }
+  // Entrée MIDI (V28) : canal 0..16, zone de touches valide, sinon la piste n'écoute que quand elle est choisie.
+  if (t.midiIn !== undefined) {
+    const m = t.midiIn, key = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 127;
+    if (!isObj(m) || !(Number.isInteger(m.ch) && (m.ch as number) >= 0 && (m.ch as number) <= 16) || !key(m.lo) || !key(m.hi) || (m.lo as number) > (m.hi as number)) delete t.midiIn;
+    else m.arm = !!m.arm;
+  }
   return true;
 }
 
@@ -140,6 +154,12 @@ export function upgradeProject(raw: unknown): Project {
   if (raw.scenes !== undefined) {
     if (!Array.isArray(raw.scenes) || !raw.scenes.every(x => isObj(x) && typeof x.id === 'string')) delete raw.scenes;
     else for (const x of raw.scenes as Raw[]) { if (typeof x.name !== 'string') x.name = ''; if (x.bpm !== undefined && !(finite(x.bpm) && x.bpm >= 20 && x.bpm <= 300)) delete x.bpm; if (x.sig !== undefined && !(finite(x.sig) && x.sig >= 1 && x.sig <= 16)) { delete x.sig; delete x.den; } }
+  }
+  // Grooves tirés d'un clip (V28) : 1 à 64 doubles-croches, décalages et forces finis.
+  if (raw.grooves !== undefined) {
+    const l = Array.isArray(raw.grooves) ? (raw.grooves as unknown[]).filter((g): g is Raw => isObj(g) && typeof g.id === 'string' && Array.isArray(g.pts) && g.pts.length > 0 && g.pts.length <= 64 && (g.pts as unknown[]).every(q => isObj(q) && finite(q.d) && finite(q.v))) : [];
+    for (const g of l) if (typeof g.name !== 'string') g.name = '';
+    if (l.length) raw.grooves = l; else delete raw.grooves;
   }
   // Piste d'accords (V26) : accords lisibles seulement (tonique 0..11, qualité connue), triés, un par position.
   if (raw.chords !== undefined) {

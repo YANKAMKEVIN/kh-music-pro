@@ -1,3 +1,5 @@
+import { fxTarget } from '../input';
+import { learnBar, mapSlider } from './learn';
 import { icon } from './icons';
 import { addAu, addInsert, addWam, convertAllStrips, convertStrip, moveInsert, moveInsertTo, removeInsert, revertStrip, saveWamStates } from '../actions';
 import { canRevert } from '../chain';
@@ -131,7 +133,7 @@ function card(tr: Track, ins: Insert, i: number) {
   grip.onpointerdown = e => dragCard(e, tr, ins);
   const btn = (act: string, label: string, tip: string, fn: () => void, off = false) => h('button', { class: 'mini', data: { act }, title: tip, 'aria-label': `${tip} – ${name}`, disabled: off, onclick: fn }, label);
   // Effets de studio (V21) : leur propre présentation (courbe de l'égaliseur, interrupteurs, réductions de gain).
-  const body = ins.type === 'rack' ? rackBody(tr, ins, id => showRack(id)) : isPro(ins.type) ? proBody(tr, ins) : isStudio(ins.type) ? studioBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
+  const body = ins.type === 'rack' ? rackBody(tr, ins, id => showRack(id)) : isPro(ins.type) ? proBody(tr, ins) : isStudio(ins.type) ? studioBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => mapSlider(slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def), fxTarget(tr.id, ins.id, k, min, max, step))));
   if (ins.type === 'wam') {
     // L'interface du plugin est fournie par le plugin lui-même, dès qu'il est chargé.
     const inst = liveWams.get(wamKey(tr.id, ins.id));
@@ -234,7 +236,7 @@ function render() {
     tr.inserts.length ? h('div', { class: 'fxlist' }, ...tr.inserts.map((ins, i) => card(tr, ins, i))) : h('p', { class: 'tip', data: { empty: '1' } }, t('fx.none')),
     // Modulateurs (V24) : sur les pistes seulement.
     isTrack && modsPanel(tr),
-    h('div', { class: 'fxfoot' }, add, h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close'))))].filter(Boolean) as Node[]);
+    h('div', { class: 'fxfoot' }, add, learnBar(), h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close'))))].filter(Boolean) as Node[]);
   const swap: Record<string, string> = { chainconv: 'chainback', chainall: 'chainback', chainback: 'chainconv' };
   if (was && swap[was] && !refocus) {
     const q = (act: string) => d.querySelector<HTMLElement>(`[data-act=${act}]:not(:disabled)`);

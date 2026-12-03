@@ -14,6 +14,7 @@ import { ctlLane, screenKeys } from './editor/controls';
 import { synthPanel } from './editor/synth';
 import { drumEditor } from './editor/drums';
 import { audioEditor, inputPanel } from './editor/audio';
+import { grooveMenu, memorizeButton, midiToolsMenu, stepSeq } from './editor/miditools';
 export * from './editor/names';
 export * from './editor/drums';
 export * from './editor/synth';
@@ -85,7 +86,7 @@ function gridTools(c: Clip) {
   return h('div', { class: 'tools' }, h('label', { class: 'fld' }, t('ed.grid'), sel),
     h('button', { class: 'pill' + (on ? ' on' : ''), data: { act: 'ctlshow' }, 'aria-pressed': String(on), disabled: has, title: t('ctl.showTip'), onclick: () => { S.ctlShow = !S.ctlShow; emit(); } }, '〰 ' + t('ctl.lane')),
     h('button', { title: t('tip.quantize'), data: { act: 'quantize' }, onclick: () => quantizeNotes(target(), GRIDS[S.grid] ?? 1, c.patLen!, S.quant) }, icon('magnet', 15), ' ' + t('act.quantize') + (S.quant.str < 1 || S.quant.swing ? ` ${Math.round(S.quant.str * 100)} %` : '')),
-    quantMenu(c, target));
+    quantMenu(c, target), midiToolsMenu(target), grooveMenu(c));
 }
 /** Réglages de la quantification (V19) : force, swing, humanisation, légato. */
 function quantMenu(c: Clip, target: () => Note[]) {
@@ -109,13 +110,14 @@ function scaleTools() {
   key.onchange = () => { P.key = +key.value; commit(); };
   const scale = h('select', { 'aria-label': t('ed.scale'), title: t('ed.scaleTip'), data: { role: 'scale' } }, ...Object.keys(SCALES).map(k => h('option', { value: k, selected: P.scale === k }, t('scale.' + k))));
   scale.onchange = () => { P.scale = scale.value; commit(); };
-  const chord = h('select', { 'aria-label': t('ed.chord'), title: t('ed.chordTip'), data: { role: 'chord' } }, ...[1, 3, 4].map(n => h('option', { value: String(n), selected: kb.chord === n }, t('chord.' + n))));
+  const chord = h('select', { 'aria-label': t('ed.chord'), title: t('ed.chordTip'), data: { role: 'chord' } }, ...[1, 3, 4].map(n => h('option', { value: String(n), selected: kb.chord === n }, t('chord.' + n))),
+    kb.mem.length ? h('option', { value: '0', selected: kb.chord === 0 }, t('cm.option', kb.mem.length)) : null);
   chord.onchange = () => { kb.chord = +chord.value; chord.blur(); };
   const arp = h('select', { 'aria-label': t('ed.arp'), title: t('ed.arpTip'), data: { role: 'arp' } }, ...['off', 'up', 'down', 'updown', 'random'].map(k => h('option', { value: k, selected: kb.arp === k }, t('arp.' + k))));
   arp.onchange = () => { kb.arp = arp.value as typeof kb.arp; arp.blur(); };
   const rate = h('select', { 'aria-label': t('ed.arpRate'), title: t('ed.arpRate'), data: { role: 'arprate' } }, ...[[1, '1/16'], [2, '1/8'], [4, '1/4']].map(([v, l]) => h('option', { value: String(v), selected: kb.arpRate === v }, String(l))));
   rate.onchange = () => { kb.arpRate = +rate.value; rate.blur(); };
-  return h('div', { class: 'tools' }, h('label', { class: 'fld' }, t('ed.scale'), key, scale), h('label', { class: 'fld' }, t('ed.chord'), chord), h('label', { class: 'fld' }, t('ed.arp'), arp, rate));
+  return h('div', { class: 'tools' }, h('label', { class: 'fld' }, t('ed.scale'), key, scale), h('label', { class: 'fld' }, t('ed.chord'), chord), memorizeButton(), h('label', { class: 'fld' }, t('ed.arp'), arp, rate));
 }
 // ---------- Piano roll ----------
 function pianoRoll(tr: Track, c: Clip) {
@@ -252,8 +254,11 @@ function pianoRoll(tr: Track, c: Clip) {
     h('div', { class: 'ebar' }, h('strong', {}, typeIcon('synth'), ' ' + tr.name), clipTools(c), lengthSelect(c, [1, 2, 4, 8]),
       h('div', { class: 'segs', role: 'group', 'aria-label': t('ed.transpose'), title: t('ed.transpose') },
         ...[-12, -1, 1, 12].map(n => h('button', { class: 'seg', data: { act: 'tr' + n }, 'aria-label': `${t('ed.transpose')} ${n > 0 ? '+' : ''}${n}`, onclick: () => transposeClip(n) }, (n > 0 ? '+' : '−') + Math.abs(n)))),
+    h('div', { class: 'segs', role: 'group', 'aria-label': t('step.view') },
+      h('button', { class: 'seg' + (S.stepView ? '' : ' on'), 'aria-pressed': String(!S.stepView), data: { act: 'rollview' }, onclick: () => { S.stepView = false; emit(); } }, t('step.roll')),
+      h('button', { class: 'seg' + (S.stepView ? ' on' : ''), 'aria-pressed': String(S.stepView), data: { act: 'stepview' }, title: t('step.tip'), onclick: () => { S.stepView = true; emit(); } }, t('step.steps'))),
       gridTools(c), scaleTools()),
-    synthPanel(tr, true), S.kbShow && screenKeys(), scroll);
+    synthPanel(tr, true), S.kbShow && screenKeys(), S.stepView ? stepSeq(tr, c) : scroll);
 }
 function emptyState(tr?: Track) {
   if (tr?.type === 'drums') return drumEditor(tr, null);
@@ -308,7 +313,7 @@ export function updateEditorPlayhead(step: number) {
   ph.style.display = inside ? 'block' : 'none';
   if (!inside) return;
   const local = (step - f.clip.start + f.clip.offset) % f.clip.patLen!;
-  const drums = f.track.type === 'drums';
+  const drums = f.track.type === 'drums' || S.stepView;   // vue pas à pas : mêmes cases que la batterie
   ph.style.left = (drums ? LABEL_W + Math.floor(local * edRes + 1e-6) * edStepW : local * edStepW) + 'px';
   ph.style.width = drums ? edStepW + 'px' : '2px';
 }

@@ -18,7 +18,7 @@ import { PIANO, padOf, pianoNote } from './keymap';
 import './style.css';
 import './ui/savealert.css';
 import { watchSaveHealth } from './ui/savealert';
-import { arrToSlot, moveSlotTo, newSlotClip, savePerformance, setLaunch, editScene, slotToArr, togglePerfRec, cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, groupTrack, jobPct, leaveGroup, moveToGroup, setColor, toggleFold, ungroup, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord } from './actions';
+import { arrToSlot, moveSlotTo, newSlotClip, savePerformance, setLaunch, editScene, slotToArr, togglePerfRec, cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, groupTrack, jobPct, leaveGroup, moveToGroup, setColor, toggleFold, ungroup, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord, captureMidi } from './actions';
 import { encodeWav, engine, lastRender, measureLoad, renderGroups, renderOffline, renderOpts } from './audio/engine';
 import { auBridge, createAu, createAuInstrument } from './audio/au';
 import { ioBridge } from './audio/native-io';
@@ -44,10 +44,18 @@ import { startTour } from './ui/tour';
 import { clock, createFromTemplate, showLibrary, showVersions, showWelcome } from './ui/library';
 import { beatsToLaunch, loopPart, refreshLive, renderLive, updateLive } from './ui/live';
 import { renderMixer, sectOpen, stripActive, updateMeters } from './ui/mixer';
+import { installLearnPicker } from './ui/learn';
 import { CLIP_AT, clipped, peakHold } from './ui/meters';
 import { buildTop, initFileInputs, renderTop } from './ui/top';
 import { initPowerSaving } from './audio/power';
 import * as V27A from './actions/voice';
+import * as V28A from './actions/midi';
+import * as V28G from './model/groove';
+import * as V28T from './model/miditools';
+import * as V28C from './model/capture';
+import * as V28U from './ui/editor/miditools';
+import { showMidiIn } from './ui/midiin';
+import { capLog, mpe, mpeExpr, targetsFor, heldKeys } from './input';
 import { fine } from './ui/editor/audio-fine';
 import { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize } from './audio/warp';
 import { pitchCurve, findNotes, analyzeVoice, renderFlex } from './audio/flex';
@@ -109,6 +117,7 @@ const down = new Map<string, number>();
 /** Le focus vient-il de la touche Tab (navigation au clavier) plutôt que d'un clic ou d'un doigt ? */
 let focusByTab = false;
 addEventListener('keydown', e => { if (e.key === 'Tab') focusByTab = true; }, true);
+installLearnPicker();   // V28 : en mode « Assigner MIDI », un clic désigne n'importe quel réglage
 addEventListener('pointerdown', () => { focusByTab = false; }, true);
 addEventListener('keydown', e => {
   const el = e.target as HTMLElement;
@@ -146,7 +155,8 @@ addEventListener('keydown', e => {
     const i = padOf(e.code);
     if (i >= 0) { if (!e.repeat) { padHit(i, 1, tr); flashPad(i); } return; }
   }
-  if (e.code === 'KeyR') toggleRecord();
+  if (e.code === 'KeyR' && e.shiftKey) captureMidi();   // V28 : capture après coup de ce qui vient d'être joué
+  else if (e.code === 'KeyR') toggleRecord();
   else if (k === 'l') $('bLoop').click();
   else if (k === 'm') $('bMetro').click();
 });
@@ -241,7 +251,7 @@ function crashNotice() {
 })();
 
 // Point d'accès pour les tests automatisés (QA) et le débogage.
-Object.assign(window, { kh: { analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, session: { ensureSession, writePerformance, followTarget, sliceClip, savePerformance, setLaunch, editScene, slotToArr, arrToSlot, moveSlotTo, newSlotClip, openSlot, openScene, togglePerfRec }, v27: { voice: V27A, fine, warp: { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize }, flex: { pitchCurve, findNotes, analyzeVoice, renderFlex }, onsets, clipEnvAt }, v26: { parseChord, parseProgression, detectChords, chordLabel, setChord, chordAtStep, genPart, playBand, playMusician, setBarText, writeProgression, recognizeChords, chordsFromBars, showBand, bandTrack }, v25: { loops: { LOOPS, loopShift, loopClip, loopTrack, addLoop, previewLoop, stopLoopPreview, showLoops }, sounds: { traits, presetTags, similarSounds }, wt: { wtSample, wtHarmonics, PH_MODES, organWave } }, v24: { racks: { newRack, rackChains, macroValue, stripById, padStripId, chainStripId, RACK_PRESETS, loadRack, savedRacks }, mods: { newMod, applyMod, modValue, lfoAt, envAt, modTargets }, slices: { equalSlices, detectSlices }, samplerPlay }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
+Object.assign(window, { kh: { analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, session: { ensureSession, writePerformance, followTarget, sliceClip, savePerformance, setLaunch, editScene, slotToArr, arrToSlot, moveSlotTo, newSlotClip, openSlot, openScene, togglePerfRec }, v28: { midi: V28A, groove: V28G, tools: V28T, capture: V28C, ui: V28U, showMidiIn, capLog, mpe, mpeExpr, targetsFor, heldKeys }, v27: { voice: V27A, fine, warp: { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize }, flex: { pitchCurve, findNotes, analyzeVoice, renderFlex }, onsets, clipEnvAt }, v26: { parseChord, parseProgression, detectChords, chordLabel, setChord, chordAtStep, genPart, playBand, playMusician, setBarText, writeProgression, recognizeChords, chordsFromBars, showBand, bandTrack }, v25: { loops: { LOOPS, loopShift, loopClip, loopTrack, addLoop, previewLoop, stopLoopPreview, showLoops }, sounds: { traits, presetTags, similarSounds }, wt: { wtSample, wtHarmonics, PH_MODES, organWave } }, v24: { racks: { newRack, rackChains, macroValue, stripById, padStripId, chainStripId, RACK_PRESETS, loadRack, savedRacks }, mods: { newMod, applyMod, modValue, lfoAt, envAt, modTargets }, slices: { equalSlices, detectSlices }, samplerPlay }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
 
 // Application installable et utilisable hors-ligne (version construite uniquement).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', async () => {

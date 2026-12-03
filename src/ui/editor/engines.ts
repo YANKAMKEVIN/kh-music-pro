@@ -1,3 +1,5 @@
+import { synTarget } from '../../input';
+import { mapSlider } from '../learn';
 // Réglages des synthés de la V25 : wavetable, granulaire, modélisation physique, orgue à tirettes, piano électrique à lames.
 import { audioFiles, loadSample, pickFiles } from '../../actions';
 import { engine } from '../../audio/engine';
@@ -13,8 +15,9 @@ const sec = (v: number) => (v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(1) 
 type NumKey = { [K in keyof SynthParams]-?: SynthParams[K] extends number | undefined ? K : never }[keyof SynthParams];
 
 /** Curseur d'un réglage facultatif (valeur par défaut `def`) : clé de texte `syn.<k>`. */
+let curTrack = '';   // piste dont on dessine les réglages (pour l'assignation MIDI, V28)
 function num(sp: SynthParams, k: NumKey, min: number, max: number, step: number, def: number, fmt: (v: number) => string, onMove?: () => void) {
-  return slider(t('syn.' + k), min, max, step, Math.max(min, Math.min(max, (sp[k] as number | undefined) ?? def)), v => { (sp as unknown as Record<string, number>)[k] = v; onMove?.(); }, fmt, 'eng-' + k, false, def);
+  return mapSlider(slider(t('syn.' + k), min, max, step, Math.max(min, Math.min(max, (sp[k] as number | undefined) ?? def)), v => { (sp as unknown as Record<string, number>)[k] = v; onMove?.(); }, fmt, 'eng-' + k, false, def), synTarget(curTrack, k, min, max, step));
 }
 function pick(sp: SynthParams, k: 'wtTable' | 'grSrc' | 'phMat', role: string, values: readonly string[], prefix: string, def: string) {
   const s = h('select', { 'aria-label': t('syn.' + k), data: { role } }, ...values.map(v => h('option', { value: v, selected: (sp[k] ?? def) === v }, t(prefix + v))));
@@ -52,6 +55,7 @@ function wtView(sp: SynthParams) {
 
 /** Réglages propres au moteur de l'instrument (false si le moteur n'est pas l'un de ceux de la V25). */
 export function engineControls(tr: Track): HTMLElement[] | false {
+  curTrack = tr.id;
   const sp = tr.synth!;
   switch (sp.engine) {
     case 'wt': {

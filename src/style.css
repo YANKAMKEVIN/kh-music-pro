@@ -374,7 +374,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 14px; }
   :root { --headw: 156px; }
   /* Téléphone (V18) : ligne 1 = ☰, transport, compteur ; ligne 2 = projet, métronome, boucle, prise */
   #top { padding: 8px 10px; gap: 8px; backdrop-filter: none; background: #0a0e1e; justify-content: space-between; }
-  .brand, .dtime, #bTap, #sig { display: none !important; }
+  .brand, .dtime, #bTap, #sig, #bCapture { display: none !important; }   /* Capturer : pour un clavier relié, pas sur téléphone */
   #more { order: -1; margin-left: 0; }
   #more > summary { display: flex; width: 40px; justify-content: center; font-size: 18px; }
   #more > .grp.out { position: fixed; left: 8px; right: 8px; z-index: 30; flex-wrap: wrap; padding: 10px; border-radius: 12px; background: rgba(15, 21, 44, .98); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); }
@@ -459,8 +459,8 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 14px; }
 .mtools { width: 170px; flex: none; display: flex; flex-direction: column; gap: 8px; }
 .mtools .tip { margin: 0; line-height: 1.4; color: var(--a3); }
 .spec { width: 150px; height: 70px; margin-top: auto; background: rgba(0, 0, 0, .4); border: 1px solid var(--line); border-radius: 10px; }
-.mixer.learning [data-map] { outline: 1px dashed var(--a3); outline-offset: 2px; cursor: pointer; border-radius: 4px; }
-.mixer.learning [data-map].armed { outline: 2px solid var(--a3); box-shadow: 0 0 12px var(--a3); }
+.learning [data-map], .learning .mappable { outline: 1px dashed var(--a3); outline-offset: 2px; cursor: pointer; border-radius: 4px; }
+.learning [data-map].armed { outline: 2px solid var(--a3); box-shadow: 0 0 12px var(--a3); }
 .sl[data-cc]::after { content: attr(data-cc); grid-column: 1 / -1; font-size: 9px; color: var(--a3); line-height: 1; }
 .perf > .pill, .perf > .fxgrid, .perf > .sl { flex: none; }
 
@@ -1018,3 +1018,10 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .fxnote.on { box-shadow: 0 0 0 2px var(--a1), 0 0 12px var(--a1); z-index: 1; }
 .fxnote:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (pointer: coarse) { .fxnote { height: 26px; line-height: 24px; } .finebox.voicebox { height: 240px; } .envpt { width: 28px; height: 28px; margin: -14px 0 0 -14px; } .finebox { height: 170px; } }
+
+/* V28 — armement MIDI, entrée MIDI, groove, outils MIDI, pas à pas */
+.mini.armb { color: var(--dim); }
+.mini.armb.on { background: var(--rec); color: #fff; border-color: var(--rec); box-shadow: 0 0 10px rgba(255, 77, 109, .55); }
+#midiin { width: min(560px, 94vw); }
+.mirow { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 10px 0; }
+.mirow select { height: 36px; }

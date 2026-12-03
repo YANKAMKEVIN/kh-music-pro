@@ -1,7 +1,8 @@
 import { addBus, addSend, analyzeMix, applyMixPreset, deleteBus, removeSend, toggleFold, ungroup } from '../actions';
 import { engine, measureLoad } from '../audio/engine';
 import { t } from '../i18n';
-import { clearMidiMap, ccOf, learn } from '../input';
+import { learn } from '../input';
+import { learnBar, tagMap } from './learn';
 import { S, commit, emit, select } from '../store';
 import { MIX_PRESETS, Project, Track, blankProject, canRoute, groupRows, isGroup, newTrack } from '../types';
 import { StripField, stripGet, stripSet } from '../chain';
@@ -26,14 +27,7 @@ function fader(label: string, value: number, set: (v: number) => void, def: numb
   return { inp, out };
 }
 
-/** Marque un réglage comme assignable à un contrôleur MIDI et affiche le bouton qui lui est relié. */
-function tag<T extends HTMLElement>(el: T, target: string): T {
-  el.dataset.map = target;
-  const cc = ccOf(target);
-  if (cc !== undefined) el.dataset.cc = 'CC ' + cc;
-  if (learn.target === target) el.classList.add('armed');
-  return el;
-}
+const tag = tagMap;
 
 // ---------- Sections repliables des tranches ----------
 export const SECTS = ['eq', 'fx', 'send', 'dyn'] as const;
@@ -182,9 +176,7 @@ export function renderMixer(): HTMLElement {
   const m = fader(t('mix.master'), p.master, v => p.master = v, defProj().master), DP = defProj();
   const root = h('div', { class: 'mixer' + (learn.on ? ' learning' : '') },
     h('div', { class: 'mtools' },
-      h('button', { class: 'pill' + (learn.on ? ' on' : ''), data: { act: 'learn' }, 'aria-pressed': String(learn.on), title: t('learn.tip'), onclick: () => { learn.on = !learn.on; learn.target = ''; emit(); } }, icon('knob', 16), ' ' + t('learn.title')),
-      learn.on && h('p', { class: 'tip' }, t(learn.target ? 'learn.move' : 'learn.pick')),
-      Object.keys(learn.map).length > 0 && h('button', { class: 'pill', data: { act: 'learnclear' }, onclick: clearMidiMap }, t('learn.clear')),
+      learnBar(),
       h('button', { class: 'pill', data: { act: 'busadd' }, title: t('bus.addTip'), onclick: addBus }, '＋ ' + t('bus.add')),
       loadBtn(),
       h('canvas', { class: 'spec', width: 150, height: 70, role: 'img', 'aria-label': t('mix.spectrum'), title: t('mix.spectrum') })),
@@ -214,17 +206,9 @@ export function renderMixer(): HTMLElement {
         h('div', { class: 'fcol' },
         h('div', { class: 'fwrap' }, meter('master', t('mix.master')), tag(m.inp, 'm:master')),
         m.out, h('p', { class: 'tip' }, t('mix.limiter'))))));
-  // En mode assignation, un clic sur un réglage le désigne au lieu de le modifier.
-  root.addEventListener('pointerdown', e => {
-    if (!learn.on) return;
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-map]');
-    if (!el) return;
-    e.preventDefault(); e.stopPropagation(); learn.target = el.dataset.map!; emit();
-  }, true);
   return root;
 }
 
-learn.onChange = emit;
 
 function drawSpectrum() {
   const cv = document.querySelector<HTMLCanvasElement>('.spec'), sp = cv && engine.spectrum();

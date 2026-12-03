@@ -2,6 +2,7 @@ import { bankReady, drumBank } from './banks';
 import { detectPitch } from './pitch';
 import { meterPos, rmsStep } from './dsp-math';
 import { hitPad, playNote, setLiveInstOf, Voice } from './graph';
+import type { PerNote } from './voices';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
 import { BAR, CtlKind, stepDur, SynthParams, Track } from '../types';
@@ -36,7 +37,7 @@ class Engine extends EngineCore {
     if (d !== undefined) await this.openInput(d).catch(() => undefined);
   }
   // ---------- Jeu en direct ----------
-  noteOn(track: Track, midi: number, vel = 0.8) {
+  noteOn(track: Track, midi: number, vel = 0.8, expr = false) {
     this.ctx.resume(); this.sync();
     const key = track.id + ':' + midi;
     // Instrument pas encore chargé : la touche reste en attente et sonne dès la fin du chargement, si elle est toujours tenue.
@@ -46,7 +47,7 @@ class Engine extends EngineCore {
       this.loadBank(bank).then(ok => {
         if (this.pendingOn.get(key) !== token) return;
         this.pendingOn.delete(key);
-        if (ok && track.synth?.bank === bank && S.project.tracks.includes(track)) this.noteOn(track, midi, vel);
+        if (ok && track.synth?.bank === bank && S.project.tracks.includes(track)) this.noteOn(track, midi, vel, expr);
       });
       return;
     }
@@ -54,8 +55,25 @@ class Engine extends EngineCore {
     const n = this.mix.tracks.get(track.id);
     if (!n || !track.synth) return;
     this.voices.get(key)?.release(this.ctx.currentTime);
-    const v = playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers);
+    // MPE (V28) : la voix reçoit ses propres réglages de hauteur, de coupure et de volume, pilotés ensuite par noteExpr().
+    let pn: PerNote | undefined;
+    if (expr) {
+      const c = this.ctx, bend = c.createConstantSource(), cut = c.createConstantSource(), amp = c.createGain();
+      bend.offset.value = 0; cut.offset.value = 0; amp.gain.value = 1; bend.start(); cut.start();
+      pn = { bend, cut, amp }; this.exprLive.set(key, { bend, cut, amp });
+    } else this.exprLive.delete(key);
+    const v = playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers, pn);
     if (v) this.voices.set(key, v);
+  }
+  /** Réglages par note des voix MPE en cours (V28). */
+  exprLive = new Map<string, { bend: ConstantSourceNode; cut: ConstantSourceNode; amp: GainNode }>();
+  /** Expression d'une note tenue (V28, MPE) : `pb` en demi-tons, `pr` et `sl` de 0 à 1 (mêmes règles qu'à la relecture). */
+  noteExpr(track: Track, midi: number, kind: 'pb' | 'pr' | 'sl', v: number) {
+    const e = this.exprLive.get(track.id + ':' + midi); if (!e) return;
+    const now = this.ctx.currentTime;
+    if (kind === 'pb') e.bend.offset.setTargetAtTime(v * 100, now, 0.005);
+    else if (kind === 'sl') e.cut.offset.setTargetAtTime((v - 0.5) * 7200, now, 0.01);
+    else e.amp.gain.setTargetAtTime(0.5 + 0.75 * v, now, 0.01);
   }
   /** Contrôles joués en direct (V19) : dernière valeur reçue par piste (pitch bend, modulation, aftertouch). */
   ctlNow = new Map<string, Partial<Record<CtlKind, number>>>();
@@ -70,6 +88,8 @@ class Engine extends EngineCore {
     const key = track.id + ':' + midi;
     this.pendingOn.delete(key);
     this.voices.get(key)?.release(this.ctx.currentTime); this.voices.delete(key);
+    const e = this.exprLive.get(key);
+    if (e) { this.exprLive.delete(key); const end = this.ctx.currentTime + 4; e.bend.stop(end); e.cut.stop(end); }
   }
   previewNote(track: Track, midi: number, dur = 0.25) {
     this.ctx.resume(); this.sync();
