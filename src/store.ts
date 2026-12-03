@@ -1,4 +1,4 @@
-import { Clip, Project, Track, contentEnd, demoProject, timeOf, uid } from './types';
+import { Clip, Insert, Project, Track, contentEnd, demoProject, timeOf, uid } from './types';
 import { fileEnvelope, parseProject, parseProjectFile, type FileBuffer } from './persist';
 
 export const S = {
@@ -138,7 +138,12 @@ export function usedBuffers(p: Project): Set<string> {
     if (t.synth?.bufferId) used.add(t.synth.bufferId);
   }
   // Réponses impulsionnelles chargées dans une réverbération à convolution (V22), sur toutes les tranches.
-  for (const t of [...p.tracks, ...p.buses, ...(p.mstrip ? [p.mstrip] : [])]) for (const i of t.inserts ?? []) if (i.buf) used.add(i.buf);
+  // V24 : effets des chaînes de rack et des pads, instruments des pads.
+  const walk = (l: Insert[] | undefined) => { for (const i of l ?? []) { if (i.buf) used.add(i.buf); for (const ch of i.chains ?? []) walk(ch.inserts); } };
+  for (const t of [...p.tracks, ...p.buses, ...(p.mstrip ? [p.mstrip] : [])]) {
+    walk(t.inserts);
+    for (const f of Object.values(t.padFx ?? {})) { walk(f.inserts); if (f.synth?.bufferId) used.add(f.synth.bufferId); }
+  }
   return used;
 }
 

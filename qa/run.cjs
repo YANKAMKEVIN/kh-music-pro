@@ -48,6 +48,12 @@ const PAGE_HELPERS = () => {
       const p = window.kh.demoProject(); p.tracks = [p.tracks[i]]; p.tracks[0].clips.length = 1;
       if (mutate) mutate(p, p.tracks[0]); return p;
     },
+    /** Exécute `fn` avec un hasard à graine (bruit des caisses claires, réverbération) : deux rendus donnent le même son. */
+    async seeded(fn) {
+      let a = 0x2545f491; const keep = Math.random;
+      Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+      try { return await fn(); } finally { Math.random = keep; }
+    },
     async level(ms = 350) {
       let m = 0; const end = performance.now() + ms;
       while (performance.now() < end) { m = Math.max(m, window.kh.engine.level('master')); await new Promise(r => setTimeout(r, 20)); }
@@ -9338,6 +9344,317 @@ test('SE17', 'Vue Session', 'Trois langues : réglages d’une case et d’une s
     await page.click('[data-slotset] >> nth=0'); expect((await page.textContent('#slot')).includes(a), `réglages d’une case (${l})`); await page.keyboard.press('Escape');
     await page.click('[data-sceneset="0"]'); expect((await page.textContent('#scene h2')) === b, `réglages d’une scène (${l})`); await page.keyboard.press('Escape');
   }
+});
+
+
+// ============ V24 : racks, pads, sampler, modulateurs ============
+/** Rendu d'une seule piste d'instrument (son pur tenu, la à 220 Hz) après `src` (code : p = projet, tr = piste, k = kh), mesuré par fenêtres. */
+const tone24 = (src, wins, len = 32, notes) => page.evaluate(async ([src, wins, len, notes]) => {
+  const k = window.kh, p = window.qa.only(1, (p, tr) => { eval(window.__PURE); p.bpm = 120; tr.rev = 0; tr.dly = 0; tr.pan = 0; tr.filter = 0; const c = tr.clips[0]; c.len = len; c.patLen = len; c.offset = 0; c.notes = notes || [{ p: 57, s: 0, l: len, v: 1 }]; (new Function('p', 'tr', 'k', src))(p, tr, k); });
+  return window.qa.wins(p, wins);
+}, [src, wins, len, notes]);
+const rackOn = (preset, ti = 1) => page.evaluate(([preset, ti]) => { const k = window.kh, tr = k.S.project.tracks[ti]; tr.inserts = [preset ? k.v24.racks.RACK_PRESETS[preset]() : k.v24.racks.newRack()]; k.commit(); k.showRack(tr.id); }, [preset, ti]);
+
+test('RK01', 'Racks', 'Ajouter un rack depuis la liste des effets : une chaîne, huit macros, annulable', async () => {
+  await S(() => window.kh.showRack(window.kh.S.project.tracks[1].id)); await page.waitForSelector('#fx[open]');
+  expect(await page.$('#fx [data-role=rackfx] option[value=rack]'), 'le groupe Racks manque dans la liste');
+  await page.selectOption('#fx [data-role=fxadd]', 'rack');
+  const r = await S(() => { const i = window.kh.S.project.tracks[1].inserts[0]; return i && { type: i.type, chains: i.chains.length, macros: i.macros.length }; });
+  expect(r && r.type === 'rack' && r.chains === 1 && r.macros === 8, 'rack créé : ' + JSON.stringify(r));
+  near(await page.$$eval('#fx .rchain', e => e.length), 1, 0, 'chaînes affichées'); near(await page.$$eval('#fx .macro', e => e.length), 8, 0, 'macros affichées');
+  expect(await page.$eval('#fx [data-act=chdel]', e => e.disabled), 'la dernière chaîne ne doit pas se supprimer');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  near(await S(() => window.kh.S.project.tracks[1].inserts.length), 0, 0, 'Annuler retire le rack');
+});
+test('RK02', 'Racks', 'Un rack vide laisse passer le son tel quel ; un rack « Compression parallèle » le change, sans valeur invalide', async () => {
+  const dry = (await tone24('', [[0.5, 3.5]]))[0];
+  const id = (await tone24('tr.inserts = [k.v24.racks.newRack()];', [[0.5, 3.5]]))[0];
+  near(id.l / dry.l, 1, 0.02, 'un rack vide doit être transparent');
+  const st = await page.evaluate(() => { const k = window.kh, p = window.qa.only(1, (p, tr) => { eval(window.__PURE); tr.inserts = [k.v24.racks.RACK_PRESETS.parallel()]; }); return window.qa.stats(p); });
+  expect(st.bad === 0 && st.peak > 0.01, 'rendu du rack : ' + JSON.stringify(st));
+  const par = (await tone24('tr.inserts = [k.v24.racks.RACK_PRESETS.parallel()];', [[0.5, 3.5]]))[0];
+  expect(Math.abs(par.l / dry.l - 1) > 0.05, `le rack ne change rien (${(par.l / dry.l).toFixed(3)})`);
+});
+test('RK03', 'Racks', 'Chaînes : ajouter, renommer, couper, régler le volume, supprimer', async () => {
+  await rackOn(null); await page.waitForSelector('#fx .rchain');
+  await page.click('#fx [data-act=chadd]'); near(await page.$$eval('#fx .rchain', e => e.length), 2, 0, 'chaîne ajoutée');
+  await page.fill('#fx .rchain >> nth=1 >> [data-role=chname]', 'Sale'); await page.press('#fx .rchain >> nth=1 >> [data-role=chname]', 'Tab');
+  expect(await S(() => window.kh.S.project.tracks[1].inserts[0].chains[1].name) === 'Sale', 'nom non enregistré');
+  await page.click('#fx .rchain >> nth=1 >> [data-act=chon]');
+  expect(await S(() => window.kh.S.project.tracks[1].inserts[0].chains[1].on === false), 'chaîne non coupée');
+  expect(await page.$('#fx .rchain.off'), 'chaîne coupée non signalée');
+  await setSlider('#fx .rchain >> nth=0', 'Volume', 0.5); near(await S(() => window.kh.S.project.tracks[1].inserts[0].chains[0].vol), 0.5, 0, 'volume de la chaîne');
+  // Deux chaînes identiques à 50 % = le son d'origine ; une seule à 50 % = moitié moins fort.
+  const both = (await tone24('const r = k.v24.racks.newRack(); r.chains.push({ ...k.v24.racks.newRack().chains[0] }); r.chains.forEach(c => { c.vol = 0.5; }); tr.inserts = [r];', [[0.5, 3.5]]))[0];
+  const one = (await tone24('const r = k.v24.racks.newRack(); r.chains[0].vol = 0.5; tr.inserts = [r];', [[0.5, 3.5]]))[0];
+  const dry = (await tone24('', [[0.5, 3.5]]))[0];
+  near(both.l / dry.l, 1, 0.03, 'deux chaînes en parallèle s’additionnent'); near(one.l / dry.l, 0.5, 0.03, 'volume d’une chaîne');
+  await page.click('#fx .rchain >> nth=1 >> [data-act=chdel]'); near(await page.$$eval('#fx .rchain', e => e.length), 1, 0, 'chaîne supprimée');
+  for (let i = 0; i < 6; i++) if (!(await page.$eval('#fx [data-act=chadd]', e => e.disabled))) await page.click('#fx [data-act=chadd]');
+  near(await S(() => window.kh.S.project.tracks[1].inserts[0].chains.length), 6, 0, 'six chaînes au plus');
+});
+test('RK04', 'Racks', 'Effets d’une chaîne : s’ouvrent dans la fenêtre des effets, pas de rack ni de plugin dedans, retour au rack', async () => {
+  await rackOn(null); await page.click('#fx [data-act=chopen]');
+  await page.waitForSelector('#fx [data-act=rackback]');
+  expect((await page.textContent('#fx h2')).includes('Rack'), 'titre de la chaîne : ' + await page.textContent('#fx h2'));
+  expect(await page.$('#fx [data-role=virtfx]'), 'explication de la chaîne absente');
+  expect(!(await page.$('#fx [data-role=rackfx]')), 'pas de rack dans un rack');
+  expect(!(await page.$('#fx option[value^="wam:"]')), 'pas de plugin dans une chaîne');
+  expect(!(await page.$('#fx [data-role=mods]')), 'pas de modulateurs dans une chaîne');
+  await page.selectOption('#fx [data-role=fxadd]', 'delay');
+  near(await S(() => window.kh.S.project.tracks[1].inserts[0].chains[0].inserts.length), 1, 0, 'effet ajouté dans la chaîne');
+  await page.click('#fx [data-act=rackback]'); await page.waitForSelector('#fx .rchain');
+  expect((await page.textContent('#fx [data-act=chopen]')).includes('(1)'), 'nombre d’effets de la chaîne');
+  // L'écho est audible : la queue après la fin de la note n'est plus silencieuse.
+  const tail = await tone24('const r = k.v24.racks.newRack(); const d = k.newInsert("delay"); d.p.fb = 0.6; d.p.mix = 1; r.chains[0].inserts.push(d); tr.inserts = [r];', [[2.2, 3]], 8, [{ p: 57, s: 0, l: 4, v: 1 }]);
+  const dry = await tone24('', [[2.2, 3]], 8, [{ p: 57, s: 0, l: 4, v: 1 }]);
+  expect(tail[0].l > dry[0].l * 3 + 0.001, `écho de la chaîne inaudible (${dry[0].l.toFixed(4)} → ${tail[0].l.toFixed(4)})`);
+});
+test('RK05', 'Racks', 'Macro : relier un réglage, la tourner change le son, bornes modifiables, lien retiré', async () => {
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1], r = k.v24.racks.newRack(), g = k.newInsert('gain'); r.chains[0].inserts.push(g); tr.inserts = [r]; k.commit(); k.showRack(tr.id); });
+  await page.waitForSelector('#fx .macro');
+  const opt = await page.$eval('#fx .macro >> nth=0 >> [data-role=mlink]', s => s.options[1].value);
+  await page.selectOption('#fx .macro >> nth=0 >> [data-role=mlink]', opt);
+  near(await page.$$eval('#fx .macro >> nth=0 >> .mlinkrow', e => e.length), 1, 0, 'lien affiché');
+  await page.fill('#fx [data-role=lmin]', '-24'); await page.press('#fx [data-role=lmin]', 'Tab');
+  await page.fill('#fx [data-role=lmax]', '0'); await page.press('#fx [data-role=lmax]', 'Tab');
+  const m = await S(() => window.kh.S.project.tracks[1].inserts[0].macros[0].maps[0]); expect(m && m.min === -24 && m.max === 0 && m.k === 'gain', 'lien : ' + JSON.stringify(m));
+  const lv = async v => { await setSlider('#fx .macro >> nth=0', 'Macro 1', v); return (await page.evaluate(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)), tr = p.tracks[1]; p.tracks = [tr]; eval(window.__PURE); tr.rev = 0; tr.dly = 0; tr.clips = [tr.clips[0]]; const c = tr.clips[0]; c.len = 16; c.notes = [{ p: 57, s: 0, l: 16, v: 1 }]; return window.qa.wins(p, [[0.5, 1.8]]); }))[0].l; };
+  const lo = await lv(0), hi = await lv(1);
+  near(20 * Math.log10(hi / lo), 24, 1.5, 'la macro doit faire varier le gain de 24 dB');
+  await page.click('#fx [data-act=lunlink]'); near(await S(() => window.kh.S.project.tracks[1].inserts[0].macros[0].maps.length), 0, 0, 'lien non retiré');
+});
+test('RK06', 'Racks', 'Les macros s’automatisent : une courbe sur la macro fait varier le son pendant la lecture et à l’export', async () => {
+  const src = 'const r = k.v24.racks.newRack(), g = k.newInsert("gain"); r.chains[0].inserts.push(g); r.macros[0].maps.push({ chain: r.chains[0].id, ins: g.id, k: "gain", min: -24, max: 0 }); tr.inserts = [r]; tr.auto = { ["ins:" + r.id + ":m1"]: [{ s: 0, v: 0 }, { s: 31.9, v: 0 }, { s: 32, v: 1 }, { s: 64, v: 1 }] };';
+  const w = await tone24(src, [[0.5, 3.5], [4.5, 7.5]], 64);
+  near(20 * Math.log10(w[1].l / w[0].l), 24, 1.5, 'la courbe d’automation de la macro');
+  // La macro apparaît dans la liste des courbes d'automation de la piste.
+  await rackOn('space'); const opts = await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1]; return [...document.querySelectorAll('#fx .macro')].length && k.v24.mods.modTargets(tr).filter(x => x.endsWith(':m1')); });
+  expect(opts.length === 1, 'macro 1 modulable et automatisable : ' + opts);
+});
+test('RK07', 'Racks', 'Préréglages : charger un rack d’usine, enregistrer le sien dans « Mes racks », le recharger sur une autre piste', async () => {
+  await S(() => { try { localStorage.removeItem('kh-racks'); } catch { } });
+  await rackOn(null); await page.selectOption('#fx [data-role=rackpreset]', 'f:space');
+  const sp = await S(() => { const r = window.kh.S.project.tracks[1].inserts[0]; return [r.chains.length, r.macros[0].name, r.macros.filter(m => m.maps.length).length]; });
+  expect(sp[0] === 3 && sp[1] === 'Espace' && sp[2] === 3, 'rack « Espace » : ' + sp);
+  near(await page.$$eval('#fx .rchain', e => e.length), 3, 0, 'chaînes du préréglage affichées');
+  await page.click('#fx [data-act=racksave]'); await answer('Mon espace');
+  expect(await S(() => JSON.parse(localStorage.getItem('kh-racks') || '[]').some(x => x.name === 'Mon espace')), 'rack non enregistré');
+  await page.keyboard.press('Escape'); await rackOn(null, 2);
+  expect(await page.$('#fx [data-role=rackmine] option'), '« Mes racks » absent de la liste');
+  await page.selectOption('#fx [data-role=rackpreset]', 'm:0');
+  const a = await S(() => { const p = window.kh.S.project, x = p.tracks[1].inserts[0], y = p.tracks[2].inserts[0]; return { n: y.chains.length, sameIds: x.chains[0].id === y.chains[0].id, linked: y.macros[0].maps.every(m => y.chains.some(c => c.id === m.chain)) }; });
+  expect(a.n === 3 && !a.sameIds && a.linked, 'rack rechargé : ' + JSON.stringify(a));
+  await S(() => { try { localStorage.removeItem('kh-racks'); } catch { } });
+});
+test('RK08', 'Racks', 'Un rack survit à l’enregistrement du projet et à l’annulation ; supprimer un effet retire les liens des macros', async () => {
+  await rackOn('split');
+  const text = await S(() => JSON.stringify(window.kh.S.project));
+  const back = await page.evaluate(t => { const k = window.kh, p = JSON.parse(t); k.S.project = p; k.commit(); return k.S.project.tracks[1].inserts[0].macros[1].maps.length; }, text);
+  near(back, 1, 0, 'liens de macro après rechargement');
+  await page.evaluate(() => window.kh.showRack(window.kh.S.project.tracks[1].id));
+  await page.click('#fx .rchain >> nth=1 >> [data-act=chopen]'); await page.waitForSelector('#fx [data-act=rackback]');
+  near(await page.$$eval('#fx .fxcard', e => e.length), 2, 0, 'effets de la chaîne « Aigus »');
+  await page.click('#fx .fxcard >> nth=1 >> [data-act=fxdel]');
+  await page.click('#fx [data-act=rackback]');
+  expect(await S(() => window.kh.S.project.tracks[1].inserts[0].macros[1].maps.length) === 0, 'le lien vers l’effet supprimé doit disparaître');
+});
+
+test('PK01', 'Pads (V24)', 'Groupe d’étouffement : la charleston fermée coupe la charleston ouverte', async () => {
+  const hat = choke => page.evaluate(async choke => {
+    const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[0]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.clips = [t.clips[0]]; const c = t.clips[0]; c.len = 16; c.patLen = 16;
+    c.drums = c.drums.map((r, i) => r.map((_, s) => +((i === 4 && s === 0) || (i === 3 && s === 2))));
+    if (choke) t.padFx = { 3: { vol: 1, tune: 0, pan: 0, choke: 1 }, 4: { vol: 1, tune: 0, pan: 0, choke: 1 } };
+    return (await window.qa.wins(p, [[0.33, 0.6]]))[0].l;
+  }, choke);
+  const open = await hat(false), cut = await hat(true);
+  expect(cut < open * 0.6, `la charleston ouverte continue (${open.toFixed(4)} → ${cut.toFixed(4)})`);
+  await page.click('[data-view=pads]'); await page.click('.pad[data-pad="4"] [data-act=padfx]');
+  await page.selectOption('.padfx [data-role=padchoke]', '2'); near(await S(() => window.kh.S.project.tracks[0].padFx[4].choke), 2, 0, 'groupe choisi dans le panneau');
+  expect(await page.$('.pad.tuned[data-pad="4"]'), 'pad réglé non repéré');
+  await page.selectOption('.padfx [data-role=padchoke]', '0'); expect(await S(() => !(window.kh.S.project.tracks[0].padFx || {})[4]), 'sans groupe, le pad revient à l’origine');
+});
+test('PK02', 'Pads (V24)', 'Source d’un pad : un instrument joue la note choisie à la place du son du kit', async () => {
+  await page.click('[data-view=pads]'); await page.click('.pad[data-pad="0"] [data-act=padfx]');
+  await page.selectOption('.padfx [data-role=padsrc]', 'synth');
+  const f = await S(() => window.kh.S.project.tracks[0].padFx[0]); expect(f.src === 'synth' && f.synth && f.note === 60, 'source : ' + JSON.stringify(f && [f.src, f.note]));
+  await page.selectOption('.padfx [data-role=padnote]', '69');
+  const sel = await page.$eval('.padfx [data-role=padinst]', s => [...s.options].map(o => o.value).find(v => v === 'bass' || v === 'lead') || s.options[0].value);
+  await page.selectOption('.padfx [data-role=padinst]', sel);
+  const z = await page.evaluate(async () => {
+    const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[0]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.clips = [t.clips[0]]; const c = t.clips[0]; c.len = 16;
+    c.drums = c.drums.map((r, i) => r.map((_, s) => +(i === 0 && s === 0))); t.padFx[0].gate = 1; t.padFx[0].synth = { ...t.padFx[0].synth, engine: 'sub', wave: 'sine', mix2: 0, cutoff: 12000, envAmt: 0, reso: 0, a: 0.005, d: 0.1, s: 1, r: 0.05, pitchEnv: 0, octave: 0 };
+    const b = await k.renderOffline(p, false), d = b.getChannelData(0), sr = b.sampleRate; let n = 0; for (let i = Math.floor(0.1 * sr) + 1; i < 0.4 * sr; i++) if (d[i - 1] < 0 && d[i] >= 0) n++; return n / 0.3;
+  });
+  near(z, 440, 15, 'le pad doit jouer un la 440');
+  await page.click('[data-act=padtest]'); expect(await S(() => window.qa.level(250)) > 0.02, 'bouton Écouter muet');
+  await page.selectOption('.padfx [data-role=padsrc]', 'kit'); expect(await S(() => !(window.kh.S.project.tracks[0].padFx || {})[0]), 'retour au son du kit');
+});
+test('PK03', 'Pads (V24)', 'Effets d’un pad : sa propre chaîne d’effets, ouverte depuis le panneau, audible seulement sur ce pad', async () => {
+  await page.click('[data-view=pads]'); await page.click('.pad[data-pad="0"] [data-act=padfx]');
+  await page.click('.padfx [data-act=padchain]'); await page.waitForSelector('#fx[open] [data-role=virtfx]');
+  expect((await page.textContent('#fx h2')).includes('Pad 1'), 'titre : ' + await page.textContent('#fx h2'));
+  expect(!(await page.$('#fx option[value^="wam:"]')), 'pas de plugin sur un pad');
+  await page.selectOption('#fx [data-role=fxadd]', 'gain');
+  near(await S(() => window.kh.S.project.tracks[0].padFx[0].inserts.length), 1, 0, 'effet rangé dans le pad');
+  await page.evaluate(() => { const k = window.kh, g = k.S.project.tracks[0].padFx[0].inserts[0]; g.p.gain = -12; k.commit(); });
+  const lvl = () => page.evaluate(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[0]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.clips = [t.clips[0]]; const c = t.clips[0]; c.len = 16; c.drums = c.drums.map((r, i) => r.map((_, s) => +((i === 0 && s === 0) || (i === 1 && s === 8)))); return window.qa.seeded(() => window.qa.wins(p, [[0, 0.4], [1, 1.4]])); });
+  const on = await lvl(); await page.evaluate(() => { const k = window.kh; k.S.project.tracks[0].padFx[0].inserts = []; k.commit(); }); const off = await lvl();
+  near(20 * Math.log10(on[0].l / off[0].l), -12, 1, 'l’effet du pad 1'); near(on[1].l / off[1].l, 1, 0.03, 'le pad 2 ne doit pas changer');
+  await page.keyboard.press('Escape');
+});
+test('PK04', 'Pads (V24)', 'Son d’un pad : début, fin, lecture à l’envers, attaque et chute', async () => {
+  const kick = (setup, sample) => page.evaluate(async ([setup, sample]) => {
+    const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[0]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.clips = [t.clips[0]]; const c = t.clips[0]; c.len = 16;
+    if (sample) { window.qa.sine('qa-sine'); t.pads = [{ bufferId: 'qa-sine', name: 'Sinus' }]; }
+    c.drums = c.drums.map((r, i) => r.map((_, s) => +(i === 0 && s === 0))); t.padFx = { 0: Object.assign({ vol: 1, tune: 0, pan: 0 }, setup) };
+    return window.qa.wins(p, [[0, 0.03], [0.03, 0.15], [0.15, 0.45], [0.75, 0.95]]);
+  }, [setup, sample]);
+  const base = await kick({}), dec = await kick({ dec: 0.05 }), atk = await kick({ atk: 0.1 });
+  const sb = await kick({}, true), rev = await kick({ rev: true }, true), part = await kick({ end: 0.25 }, true);
+  expect(dec[2].l < base[2].l * 0.2, `la chute ne raccourcit pas le son (${base[2].l.toFixed(4)} → ${dec[2].l.toFixed(4)})`);
+  expect(atk[0].l < base[0].l * 0.5, 'l’attaque ne adoucit pas le début');
+  expect(sb[0].l > sb[3].l * 1.3 && rev[3].l > rev[0].l * 5, `à l’envers, le son doit monter (${sb[0].l.toFixed(3)} → ${sb[3].l.toFixed(3)} ; envers ${rev[0].l.toFixed(3)} → ${rev[3].l.toFixed(3)})`);
+  expect(part[3].l < sb[3].l * 0.05, 'la fin choisie doit couper le son');
+  await page.click('[data-view=pads]'); await page.click('.pad[data-pad="0"] [data-act=padfx]');
+  expect(!(await page.$('.padfx [data-act=padrev]')), 'son synthétisé : pas de lecture à l’envers');
+  await page.evaluate(() => { const k = window.kh; window.qa.sine('qa-sine'); k.S.project.tracks[0].pads = [{ bufferId: 'qa-sine', name: 'Sinus' }]; k.commit(); });
+  await page.click('.padfx [data-act=padrev]'); expect(await S(() => window.kh.S.project.tracks[0].padFx[0].rev === true), 'bouton À l’envers');
+  await setSlider('.padfx', 'Chute', 0.2); near(await S(() => window.kh.S.project.tracks[0].padFx[0].dec), 0.2, 0, 'curseur de chute');
+  await page.click('[data-act=padfxreset]'); expect(await S(() => !(window.kh.S.project.tracks[0].padFx || {})[0]), 'réglages d’origine');
+});
+
+const smp24 = () => page.evaluate(() => {
+  const k = window.kh, sr = 44100, b = new AudioBuffer({ length: sr * 2, numberOfChannels: 1, sampleRate: sr }), d = b.getChannelData(0);
+  [0, 0.5, 1, 1.5].forEach((at, j) => { const f = [220, 330, 440, 660][j]; for (let i = 0; i < sr * 0.4; i++) d[Math.floor(at * sr) + i] = Math.sin(2 * Math.PI * f * i / sr) * 0.6 * Math.exp(-i / (sr * 0.08)); });
+  k.buffers.set('qa-smp24', b);
+  const t = k.S.project.tracks[1]; Object.assign(t.synth, { engine: 'sampler', bufferId: 'qa-smp24', sampleName: 'Quatre coups', root: 60, octave: 0, cutoff: 12000, envAmt: 0, reso: 0, a: 0.002, d: 0.1, s: 1, r: 0.02 });
+  k.S.selTrack = t.id; k.S.selClip = t.clips[0].id; k.S.synthOpen = true; k.commit();
+});
+/** Rendu de la piste sampler : notes données, fréquence (passages par zéro) et niveau par fenêtre. */
+const smpRender = (notes, wins, bpm = 120) => page.evaluate(async ([notes, wins, bpm]) => {
+  const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.bpm = bpm; p.tracks = [p.tracks[1]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.inserts = []; t.clips = [t.clips[0]]; const c = t.clips[0]; c.len = 32; c.patLen = 32; c.offset = 0; c.notes = notes;
+  const b = await k.renderOffline(p, false), d = b.getChannelData(0), sr = b.sampleRate;
+  return wins.map(([a, z]) => { let n = 0, q = 0; const i0 = Math.floor(a * sr), i1 = Math.min(d.length, Math.floor(z * sr)); for (let i = i0 + 1; i < i1; i++) { if (d[i - 1] < 0 && d[i] >= 0) n++; q += d[i] * d[i]; } return { f: n / (z - a), l: Math.sqrt(q / Math.max(1, i1 - i0)) }; });
+}, [notes, wins, bpm]);
+
+test('SM01', 'Sampler', 'Forme d’onde affichée ; glisser dessus place le début et la fin ; la portion choisie est la seule jouée', async () => {
+  await smp24(); await page.waitForSelector('[data-role=smpwave]');
+  const w = await box('[data-role=smpwave]');
+  await page.mouse.move(w.x + 2, w.y + 30); await page.mouse.down(); await page.mouse.move(w.x + w.width * 0.5, w.y + 30, { steps: 4 }); await page.mouse.up();
+  near(await S(() => window.kh.S.project.tracks[1].synth.smpStart), 0.5, 0.02, 'début placé au milieu');
+  await page.mouse.move(w.x + w.width - 2, w.y + 30); await page.mouse.down(); await page.mouse.move(w.x + w.width * 0.75, w.y + 30, { steps: 4 }); await page.mouse.up();
+  near(await S(() => window.kh.S.project.tracks[1].synth.smpEnd), 0.75, 0.02, 'fin placée aux trois quarts');
+  // La portion 0,5 à 0,75 = le troisième coup (440 Hz) seulement.
+  const r = await smpRender([{ p: 60, s: 0, l: 8, v: 1 }], [[0.02, 0.2], [0.55, 0.9]]);
+  near(r[0].f, 440, 20, 'la note doit commencer au troisième coup'); expect(r[1].l < r[0].l * 0.05, 'le son dépasse la fin choisie');
+  await page.keyboard.press('Control+z'); near(await S(() => window.kh.S.project.tracks[1].synth.smpEnd ?? 1), 1, 0, 'Annuler remet la fin');
+  // Au clavier : les curseurs Début et Fin.
+  await setSlider('.smpfull', 'Début', 0.25); near(await S(() => window.kh.S.project.tracks[1].synth.smpStart), 0.25, 0, 'curseur Début');
+});
+test('SM02', 'Sampler', 'Tranches : ÷4 découpe le son, une tranche par touche à partir de la note d’origine, sans transposer', async () => {
+  await smp24(); await page.waitForSelector('[data-act=slice4]');
+  await page.click('[data-act=slice4]');
+  const sp = await S(() => window.kh.S.project.tracks[1].synth); expect(sp.smpMode === 'slice' && sp.slices.length === 4, 'découpage : ' + JSON.stringify([sp.smpMode, sp.slices]));
+  expect((await page.textContent('[data-role=slicemap]')).includes('4'), 'nombre de tranches affiché');
+  expect(await page.$eval('[data-role=smpmode]', s => s.value) === 'slice', 'mode Tranches sélectionné');
+  const r = await smpRender([60, 61, 62, 63, 64].map((p, i) => ({ p, s: i * 4, l: 2, v: 1 })), [0, 1, 2, 3, 4].map(i => [i * 0.5 + 0.02, i * 0.5 + 0.2]));
+  [220, 330, 440, 660].forEach((f, i) => near(r[i].f, f, 20, `tranche ${i + 1}`));
+  expect(r[4].l < 0.005, 'une touche au-delà des tranches doit rester muette');
+  await page.click('[data-act=slice8]'); near(await S(() => window.kh.S.project.tracks[1].synth.slices.length), 8, 0, '÷8');
+});
+test('SM03', 'Sampler', 'Découper aux attaques : une tranche par coup du son', async () => {
+  await smp24(); await page.click('[data-act=slicehit]');
+  const sl = await S(() => window.kh.S.project.tracks[1].synth.slices);
+  expect(sl.length === 4, 'tranches trouvées : ' + JSON.stringify(sl));
+  [0, 0.25, 0.5, 0.75].forEach((x, i) => near(sl[i], x, 0.02, `attaque ${i + 1}`));
+});
+test('SM04', 'Sampler', 'Lecture à l’envers, coup unique et boucle', async () => {
+  await smp24(); await page.waitForSelector('[data-act=smprev]');
+  await page.evaluate(() => { const k = window.kh, sp = k.S.project.tracks[1].synth; sp.smpStart = 0; sp.smpEnd = 0.25; k.commit(); });
+  const fwd = await smpRender([{ p: 60, s: 0, l: 4, v: 1 }], [[0, 0.1], [0.35, 0.45]]);
+  await page.click('[data-act=smprev]'); expect(await S(() => window.kh.S.project.tracks[1].synth.smpRev === true), 'bouton À l’envers');
+  const rev = await smpRender([{ p: 60, s: 0, l: 4, v: 1 }], [[0, 0.1], [0.35, 0.45]]);
+  expect(fwd[0].l > fwd[1].l * 3 && rev[1].l > rev[0].l * 3, `à l’envers, le son doit monter (${rev[0].l.toFixed(3)} → ${rev[1].l.toFixed(3)})`);
+  await page.click('[data-act=smprev]');
+  await page.click('[data-act=smploop]'); expect(await S(() => window.kh.S.project.tracks[1].synth.smpLoop === true), 'bouton Boucle');
+  const loop = await smpRender([{ p: 60, s: 0, l: 8, v: 1 }], [[0.52, 0.6]]);
+  expect(loop[0].l > 0.05, 'la boucle doit relancer la portion tant que la note est tenue');
+  await page.selectOption('[data-role=smpmode]', 'oneshot'); expect(!(await page.$('[data-act=smploop]')), 'pas de boucle en coup unique');
+  const one = await smpRender([{ p: 60, s: 0, l: 0.25, v: 1 }], [[0.1, 0.2]]);
+  expect(one[0].l > 0.05, 'le coup unique va au bout de sa portion même si la note est courte');
+});
+test('SM05', 'Sampler', 'Suivre le tempo : le son se resserre quand le morceau va plus vite, sans changer de hauteur', async () => {
+  await smp24(); await page.click('[data-act=smpwarp]');
+  expect(await S(() => window.kh.S.project.tracks[1].synth.smpWarp === true && window.kh.S.project.tracks[1].synth.smpBpm === 120), 'warp activé à 120 BPM');
+  await page.selectOption('[data-role=smpmode]', 'oneshot');
+  const end = async bpm => { const r = await smpRender([{ p: 60, s: 0, l: 1, v: 1 }], Array.from({ length: 30 }, (_, i) => [i * 0.1, i * 0.1 + 0.1]), bpm); let last = 0; r.forEach((x, i) => { if (x.l > 0.004) last = i; }); return { last: last * 0.1, f: r[1].f }; };
+  const a = await end(120), b = await end(240);
+  expect(b.last < a.last * 0.7, `à 240 BPM le son doit durer moins longtemps (${a.last} s → ${b.last} s)`);
+  near(b.f, 220, 25, 'la hauteur ne doit pas changer');
+  await setSlider('.smpfull', "Tempo d'origine du son", 100); near(await S(() => window.kh.S.project.tracks[1].synth.smpBpm), 100, 0, 'tempo d’origine');
+});
+
+test('MG01', 'Modulateurs', 'LFO sur le volume, calé sur le tempo : le son monte et descend une fois par mesure', async () => {
+  await S(() => window.kh.showRack(window.kh.S.project.tracks[1].id)); await page.waitForSelector('#fx [data-act=modlfo]');
+  await page.click('#fx [data-act=modlfo]');
+  const m = await S(() => window.kh.S.project.tracks[1].mods[0]); expect(m && m.kind === 'lfo' && m.target === 'vol' && m.sync, 'LFO : ' + JSON.stringify(m));
+  near(await page.$$eval('#fx .modrow', e => e.length), 1, 0, 'LFO affiché');
+  await setSlider('#fx .modrow', 'Intensité', 1);
+  const w = await tone24('tr.mods = JSON.parse(JSON.stringify(k.S.project.tracks[1].mods));', Array.from({ length: 8 }, (_, i) => [i * 0.25, i * 0.25 + 0.25]), 16);
+  const lv = w.map(x => x.l), hi = Math.max(...lv), lo = Math.min(...lv);
+  expect(hi > lo * 3, 'le volume ne varie pas : ' + lv.map(x => x.toFixed(3)));
+  const gap = Math.abs(lv.indexOf(hi) - lv.indexOf(lo)); expect(gap >= 3 && gap <= 5, `une mesure = un cycle (haut et bas à ${gap} fenêtres d’écart)`);
+  // Coupé : plus aucune variation.
+  await page.click('#fx .modrow [data-act=modon]');
+  const off = await tone24('tr.mods = JSON.parse(JSON.stringify(k.S.project.tracks[1].mods));', [[0.5, 1], [1, 1.5]], 16);
+  near(off[0].l / off[1].l, 1, 0.03, 'un modulateur coupé ne doit rien changer');
+});
+test('MG02', 'Modulateurs', 'LFO sur le panoramique et sur le réglage d’un effet ; libre ou calé sur le tempo', async () => {
+  const w = await tone24('const m = k.v24.mods.newMod("lfo", "pan"); m.amt = 1; m.shape = "square"; m.div = 16; tr.mods = [m];', [[0.1, 0.9], [1.1, 1.9]], 16);
+  expect(((w[0].l > w[0].r * 3 && w[1].r > w[1].l * 3) || (w[0].r > w[0].l * 3 && w[1].l > w[1].r * 3)), 'le son doit passer d’un côté à l’autre : ' + JSON.stringify(w.map(x => [x.l.toFixed(3), x.r.toFixed(3)])));
+  const f = await tone24('const g = k.newInsert("gain"); tr.inserts = [g]; const m = k.v24.mods.newMod("lfo", "ins:" + g.id + ":gain"); m.amt = 1; m.shape = "square"; tr.mods = [m];', [[0.1, 0.9], [1.1, 1.9]], 16);
+  expect(Math.abs(20 * Math.log10(f[0].l / f[1].l)) > 6, 'le réglage de l’effet ne bouge pas');
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1], g = k.newInsert('gain'); tr.inserts = [g]; tr.mods = [k.v24.mods.newMod('lfo', 'vol')]; k.commit(); k.showRack(tr.id); });
+  const opts = await page.$$eval('#fx [data-role=modtarget] option', o => o.map(x => x.value));
+  expect(opts.includes('vol') && opts.includes('pan') && opts.includes('filter') && opts.some(v => v.startsWith('ins:')), 'cibles : ' + opts);
+  await page.click('#fx [data-act=modsync]'); expect(await page.$('#fx .modrow .sl'), 'réglage de vitesse');
+  expect(await S(() => window.kh.S.project.tracks[1].mods[0].sync === false), 'LFO libre');
+  await page.selectOption('#fx [data-role=modshape]', 'saw'); expect(await S(() => window.kh.S.project.tracks[1].mods[0].shape === 'saw'), 'forme');
+});
+test('MG03', 'Modulateurs', 'Enveloppe : repart à chaque note ; supprimer l’effet visé retire le modulateur', async () => {
+  const notes = [0, 8].map(s => ({ p: 57, s, l: 6, v: 1 }));
+  const w = await tone24('const g = k.newInsert("gain"); tr.inserts = [g]; g.p.gain = -24; const m = k.v24.mods.newMod("env", "ins:" + g.id + ":gain"); m.amt = 0.8; m.a = 0.005; m.d = 0.3; m.s = 0; tr.mods = [m];', [[0.02, 0.12], [0.6, 0.7], [1.02, 1.12], [1.6, 1.7]], 16, notes);
+  expect(w[0].l > w[1].l * 2 && w[2].l > w[3].l * 2, 'l’enveloppe doit repartir à chaque note : ' + w.map(x => x.l.toFixed(3)));
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1], g = k.newInsert('gain'); tr.inserts = [g]; tr.mods = [k.v24.mods.newMod('env', 'ins:' + g.id + ':gain')]; k.commit(); k.showRack(tr.id); });
+  expect(await page.$('#fx .modrow[data-kind=env]'), 'enveloppe affichée');
+  await page.click('#fx .fxcard [data-act=fxdel]');
+  await sleep(100);
+  expect(await S(() => !window.kh.S.project.tracks[1].mods), 'le modulateur de l’effet supprimé doit disparaître');
+});
+test('MG04', 'Modulateurs', 'La modulation joue aussi en direct : lecture et vue Session sans erreur', async () => {
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1], m = k.v24.mods.newMod('lfo', 'filter'); m.amt = 1; tr.mods = [m]; k.commit(); });
+  await S(async () => { await window.kh.engine.ctx.resume(); await window.kh.engine.play(); }); await sleep(900);
+  expect(await S(() => window.qa.level(200)) > 0.01, 'lecture muette'); await S(() => window.kh.engine.stop());
+  await tab('live'); await page.click('.lcell >> nth=1'); await sleep(900); await S(() => window.kh.engine.stop());
+  expect(await S(() => window.kh.S.project.tracks[1].mods.length === 1), 'modulateur perdu');
+});
+
+test('V24L', 'Racks', 'Trois langues et accès au doigt : rack, pads, sampler et modulateurs', async () => {
+  for (const [l, a, b, c] of [['en', 'Chains', 'Modulators', 'Play mode'], ['es', 'Cadenas', 'Moduladores', 'Modo de juego'], ['fr', 'Chaînes', 'Modulateurs', 'Mode de jeu']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await rackOn('parallel');
+    const txt = await page.textContent('#fx'); expect(txt.includes(a) && txt.includes(b), `rack (${l})`);
+    await page.keyboard.press('Escape'); await smp24();
+    expect((await page.textContent('.smpfull')).includes(c), `sampler (${l})`);
+  }
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1]; tr.inserts = [k.v24.racks.RACK_PRESETS.parallel()]; tr.mods = [k.v24.mods.newMod('lfo', 'vol')]; k.commit(); k.showRack(tr.id); });
+    await pg.waitForSelector('#fx .rchain'); await pg.waitForTimeout(450);
+    const small = await pg.$$eval('#fx .rchain button, #fx .macro button, #fx .modrow button, #fx .mlinkrow button', e => e.filter(b => b.offsetParent && (b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)).map(b => b.textContent));
+    expect(!small.length, 'boutons trop petits au doigt : ' + small.slice(0, 5));
+  } finally { await ctx2.close(); }
 });
 
 

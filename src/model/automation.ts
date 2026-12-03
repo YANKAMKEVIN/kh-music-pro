@@ -3,6 +3,7 @@ import type { AutoParam, CtlKind, Insert, Pt, SynthParams, Track } from '../type
 import { uid } from './ids';
 import { PRO_FX, isSwitchParam } from './profx';
 import { STUDIO_FX, isStepTime, isStudioRebuild } from './studiofx';
+import { RACK_FX } from './rackfx';
 
 export const CTL_KINDS: CtlKind[] = ['pb', 'mod', 'at'];
 /** Valeur de repos de chaque contrôle. */
@@ -39,6 +40,8 @@ export const FX: Record<string, [string, number, number, number, number][]> = {
   ...PRO_FX,
   // Effets de studio (V22) : saturation et amplis, réverbération à convolution, échos à bande et ping-pong, ensemble, flanger.
   ...STUDIO_FX,
+  // Racks (V24) : huit macros.
+  ...RACK_FX,
   wam: [],
 };
 /**

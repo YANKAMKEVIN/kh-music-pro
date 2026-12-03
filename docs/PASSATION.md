@@ -1209,3 +1209,35 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - Cas existants adaptés à la grille (prises à la volée rangées dans une case) : L02, LQ01, UX09a-b, LR01-LR05.
 - **Non vérifié** : écoute à l'oreille d'une performance, contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.
 
+
+## 27. V24 — Racks, batterie, sampler et modulateurs (version 0.24.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Racks** (`src/model/racks.ts`, `src/model/rackfx.ts`, `src/audio/mix-chains.ts`, `src/ui/rack-racks.ts`) :
+  - Un rack est un effet de type `rack` : `chains` (au plus `MAX_CHAINS` = 6, chacune `{id, name, on, vol, pan, inserts}`) et `macros` (8, chacune `{name, maps}` ; un lien vise chaîne, effet, réglage, avec bornes `min`/`max`). Les valeurs des macros sont `p.m1`…`p.m8` (0 à 1) : elles s'automatisent et se modulent comme tout réglage d'effet.
+  - `rackChains()` applique les macros sur des copies des effets (le projet n'est pas touché) ; `macroValue()` suit l'échelle du réglage (logarithmique pour une fréquence). `pruneMacros()` retire les liens morts (chaîne ou effet supprimés, y compris depuis la fenêtre d'une chaîne).
+  - Son : `buildRack()` monte une voie par chaîne (effets, retard de compensation, volume, pan) ; les latences des chaînes sont alignées. Une signature de structure reconstruit le rack seulement quand les chaînes changent.
+  - Chaînes de rack et de pad = **tranches virtuelles** (`pad~piste~rang`, `chain~tranche~effet~chaîne`) résolues par `stripById()` : la fenêtre des effets, l'ajout, le retrait et le déplacement d'effets marchent dessus sans code à part. Pas de rack dans une chaîne de rack, pas de plugin ni de modulateur dans une tranche virtuelle.
+  - Préréglages d'usine `RACK_PRESETS` ; « Mes racks » dans `localStorage` (`kh-racks`), copiés avec de nouveaux identifiants (`cloneRack`).
+- **Pads** (`PadFx` : `choke`, `inserts`, `src`/`synth`/`note`/`gate`, `start`/`end`/`rev`/`atk`/`dec`) :
+  - Étouffement : un gain par coup, que le coup suivant du même groupe referme (`Mix.choke`).
+  - Chaîne d'effets par pad (`Mix.padIn` / `syncPads`), avant la tranche de la piste.
+  - Source instrument : `playNote` avec l'instrument du pad.
+  - Portion et envers seulement pour les sons enregistrés (sample du pad ou batterie enregistrée) ; attaque et chute aussi pour les sons synthétisés (gain d'enveloppe).
+- **Sampler** (`samplerPlay()` dans `voices.ts`, `src/audio/slices.ts`, `src/ui/editor/sampler.ts`) : portion `smpStart`/`smpEnd`, `smpRev`, `smpMode` (classique, coup unique, tranches), `slices` (fractions triées), `smpLoop`, `smpWarp` + `smpBpm` (même étirement que les clips audio, `warped()`). Tranches : une par touche à partir de la note d'origine, sans transposition. Découpage égal (`equalSlices`) ou aux attaques (`detectSlices` : montée d'énergie, 60 ms au moins entre deux).
+- **Modulateurs** (`src/model/mods.ts`, `src/audio/mix-mods.ts`, `src/ui/mods.ts`) : `Track.mods` (au plus 8), LFO (sinus, triangle, carré, dent de scie, hasard reproductible ; calé sur le tempo ou libre) et enveloppes ADSR déclenchées par les notes du clip qui joue (`noteAt`). Cibles : volume (en tremolo, jamais au-dessus du réglage), pan, filtre, réglages automatisables des effets, macros. Appliqués par rampes de 8 points par pas, après l'automation, en lecture, en Live et à l'export (`Mix.applyMods`). Les réglages modulés sont retirés de l'automation et de la synchronisation fixe pour ne pas se battre.
+- **Fichier** : schéma inchangé (ajouts facultatifs). `persist.ts` nettoie les chaînes et macros abîmées (récursif), les groupes d'étouffement hors 1-8, une source instrument sans instrument, les modulateurs illisibles et les réglages de sampler hors limites.
+
+### Limites connues
+
+- Les modulateurs ne visent pas encore les réglages internes d'un instrument (coupure du synthé, etc.) : prévu avec les synthés de la V25. Le filtre de piste est modulable.
+- Pas de rack d'instruments (plusieurs instruments en couches) : un rack traite le son, il n'en produit pas.
+- Le sampler n'a qu'une couche (pas de multi-échantillons par zones) ; le warp est celui des clips audio (étirement par blocs), pas un algorithme haute qualité.
+- Le glissé des repères sur la forme d'onde n'est pas encore au clavier : les curseurs Début et Fin le remplacent.
+
+### Vérifications
+
+- 240 tests unitaires (dont 23 nouveaux dans `tests/unit/racks.test.ts`).
+- 22 cas de QA : RK01-RK08 (racks), PK01-PK04 (pads), SM01-SM05 (sampler), MG01-MG04 (modulateurs), V24L (trois langues et cibles de 44 px au doigt). Le son est mesuré au rendu (niveaux, fréquences, gauche/droite).
+- **Non vérifié** : écoute à l'oreille, contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.

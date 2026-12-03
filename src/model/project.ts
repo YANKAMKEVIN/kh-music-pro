@@ -74,7 +74,7 @@ export function migrate(p: Project): Project {
     tr.out = tr.out && p.buses.some(b => b.id === tr.out) ? tr.out : '';
     if (tr.type === 'drums') {
       tr.kit ??= 'electro'; tr.pads ??= new Array(NPADS).fill(null);
-      for (const c of tr.clips) while (c.drums && c.drums.length < NPADS) c.drums.push(new Array(c.patLen!).fill(0));
+      for (const c of [...tr.clips, ...(tr.slots ?? [])]) while (c?.drums && c.drums.length < NPADS) c.drums.push(new Array(c.patLen!).fill(0));
     }
     if (tr.synth) {
       const id = OLD_PRESETS[tr.synth.preset] ?? tr.synth.preset;

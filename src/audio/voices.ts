@@ -2,6 +2,7 @@
 import { KITS, type SynthParams, type Track } from '../types';
 import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
+import { warped } from './schedule';
 
 // ---------- Boîte à rythmes (16 sons synthétisés, modulés par le kit) ----------
 
@@ -64,14 +65,32 @@ export function playDrum(mix: Mix, dest: AudioNode, row: number, t: number, vel 
   }
 }
 
-/** Déclenche un pad : sample chargé par l'utilisateur, sinon son synthétisé. */
+/** Son à l'envers (sampler et pads, V24), gardé pour les coups suivants. */
+const revCache = new WeakMap<AudioBuffer, AudioBuffer>();
+export function reversed(buf: AudioBuffer): AudioBuffer {
+  let r = revCache.get(buf);
+  if (r) return r;
+  r = new AudioBuffer({ length: buf.length, numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) { const a = buf.getChannelData(ch), b = r.getChannelData(ch); for (let i = 0, n = a.length; i < n; i++) b[i] = a[n - 1 - i]; }
+  revCache.set(buf, r);
+  return r;
+}
+
+/**
+ * Déclenche un pad : sample chargé par l'utilisateur, sinon son du kit (enregistré ou synthétisé). V24 : un pad peut jouer un
+ * instrument, passer par sa propre chaîne d'effets, appartenir à un groupe d'étouffement (un coup coupe les autres pads du
+ * groupe, comme un charley ouvert fermé par le charley fermé), et son échantillon peut être raccourci, inversé, enveloppé.
+ */
 export function hitPad(mix: Mix, buffers: Buffers, tr: Track, dest: AudioNode, row: number, t: number, vel = 1) {
   const pad = tr.pads?.[row], buf = pad ? buffers.get(pad.bufferId) : undefined, fx = tr.padFx?.[row];
   if (tr.kit !== 'percussion' && (row === 0 || row === 8)) mix.kick(t);
-  // Réglages du pad : volume, hauteur, panoramique.
-  let out = dest;
-  if (fx?.pan) { const pn = mix.ctx.createStereoPanner(); pn.pan.value = fx.pan; pn.connect(dest); out = pn; }
+  // Chaîne d'effets du pad, puis étouffement (un gain par coup, que le coup suivant du groupe referme), puis panoramique.
+  let out: AudioNode = mix.padIn(tr.id, row) ?? dest;
+  if (fx?.choke) { const hg = mix.ctx.createGain(); hg.connect(out); mix.choke(tr.id, fx.choke, hg, t); out = hg; }
+  if (fx?.pan) { const pn = mix.ctx.createStereoPanner(); pn.pan.value = fx.pan; pn.connect(out); out = pn; }
   const v = vel * (fx?.vol ?? 1), semis = fx?.tune ?? 0;
+  // Instrument du pad : une note de l'instrument choisi, tenue le temps réglé.
+  if (fx?.src === 'synth' && fx.synth) { playNote(mix, out, fx.synth, (fx.note ?? 60) + semis, t, Math.max(0.02, fx.gate ?? 0.3), Math.min(1, v), buffers); return; }
   // Sans sample personnel : la batterie acoustique si elle est choisie et chargée, sinon le son synthétisé.
   const key = tr.id + ':' + row, turn = mix.sampleTurns.get(key) ?? 0;
   const bank = drumBank(tr.kit), layered = !!bank && bank !== 'drums';
@@ -79,15 +98,35 @@ export function hitPad(mix: Mix, buffers: Buffers, tr: Track, dest: AudioNode, r
   if (real && layered) mix.sampleTurns.set(key, turn + 1);
   // Never substitute a synthesized drum for a missing Studio recording.
   if (!buf && !real && layered) return;
-  if (!buf && !real) return playDrum(mix, out, row, t, v, tr.kit, semis);
+  if (!buf && !real) {
+    // Son synthétisé : attaque et chute passent par un gain (la portion et l'envers ne concernent que les sons enregistrés).
+    const atk = fx?.atk ?? 0, dec = fx?.dec ?? 0;
+    if (atk > 0 || dec > 0) {
+      const g = mix.ctx.createGain(); g.connect(out);
+      if (atk > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + atk); } else g.gain.setValueAtTime(1, t);
+      if (dec > 0) g.gain.setTargetAtTime(0, t + atk, dec / 4);
+      out = g;
+    }
+    return playDrum(mix, out, row, t, v, tr.kit, semis);
+  }
   const s = mix.reg(mix.ctx.createBufferSource()), g = mix.ctx.createGain();
-  s.buffer = buf ?? real!.buf; g.gain.value = v * (real ? 0.9 * real.gain : 1); s.playbackRate.value = Math.pow(2, semis / 12);
+  const src = buf ?? real!.buf, rate = Math.pow(2, semis / 12);
+  s.buffer = fx?.rev ? reversed(src) : src; s.playbackRate.value = rate;
+  const peak = v * (real ? 0.9 * real.gain : 1);
   if (tr.kit === 'studio' && !buf && (row === 3 || row === 4)) {
     const prev = mix.openHats.get(tr.id);
     if (prev) { prev.gain.gain.setTargetAtTime(0, t, 0.003); try { prev.src.stop(t + 0.02); } catch { /* ended */ } }
     if (row === 4) mix.openHats.set(tr.id, { src: s, gain: g }); else mix.openHats.delete(tr.id);
   }
-  s.connect(g).connect(out); s.start(t, real?.off ?? 0);
+  // Portion lue (fractions du son) et enveloppe : attaque, puis chute jusqu'au silence.
+  const d = src.duration, a = Math.max(0, Math.min(1, fx?.start ?? 0)), b = Math.max(a + 0.001, Math.min(1, fx?.end ?? 1));
+  const off = fx?.rev ? (1 - b) * d : a * d + (real?.off ?? 0), len = (b - a) * d;
+  const atk = fx?.atk ?? 0, dec = fx?.dec ?? 0;
+  if (atk > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + atk); } else g.gain.setValueAtTime(peak, t);
+  if (dec > 0) { g.gain.setTargetAtTime(0, t + atk, dec / 4); }
+  s.connect(g).connect(out);
+  if (a > 0 || b < 1 || fx?.rev) { s.start(t, off, len / rate); } else s.start(t, real?.off ?? 0);
+  if (dec > 0) try { s.stop(t + atk + dec * 1.5); } catch { /* déjà arrêté */ }
 }
 
 // ---------- Instruments mélodiques ----------
@@ -119,6 +158,22 @@ export const touchCutoff = (soft: number, freq: number) => Math.min(18000, freq 
  * Joue une note. `dur` en secondes pour une note programmée ; `null` pour une note tenue
  * (jeu en direct) : la voix renvoyée doit alors être relâchée avec `release()`.
  */
+/**
+ * Lecture du sampler (V24) pour une note : portion (a, b en fractions du son, déjà retournée si le son est joué à l'envers),
+ * vitesse de lecture, rapport d'étirement du warp (durée finale / durée d'origine) et mode. `null` : la note n'a pas de tranche.
+ */
+export function samplerPlay(p: SynthParams, buf: { duration: number }, midi: number, bpm: number): { a: number; b: number; rate: number; warp: number; mode: 'classic' | 'oneshot' | 'slice' } | null {
+  const mode = p.smpMode ?? 'classic', lo = Math.max(0, Math.min(1, p.smpStart ?? 0)), hi = Math.max(lo + 1e-4, Math.min(1, p.smpEnd ?? 1));
+  let a = lo, b = hi, rate = Math.pow(2, (midi - p.root) / 12 + p.octave);
+  if (mode === 'slice') {
+    const sl = (p.slices ?? []).filter(x => x >= lo && x < hi).sort((x, y) => x - y), i = midi - p.root;
+    if (!sl.length || i < 0 || i >= sl.length) return null;
+    a = sl[i]; b = sl[i + 1] ?? hi; rate = Math.pow(2, p.octave);
+  }
+  if (p.smpRev) [a, b] = [1 - b, 1 - a];
+  const warp = p.smpWarp && p.smpBpm && bpm > 0 ? p.smpBpm / bpm : 1;
+  return { a, b, rate, warp, mode };
+}
 export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number, t: number, dur: number | null, vel = 0.8, buffers?: Buffers): Voice | undefined {
   const c = mix.ctx;
   // Instrument du Mac (V19) : la note part en message MIDI vers le plugin, à l'échantillon près.
@@ -132,7 +187,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
   const freq = 440 * Math.pow(2, (midi - 69) / 12 + p.octave);
   const vca = c.createGain(), filt = c.createBiquadFilter();
   const srcs: AudioScheduledSourceNode[] = [];
-  let level = 0.15, startOff = 0, softAttack = 0;
+  let level = 0.15, startOff = 0, softAttack = 0, playLen = 0;
 
   if (p.engine === 'fm') {
     const car = mix.reg(c.createOscillator()), mod = mix.reg(c.createOscillator()), mg = c.createGain();
@@ -161,10 +216,18 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
     } else s.connect(filt);
     srcs.push(s); level = 0.5 * m.s.gain; startOff = m.s.off;
   } else if (p.engine === 'sampler') {
-    const buf = p.bufferId ? buffers?.get(p.bufferId) : undefined;
-    if (!buf) return;
-    const s = mix.reg(c.createBufferSource()); s.buffer = buf;
-    s.playbackRate.value = Math.pow(2, (midi - p.root) / 12 + p.octave);
+    const buf0 = p.bufferId ? buffers?.get(p.bufferId) : undefined;
+    if (!buf0) return;
+    const z = samplerPlay(p, buf0, midi, mix.bpm);
+    if (!z) return;
+    const s = mix.reg(c.createBufferSource()); s.playbackRate.value = z.rate;
+    const src0 = z.warp !== 1 ? warped(buf0, p.bufferId!, z.warp) : buf0;
+    s.buffer = p.smpRev ? reversed(src0) : src0;
+    const d = s.buffer.duration;
+    startOff = z.a * d; playLen = (z.b - z.a) * d;
+    if (p.smpLoop && z.mode === 'classic') { s.loop = true; s.loopStart = z.a * d; s.loopEnd = z.b * d; playLen = 0; }
+    // One-shot et tranches : le son va jusqu'au bout de sa portion, quelle que soit la durée de la note.
+    if (z.mode !== 'classic') dur = playLen / z.rate;
     s.connect(filt); srcs.push(s); level = 0.9;
   } else {
     const mk = (type: OscillatorType, detune: number, gain: number) => {
@@ -194,7 +257,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
     pitch.connect(d);
     if (mix.live) s.addEventListener('ended', () => { try { pitch.disconnect(d); } catch { /* déjà débranché */ } });
   }
-  for (const s of srcs) { if (startOff && s instanceof AudioBufferSourceNode) s.start(t, startOff); else s.start(t); }
+  for (const s of srcs) { if (playLen > 0 && s instanceof AudioBufferSourceNode) s.start(t, startOff, playLen); else if (startOff && s instanceof AudioBufferSourceNode) s.start(t, startOff); else s.start(t); }
   const tail = p.r * 2 + 0.1;
 
   if (dur === null) {

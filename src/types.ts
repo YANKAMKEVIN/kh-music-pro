@@ -13,9 +13,13 @@ export * from './model/profx';
 export * from './model/studiofx';
 export * from './model/groups';
 export * from './model/session';
+export * from './model/rackfx';
+export * from './model/racks';
+export * from './model/mods';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
 export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au';
+export type SmpMode = 'classic' | 'oneshot' | 'slice';
 
 /** p = hauteur MIDI, s = début (en pas), l = durée (en pas), v = vélocité 0..1. s et l peuvent être fractionnaires (triolets, triples-croches). */
 export interface Note { p: number; s: number; l: number; v: number }
@@ -88,16 +92,38 @@ export interface SynthParams {
   touch: number;                          // nuances : jouer doucement assombrit le timbre (0 = volume seul)
   bank?: string;                          // instrument échantillonné (moteur « multi »)
   bend?: number;                          // plage du pitch bend en demi-tons (V19, 2 par défaut)
+  /**
+   * Sampler complet (V24) : portion lue (`smpStart` à `smpEnd`, de 0 à 1), lecture à l'envers, mode de jeu (classique : la note
+   * tenue ; one-shot : le son va jusqu'au bout ; découpage : chaque note joue une tranche), tranches (débuts, de 0 à 1, triés),
+   * boucle de maintien, et warp (le son suit le tempo du morceau ; `smpBpm` = son tempo d'origine).
+   */
+  smpStart?: number; smpEnd?: number; smpRev?: boolean; smpMode?: SmpMode; slices?: number[]; smpLoop?: boolean; smpWarp?: boolean; smpBpm?: number;
   /** Instrument du Mac (V19, moteur « au ») : identifiant « aumu:sous-type:fabricant », nom affiché, état complet (base64). */
   auUrl?: string; auName?: string; auState?: string;
 }
 
 /** Effet ajouté dans la chaîne d'une tranche. `p` = réglages ; pour un plugin web : `url`, `name` et `state`. */
-export interface Insert { id: string; type: string; on: boolean; p: Record<string, number>; url?: string; name?: string; state?: unknown; preset?: number; buf?: string }  // preset : préréglage d'usine choisi (plugin du Mac) ; buf : son chargé (réponse impulsionnelle de la réverbération à convolution, V22)
+export interface Insert { id: string; type: string; on: boolean; p: Record<string, number>; url?: string; name?: string; state?: unknown; preset?: number; buf?: string; chains?: RackChain[]; macros?: RackMacro[] }  // preset : préréglage d'usine choisi (plugin du Mac) ; buf : son chargé (réponse impulsionnelle de la réverbération à convolution, V22)
 
 export interface Pad { bufferId: string; name: string }
 /** Réglages d'un pad : volume (1 = normal), hauteur en demi-tons, panoramique. */
-export interface PadFx { vol: number; tune: number; pan: number }
+export interface PadFx {
+  vol: number; tune: number; pan: number;
+  /** Batterie (V24) : groupe d'étouffement (1 à 8 ; un coup coupe les autres pads du groupe), chaîne d'effets propre au pad. */
+  choke?: number; inserts?: Insert[];
+  /** Instrument du pad : `synth` = un son d'instrument joué à la note `note`, tenu `gate` secondes (sinon le son du kit ou l'échantillon). */
+  src?: 'synth'; synth?: SynthParams; note?: number; gate?: number;
+  /** Échantillon du pad : portion lue (0 à 1), à l'envers, attaque et chute (secondes, 0 = sans). */
+  start?: number; end?: number; rev?: boolean; atk?: number; dec?: number;
+}
+/** Rack (V24) : chaînes d'effets en parallèle, mélangées à la sortie ; chacune avec son volume, son panoramique et sa coupure. */
+export interface RackChain { id: string; name: string; on: boolean; vol: number; pan: number; inserts: Insert[] }
+/** Macro d'un rack : un bouton (valeur dans `p.m1`…`p.m8` de l'effet) qui pilote des réglages des chaînes, chacun entre `min` et `max`. */
+export interface RackMacro { name: string; maps: MacroMap[] }
+/** Modulateur (V24) : LFO (forme, calé sur le tempo avec `div` pas par cycle, ou libre à `rate` Hz) ou enveloppe (a, d, r en secondes, s de 0 à 1). */
+export type ModShape = 'sine' | 'tri' | 'square' | 'saw' | 'rand';
+export interface Mod { id: string; kind: 'lfo' | 'env'; target: string; amt: number; on?: boolean; shape?: ModShape; sync?: boolean; div?: number; rate?: number; a?: number; d?: number; s?: number; r?: number }
+export interface MacroMap { chain: string; ins: string; k: string; min: number; max: number }
 
 export interface Track {
   id: string; name: string; type: TrackType; color: string;
@@ -132,6 +158,8 @@ export interface Track {
   pads?: (Pad | null)[];
   padFx?: Record<number, PadFx>;
   clips: Clip[];
+  /** Modulateurs (V24) : LFO et enveloppes branchés sur des réglages de la piste et de ses effets. */
+  mods?: Mod[];
   /** Vue Session (V23) : cases de la grille, une par scène (`null` = case vide). Clips indépendants de l'arrangement. */
   slots?: (Clip | null)[];
 }

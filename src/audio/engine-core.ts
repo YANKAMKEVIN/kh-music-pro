@@ -221,6 +221,7 @@ export class EngineCore {
           this.liveQueued.clear(); moved = true;
         }
         if (moved) setTimeout(() => this.onLive(), Math.max(0, (t - this.ctx.currentTime) * 1000));
+        this.mix.applyMods(p, s, t, this.liveActive);
         scheduleLive(this.mix, p, buffers, s, swingT(p, s, t), this.liveActive, (tid, src) => {
           const l = this.liveSrc.get(tid) ?? []; l.push(src); this.liveSrc.set(tid, l.slice(-4));
         });
@@ -242,7 +243,7 @@ export class EngineCore {
       this.perf.steps++;
       if (looping && this.nextStep === le) { this.nextStep = ls; this.seg = true; }
       const limit = looping && this.nextStep < le ? le : null;
-      this.mix.applyAuto(p, this.nextStep, this.nextTime); this.onStep(this.nextStep, this.nextTime);
+      this.mix.applyAuto(p, this.nextStep, this.nextTime); this.mix.applyMods(p, this.nextStep, this.nextTime); this.onStep(this.nextStep, this.nextTime);
       scheduleStep(this.mix, p, buffers, this.nextStep, swingT(p, this.nextStep, this.nextTime), this.seg, limit);
       if (p.metronome && this.nextStep % BEAT === 0) this.click(this.nextTime, this.nextStep % BAR === 0);
       this.marks.push({ t: this.nextTime, s: this.nextStep });

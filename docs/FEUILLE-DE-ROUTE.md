@@ -55,12 +55,12 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Tempo et signature portés par une scène — fait en 0.23.0
 - [x] Enregistrer une performance Session dans l'arrangement — fait en 0.23.0
 
-## V24 · Racks et batterie — L — à faire
+## V24 · Racks et batterie — L — livrée (0.24.0, 03/12/2026)
 
-- [ ] Pads avec leur chaîne d'instrument et d'effets (Drum Rack / Drum Machine Designer), groupes d'étouffement
-- [ ] Racks à chaînes parallèles avec 8 macros, préréglages de rack
-- [ ] Sampler complet : one-shot, découpage, warp, enveloppes (Simpler / Quick Sampler)
-- [ ] Modulateurs LFO et enveloppes branchables sur tout réglage
+- [x] Pads avec leur chaîne d'instrument et d'effets (Drum Rack / Drum Machine Designer), groupes d'étouffement — fait en 0.24.0
+- [x] Racks à chaînes parallèles avec 8 macros, préréglages de rack — fait en 0.24.0
+- [x] Sampler complet : one-shot, découpage, warp, enveloppes (Simpler / Quick Sampler) — fait en 0.24.0
+- [x] Modulateurs LFO et enveloppes branchables sur tout réglage — fait en 0.24.0 (volume, pan, filtre, réglages des effets et macros ; les réglages internes de l'instrument restent pour la V25)
 
 ## V25 · Synthés et bibliothèque — L — à faire
 
