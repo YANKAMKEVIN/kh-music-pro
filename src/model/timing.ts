@@ -31,6 +31,12 @@ export function timeOf(p: Project, s: number): number {
   for (const m of p.tempos ?? []) { if (m.s >= s) break; t += (m.s - pos) * 15 / bpm; pos = m.s; bpm = m.bpm; }
   return t + (s - pos) * 15 / bpm;
 }
+/** Inverse de `timeOf` : pas du morceau joué à `sec` secondes du début (changements de tempo compris). */
+export function stepOfTime(p: Project, sec: number): number {
+  let t = 0, pos = 0, bpm = p.bpm;
+  for (const m of p.tempos ?? []) { const tm = t + (m.s - pos) * 15 / bpm; if (tm > sec) break; t = tm; pos = m.s; bpm = m.bpm; }
+  return pos + (sec - t) * bpm / 15;
+}
 
 /** Grilles du piano roll : taille d'une division, en pas (un pas = une double-croche). */
 export const GRIDS: Record<string, number> = { '16': 1, '32': 0.5, '8t': 4 / 3, '16t': 2 / 3, free: 1 / 6 };

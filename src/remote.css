@@ -1,0 +1,43 @@
+/* V29 — Télécommande : grands boutons au doigt, mêmes couleurs que l'application. */
+:root {
+  --bg: #060914; --panel: rgba(255, 255, 255, .05); --line: rgba(255, 255, 255, .12); --txt: #e8eefc; --dim: #93a0bf;
+  --a1: #22d3ee; --a2: #a78bfa; --a3: #f472b6; --rec: #ff4d6d; --grad: linear-gradient(135deg, var(--a1), var(--a2) 55%, var(--a3));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font: 16px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--txt); background: radial-gradient(900px 500px at 10% -10%, rgba(34, 211, 238, .16), transparent 60%), var(--bg); user-select: none; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+#rm { padding: max(12px, env(safe-area-inset-top)) 14px 20px; display: grid; gap: 14px; max-width: 1200px; margin: auto; }
+.wait, .pin { display: grid; gap: 14px; place-items: center; text-align: center; margin-top: 18vh; }
+.pin label { display: grid; gap: 8px; color: var(--dim); }
+.pin input { width: 8ch; height: 60px; font-size: 32px; text-align: center; letter-spacing: .3em; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+.err { color: var(--rec); margin: 0; }
+header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.pos { font: 700 26px ui-monospace, monospace; color: var(--a1); text-shadow: 0 0 12px rgba(34, 211, 238, .5); }
+.tempo input { width: 6ch; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: center; }
+.transport { display: flex; gap: 10px; }
+.big { min-width: 64px; min-height: 60px; flex: 1; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); font-size: 22px; font-weight: 700; }
+.big.on { background: var(--grad); color: #050816; border-color: transparent; box-shadow: 0 0 24px rgba(34, 211, 238, .45); }
+.big[data-act=rec] { color: var(--rec); } .big[data-act=rec].on { background: var(--rec); color: #fff; }
+.pin .big { min-width: 200px; }
+.grid { display: grid; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.grid .row { display: grid; grid-template-columns: 96px repeat(var(--cols), minmax(56px, 1fr)); gap: 6px; }
+.grid .tn { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 3px solid var(--c); padding-bottom: 3px; }
+.scene { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: rgba(34, 211, 238, .1); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); }
+.cell.clip { background: color-mix(in srgb, var(--c) 35%, transparent); }
+.cell.queued { background: color-mix(in srgb, var(--c) 55%, transparent); animation: blink .5s steps(2) infinite; }
+.cell.playing { background: var(--c); box-shadow: 0 0 18px var(--c); border-color: #fff; }
+.cell:disabled { cursor: default; opacity: .5; }
+@keyframes blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .cell.queued { animation: none; outline: 2px dashed #fff; } }
+.faders { display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px; }
+.fader { display: grid; justify-items: center; gap: 8px; min-width: 64px; }
+.fader input { writing-mode: vertical-lr; direction: rtl; height: 170px; width: 44px; accent-color: var(--c); }
+.fader span { font-size: 12px; color: var(--dim); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mute { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 700; }
+.mute.on { background: #fbbf24; color: #111; }

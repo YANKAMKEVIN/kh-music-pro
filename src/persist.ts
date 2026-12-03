@@ -129,6 +129,10 @@ function cleanTrack(t: unknown): boolean {
     else if (b.clips !== undefined && !(Array.isArray(b.clips) && b.clips.every(x => typeof x === 'string'))) delete b.clips;
   }
   // Entrée MIDI (V28) : canal 0..16, zone de touches valide, sinon la piste n'écoute que quand elle est choisie.
+  if (t.ext !== undefined) {
+    const e = t.ext, b7 = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 127);
+    if (!isObj(e) || typeof e.port !== 'string' || !(Number.isInteger(e.ch) && (e.ch as number) >= 1 && (e.ch as number) <= 16) || !b7(e.prog) || !b7(e.msb) || !b7(e.lsb) || (e.local !== undefined && typeof e.local !== 'boolean')) delete t.ext;
+  }
   if (t.midiIn !== undefined) {
     const m = t.midiIn, key = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 127;
     if (!isObj(m) || !(Number.isInteger(m.ch) && (m.ch as number) >= 0 && (m.ch as number) <= 16) || !key(m.lo) || !key(m.hi) || (m.lo as number) > (m.hi as number)) delete t.midiIn;
@@ -161,6 +165,8 @@ export function upgradeProject(raw: unknown): Project {
     for (const g of l) if (typeof g.name !== 'string') g.name = '';
     if (l.length) raw.grooves = l; else delete raw.grooves;
   }
+  // Vidéo (V29) : identifiant, nom, durée et départ lisibles.
+  if (raw.video !== undefined) { const v = raw.video; if (!isObj(v) || typeof v.id !== 'string' || !v.id || typeof v.name !== 'string' || !finite(v.dur) || v.dur <= 0 || !finite(v.at)) delete raw.video; }
   // Piste d'accords (V26) : accords lisibles seulement (tonique 0..11, qualité connue), triés, un par position.
   if (raw.chords !== undefined) {
     const pc = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 12;

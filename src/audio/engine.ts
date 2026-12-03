@@ -3,6 +3,7 @@ import { detectPitch } from './pitch';
 import { meterPos, rmsStep } from './dsp-math';
 import { hitPad, playNote, setLiveInstOf, Voice } from './graph';
 import type { PerNote } from './voices';
+import { extCtl, extOff, extOn } from './midiout';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
 import { BAR, CtlKind, stepDur, SynthParams, Track } from '../types';
@@ -39,6 +40,8 @@ class Engine extends EngineCore {
   // ---------- Jeu en direct ----------
   noteOn(track: Track, midi: number, vel = 0.8, expr = false) {
     this.ctx.resume(); this.sync();
+    // Instrument externe (V29) : la touche part vers le port MIDI ; le son interne seulement s'il est demandé.
+    if (track.ext) { extOn(track.ext, midi, vel); if (!track.ext.local) return; }
     const key = track.id + ':' + midi;
     // Instrument pas encore chargé : la touche reste en attente et sonne dès la fin du chargement, si elle est toujours tenue.
     if (track.synth?.engine === 'multi' && track.synth.bank && !bankReady(track.synth.bank)) {
@@ -79,12 +82,14 @@ class Engine extends EngineCore {
   ctlNow = new Map<string, Partial<Record<CtlKind, number>>>();
   ctl(track: Track, k: CtlKind, v: number) {
     if (track.type !== 'synth') return;
+    if (track.ext) extCtl(track.ext, k, v);
     this.ctx.resume();
     if (!this.mix.tracks.get(track.id)?.ctl) this.sync();
     this.mix.ctlLive(track.id, k, v);
     this.ctlNow.set(track.id, { ...this.ctlNow.get(track.id), [k]: v });
   }
   noteOff(track: Track, midi: number) {
+    if (track.ext) extOff(track.ext, midi);
     const key = track.id + ':' + midi;
     this.pendingOn.delete(key);
     this.voices.get(key)?.release(this.ctx.currentTime); this.voices.delete(key);

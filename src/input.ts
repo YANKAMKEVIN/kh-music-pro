@@ -1,3 +1,4 @@
+import { midiAccess } from './audio/midiout';
 import { STRIP_MAP, StripField, stripSet } from './chain';
 import { engine } from './audio/engine';
 import { t } from './i18n';
@@ -307,16 +308,19 @@ engine.onStop = allNotesOff;
 export const midi = { inputs: 0, supported: 'requestMIDIAccess' in navigator, onChange: () => { } };
 
 export async function connectMidi(): Promise<number> {
-  const acc = await navigator.requestMIDIAccess();
+  const acc = await midiAccess();
+  if (!acc) throw new Error('midi');
   const hook = () => {
     allNotesOff(); // un débranchement ne doit jamais laisser une note tenue
     midi.inputs = acc.inputs.size;
-    acc.inputs.forEach(i => { i.onmidimessage = e => { if (e.data) onMidi(e.data); }; });
+    acc.inputs.forEach(i => { i.onmidimessage = e => { if (e.data) onMidi(e.data, i.name ?? ''); }; });
     midi.onChange();
   };
-  acc.onstatechange = hook; hook();
+  acc.addEventListener('statechange', hook); hook();
   return midi.inputs;
 }
+/** Messages reçus avant tout traitement (V29 : horloge reçue, surfaces de contrôle). Renvoie vrai si le message est consommé. */
+export const midiTaps: ((d: Uint8Array | number[], port: string) => boolean)[] = [];
 
 // ---------- Assignation des boutons d'un contrôleur (messages CC) ----------
 /** cible = « index de piste:paramètre » ou « m:paramètre » pour le général. */
@@ -361,7 +365,8 @@ function applyCC(target: string, v: number) {
   clearTimeout(ccTimer); ccTimer = window.setTimeout(emit, 120); // l'affichage suit, sans ralentir le geste
 }
 
-export function onMidi(d: Uint8Array | number[]) {
+export function onMidi(d: Uint8Array | number[], port = '') {
+  for (const tap of midiTaps) if (tap(d, port)) return;
   if (d.length < 2 || !d.every(x => Number.isInteger(x) && x >= 0 && x <= 255)) return;
   const cmd = d[0] & 0xf0;
   const channel = d[0] & 0x0f;

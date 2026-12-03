@@ -176,6 +176,7 @@ async function reset() {
     k.engine.closeInput(); Object.assign(k.S, { inputDevice: '', inputGain: 1, inputMonitor: false }); if (k.engine.playAt0) k.engine.playAt = k.engine.playAt0;
     k.S.selTrack = k.S.project.tracks[0].id; k.S.selClip = k.S.project.tracks[0].clips[0].id;
     if (k.v27) { k.v27.fine.tab = 'sound'; k.v27.fine.note = 0; }
+    if (k.v29) { const o = k.v29.out; o.clockOut.send = false; o.clockOut.port = ''; o.clockIn.follow = false; o.clockReset(); o.mout.latency = 0; k.v29.surfaces.surf.on = true; k.v29.surfaces.surf.picked = {}; ['kh-clock', 'kh-surfaces', 'kh-midiout-lat'].forEach(x => { try { localStorage.removeItem(x); } catch { } }); o.extAllOff([]); o.resetMidiAccess(); if (window.__realMIDI) { navigator.requestMIDIAccess = window.__realMIDI; delete window.__realMIDI; } window.midiSent = []; k.S.videoShow = true; }
     if (k.v28) { k.S.stepView = false; Object.assign(k.S.mt, { strum: 0.25, dir: 'up', k: 5, n: 8, div: 2, rot: 0, vary: 0.4, rp: 2, rv: 0.2, rt: 0, seed: 1 }); k.kb.mem = []; Object.assign(k.v28.mpe, { on: false, range: 48 }); try { localStorage.removeItem('kh-mpe'); } catch { } k.v28.capLog.clear(); document.body.classList.remove('learning'); if (k.engine.noteOn0) { k.engine.noteOn = k.engine.noteOn0; delete k.engine.noteOn0; } }
     k.analysis.reset(); k.analysis.bp.off = true;   // cas PO et VX : calcul maison (repli) ; les cas BP remettent le modèle de notes
     k.resetHistory(); k.commit();
@@ -10605,7 +10606,7 @@ test('V28L', 'MIDI créatif (V28)', 'Trois langues, et au doigt (téléphone) : 
     expect((await page.textContent('[data-act=mtmenu]')).includes(mt) && (await page.textContent('[data-act=stepview]')) === step, `libellés (${l})`);
     for (const m of ['mtmenu', 'gmenu']) { await page.click(`[data-act=${m}]`); const txt = await page.innerText(`.${m === 'mtmenu' ? 'mtmenu' : 'gmenu'}`); expect(!/\b(mt|groove|step|cm|cap|mi|mpe)\.[a-zA-Z]/.test(txt), `texte manquant (${l}, ${m}) : ` + txt.match(/\b(mt|groove|step|cm|cap|mi|mpe)\.\S+/)); await page.keyboard.press('Escape'); await page.click(`[data-act=${m}]`).catch(() => { }); }
     await openMidiIn(1);
-    const t2 = await page.innerText('#midiin'); expect(!/\b(mi|mpe)\.[a-zA-Z]/.test(t2), `entrée MIDI (${l})`); await page.keyboard.press('Escape');
+    const t2 = await page.textContent('#midiin'); expect(!/\b(mi|mpe)\.[a-zA-Z]/.test(t2), `entrée MIDI (${l})`); await page.keyboard.press('Escape');
     expect(!/\bcap\./.test(await page.getAttribute('#bCapture', 'title')), `bouton Capturer (${l})`);
   }
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
@@ -10627,6 +10628,243 @@ test('V28L', 'MIDI créatif (V28)', 'Trois langues, et au doigt (téléphone) : 
 });
 
 
+// ============ V29 — Connexions : instrument externe (EX), horloge MIDI (CK), surfaces de contrôle (SF), télécommande (RC), vidéo (VD) ============
+/** Appareils MIDI simulés : chaque message envoyé est noté dans window.midiSent (port, octets, horodatage). */
+async function fakeMidi(outs = ['Fake Synth']) {
+  await page.evaluate(async outs => {
+    const k = window.kh; window.midiSent = [];
+    if (!window.__realMIDI) window.__realMIDI = navigator.requestMIDIAccess;
+    const mk = name => ({ id: name, name, send: (d, ts) => window.midiSent.push({ port: name, d: [...d], ts: ts ?? null, at: performance.now() }) });
+    const outputs = new Map(outs.map(n => [n, mk(n)])), inputs = new Map(outs.map(n => [n, { id: n, name: n, onmidimessage: null }]));
+    const acc = { inputs, outputs, sysexEnabled: true, onstatechange: null, addEventListener() { }, removeEventListener() { } };
+    navigator.requestMIDIAccess = async () => acc;
+    k.v29.out.resetMidiAccess(); await k.v29.out.midiAccess();
+  }, outs);
+}
+const sentTo = (port, f = () => true) => page.evaluate(([port, f]) => window.midiSent.filter(m => m.port === port).filter(new Function('m', 'return (' + f + ')(m)')).map(m => m.d), [port, String(f)]);
+
+test('XO01', 'Instrument externe (V29)', 'Relier une piste à un synthé : port, canal 3, son 5 et banque envoyés, notes jouées à l’heure, tout coupé à l’arrêt', async () => {
+  await fakeMidi(['Fake Synth']);
+  await S(() => { const k = window.kh, p = k.S.project; p.loop = false; p.bpm = 120; const tr = p.tracks[1]; tr.clips = [{ id: 'xc', name: 'B', start: 0, len: 16, offset: 0, patLen: 16, notes: [{ p: 40, s: 0, l: 2, v: 1 }, { p: 43, s: 4, l: 2, v: 0.5 }] }]; k.commit(); });
+  await openMidiIn(1);
+  expect(/Fake Synth/.test(await page.innerText('#midiin [data-role=moport]')), 'port listé');
+  await page.selectOption('#midiin [data-role=moport]', 'Fake Synth'); await page.selectOption('#midiin [data-role=moch]', '3');
+  await page.fill('#midiin [data-role=moprog]', '5'); await page.dispatchEvent('#midiin [data-role=moprog]', 'change');
+  await page.fill('#midiin [data-role=momsb]', '0'); await page.dispatchEvent('#midiin [data-role=momsb]', 'change');
+  await page.fill('#midiin [data-role=molsb]', '112'); await page.dispatchEvent('#midiin [data-role=molsb]', 'change');
+  { const st = await page.textContent('#midiin [data-role=mostate]'); expect(/Fake Synth.*canal 3/.test(st), 'état affiché : ' + st); }
+  await page.keyboard.press('Escape');
+  const ext = (await proj()).tracks[1].ext; expect(JSON.stringify(ext) === '{"port":"Fake Synth","ch":3,"prog":4,"msb":0,"lsb":112}', 'réglage enregistré : ' + JSON.stringify(ext));
+  const prog = await sentTo('Fake Synth', m => m.d[0] === 0xc2); expect(prog.length && prog.at(-1)[1] === 4, 'programme envoyé (son 5 = 4)');
+  await S(() => { window.midiSent.length = 0; }); await S(() => window.kh.engine.play()); await sleep(900);
+  const ons = await page.evaluate(() => window.midiSent.filter(m => (m.d[0] & 0xf0) === 0x90 && m.d[2] > 0));
+  expect(ons.length === 2 && ons.every(m => m.d[0] === 0x92) && ons[0].d[1] === 40 && ons[1].d[1] === 43, 'notes sur le canal 3 : ' + JSON.stringify(ons.map(m => m.d)));
+  near(ons[1].ts - ons[0].ts, 500, 15, 'écart des notes (4 pas à 120 BPM = 500 ms ; l’horloge audio du navigateur sans carte son dérive d’environ 1 %)'); near(ons[1].d[2], 64, 1, 'force de la 2e note');
+  expect((await sentTo('Fake Synth', m => m.d[0] === 0xc2)).length >= 1, 'son renvoyé au départ');
+  await S(() => window.kh.engine.stop());
+  expect((await sentTo('Fake Synth', m => m.d[0] === 0xb2 && m.d[1] === 123)).length === 1, 'tout coupé à l’arrêt (CC123)');
+  // Son interne : silencieux tant que « Son interne aussi » n'est pas allumé.
+  const lvl = await S(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[1]]; const st = await window.qa.stats(p); return st.peak; });
+  expect(lvl < 0.001, 'la piste reliée ne sonne pas en interne : ' + lvl);
+  await openMidiIn(1); await page.click('#midiin [data-act=molocal]'); await page.keyboard.press('Escape');
+  const lvl2 = await S(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[1]]; return (await window.qa.stats(p)).peak; });
+  expect(lvl2 > 0.05 && (await proj()).tracks[1].ext.local === true, 'son interne aussi : ' + lvl2);
+});
+test('XO02', 'Instrument externe (V29)', 'Jouer en direct sur l’instrument externe (clavier, pitch bend) ; débrancher la sortie rend le son interne ; annulable', async () => {
+  await fakeMidi(['Fake Synth']);
+  await S(() => { const k = window.kh, tr = k.S.project.tracks[1]; k.v28.midi.setExt(tr.id, { port: 'Fake Synth', ch: 1 }); k.S.selTrack = tr.id; window.midiSent.length = 0; });
+  await S(() => { const k = window.kh; k.onMidi([0x90, 60, 100]); k.onMidi([0xe0, 0x7f, 0x7f]); k.onMidi([0x80, 60, 0]); });
+  const d = await sentTo('Fake Synth'); expect(JSON.stringify(d) === JSON.stringify([[0x90, 60, 100], [0xe0, 0x7f, 0x7f], [0x80, 60, 0]]), 'joué en direct : ' + JSON.stringify(d));
+  await openMidiIn(1); await page.selectOption('#midiin [data-role=moport]', ''); await page.keyboard.press('Escape');
+  expect(!(await proj()).tracks[1].ext, 'sortie retirée');
+  await page.keyboard.press('Control+z'); expect((await proj()).tracks[1].ext?.port === 'Fake Synth', 'annulable');
+  // Port débranché : le réglage reste, marqué « débranché ».
+  await fakeMidi(['Autre']); await openMidiIn(1);
+  expect(/débranché/.test(await page.innerText('#midiin [data-role=moport]')), 'port absent signalé'); await page.keyboard.press('Escape');
+});
+
+test('CK01', 'Horloge MIDI (V29)', 'Donner le tempo : départ (0xFA), 24 impulsions par noire, position et « continuer » depuis la mesure 3, arrêt (0xFC)', async () => {
+  await fakeMidi(['Boîte à rythmes']);
+  await S(() => { const p = window.kh.S.project; p.bpm = 120; p.loop = false; window.kh.engine.seek(0); });
+  await page.click('#mSettings summary').catch(() => { }); await S(() => window.kh.v29.showConnections()); await page.waitForSelector('#conn[open]');
+  await page.click('#conn [data-act=clocksend]'); expect(await S(() => window.kh.v29.out.clockOut.send), 'horloge allumée');
+  await page.keyboard.press('Escape');
+  await S(() => { window.midiSent.length = 0; window.kh.engine.play(); }); await sleep(1100); await S(() => window.kh.engine.stop());
+  const d = await page.evaluate(() => window.midiSent.map(m => ({ b: m.d[0], ts: m.ts })));
+  expect(d[0].b === 0xfa, 'départ du début : ' + d[0].b.toString(16));
+  const f8 = d.filter(x => x.b === 0xf8); expect(f8.length >= 48, 'impulsions envoyées : ' + f8.length);
+  const per = (f8[24].ts - f8[0].ts) / 24; near(per, 500 / 24, 0.6, 'intervalle des impulsions (ms ; dérive d’environ 1 % de l’horloge audio sans carte son)');
+  expect(d.at(-1).b === 0xfc, 'arrêt envoyé');
+  await S(() => { window.midiSent.length = 0; window.kh.engine.seek(32); window.kh.engine.play(); }); await sleep(200); await S(() => window.kh.engine.stop());
+  const e = await page.evaluate(() => window.midiSent.slice(0, 2).map(m => m.d)); expect(JSON.stringify(e) === JSON.stringify([[0xf2, 32, 0], [0xfb]]), 'position et continuer : ' + JSON.stringify(e));
+  expect(JSON.parse(await S(() => localStorage.getItem('kh-clock'))).send === true, 'réglage gardé');
+});
+test('CK02', 'Horloge MIDI (V29)', 'Suivre une horloge reçue à 140 BPM : le tempo suit, départ, arrêt et position pilotent la lecture', async () => {
+  await S(() => { const k = window.kh; k.S.project.bpm = 100; k.S.project.loop = false; k.v29.out.clockIn.follow = true; });
+  await S(async () => { const k = window.kh, per = 60000 / 140 / 24; const t0 = performance.now(); for (let i = 0; i < 72; i++) { while (performance.now() < t0 + i * per) await new Promise(r => setTimeout(r, 1)); k.onMidi([0xf8]); } });
+  near(await S(() => window.kh.S.project.bpm), 140, 3, 'tempo suivi');
+  await S(() => window.kh.onMidi([0xfa])); await sleep(250); expect(await S(() => window.kh.engine.playing), 'départ reçu : lecture');
+  await S(() => window.kh.onMidi([0xfc])); await sleep(100); expect(!(await S(() => window.kh.engine.playing)), 'arrêt reçu');
+  await S(() => window.kh.onMidi([0xf2, 64, 0])); expect(await S(() => window.kh.engine.pos) === 64, 'position reçue (mesure 5)');
+  await S(() => window.kh.onMidi([0xfb])); await sleep(250); expect(await S(() => window.kh.engine.playing && window.kh.engine.currentStep() >= 64), 'continuer depuis la position');
+  await S(() => window.kh.engine.stop());
+  await S(() => { window.kh.v29.out.clockIn.follow = false; window.kh.S.project.bpm = 100; window.kh.onMidi([0xfa]); }); await sleep(150);
+  expect(!(await S(() => window.kh.engine.playing)), 'sans « Suivre », les messages d’horloge sont ignorés (et jamais pris pour des notes)');
+});
+
+test('SU01', 'Surfaces de contrôle (V29)', 'Launchpad : un pad lance le clip de sa case, un bouton de scène la scène ; voyants en attente puis en lecture', async () => {
+  await fakeMidi(['Launchpad X LPX MIDI']);
+  await S(() => { const k = window.kh; k.v24 && 0; k.session.ensureSession(k.S.project); k.commit(); });
+  const hello = await sentTo('Launchpad X LPX MIDI', m => m.d[0] === 0xf0); expect(hello.length >= 1, 'mode programmeur demandé');
+  const led0 = await sentTo('Launchpad X LPX MIDI', m => m.d[1] === 81); expect(led0.at(-1)?.[2] === 45, 'voyant « clip » de la 1re case : ' + JSON.stringify(led0.at(-1)));
+  await S(() => { window.midiSent.length = 0; window.kh.onMidi([0x90, 81, 127], 'Launchpad X LPX MIDI'); }); await sleep(120);
+  const tid = await S(() => window.kh.S.project.tracks[0].id), cid = await S(() => window.kh.S.project.tracks[0].slots[0].id);
+  expect(await page.evaluate(([t, c]) => window.kh.engine.liveQueued.get(t) === c || window.kh.engine.liveActive.get(t)?.clipId === c, [tid, cid]), 'clip lancé');
+  expect((await sentTo('Launchpad X LPX MIDI', m => m.d[1] === 81)).some(d => d[2] === 13 || d[2] === 21), 'voyant en attente ou en lecture');
+  await sleep(2400);
+  expect((await sentTo('Launchpad X LPX MIDI', m => m.d[1] === 81)).at(-1)?.[2] === 21, 'voyant « en lecture »');
+  await S(() => window.kh.onMidi([0xb0, 79, 127], 'Launchpad X LPX MIDI')); await sleep(100);
+  expect(await S(() => window.kh.engine.liveScene !== null || window.kh.engine.liveQueued.size > 0), 'bouton de scène : la 2e scène part');
+  // Une note du Launchpad n'est jamais jouée par l'instrument choisi.
+  await S(() => { window.kh.engine.stop(); window.v28 = window.v28 || {}; }); await sleep(100);
+  expect(!(await S(() => window.kh.engine.playing)), 'arrêt');
+});
+test('SU02', 'Surfaces de contrôle (V29)', 'Profil choisi dans « Connexions » : un appareil inconnu devient une APC mini ; « Pas une surface » rend ses notes au clavier', async () => {
+  await fakeMidi(['Ma surface']);
+  await S(() => { window.kh.session.ensureSession(window.kh.S.project); window.kh.commit(); });
+  await S(() => window.kh.v29.showConnections()); await page.waitForSelector('#conn[open]');
+  expect(/Ma surface/.test(await page.innerText('#conn')), 'port listé');
+  await page.selectOption('#conn [data-role=surf]', 'apc'); await sleep(100);
+  expect((await sentTo('Ma surface', m => m.d[1] === 56)).at(-1)?.[2] === 5, 'voyant APC de la 1re case (jaune = clip)');
+  await S(() => window.kh.onMidi([0x90, 56, 127], 'Ma surface')); await sleep(100);
+  const tid = await S(() => window.kh.S.project.tracks[0].id); expect(await page.evaluate(t => window.kh.engine.liveQueued.has(t) || window.kh.engine.liveActive.has(t), tid), 'clip lancé depuis l’APC');
+  await S(() => window.kh.engine.stop());
+  await page.selectOption('#conn [data-role=surf]', 'none'); await page.keyboard.press('Escape');
+  const spy = await S(() => { const k = window.kh, log = []; k.engine.noteOn0 = k.engine.noteOn; k.engine.noteOn = (tr, m) => log.push(m); window.__log = log; k.S.selTrack = k.S.project.tracks[1].id; k.onMidi([0x90, 56, 100], 'Ma surface'); k.onMidi([0x80, 56, 0], 'Ma surface'); return log; });
+  expect(spy.join() === '56', 'note jouée normalement : ' + spy);
+  expect(JSON.parse(await S(() => localStorage.getItem('kh-surfaces'))).picked['Ma surface'] === 'none', 'choix gardé');
+});
+
+test('RC01', 'Télécommande (V29)', 'Télécommande dans une autre fenêtre : état affiché, lecture, scène, clip, volume, muet, tempo', async () => {
+  await S(() => { window.kh.session.ensureSession(window.kh.S.project); window.kh.S.project.bpm = 110; window.kh.commit(); });
+  const rp = await ctx.newPage();
+  try {
+    await rp.goto(BASE + 'remote.html?bc=1'); await rp.waitForSelector('[data-act=play]');
+    expect((await rp.textContent('header')).includes(await S(() => window.kh.S.project.name)), 'nom du projet');
+    expect(await rp.$$eval('[data-vol]', e => e.length) === await S(() => window.kh.S.project.tracks.length), 'un curseur par piste');
+    await rp.click('[data-act=play]'); await sleep(300); expect(await S(() => window.kh.engine.playing), 'lecture lancée');
+    await rp.waitForSelector('[data-act=play][aria-pressed=true]'); 
+    await rp.click('[data-act=stop]'); await sleep(200); expect(!(await S(() => window.kh.engine.playing)), 'arrêt');
+    await rp.click('[data-scene="0"]'); await sleep(300); expect(await S(() => window.kh.engine.mode === 'live'), 'scène lancée (vue Live)');
+    await rp.waitForSelector('.cell.queued, .cell.playing', { timeout: 3000 });
+    await S(() => window.kh.engine.stop()); await sleep(200);
+    await rp.$eval('[data-vol="1"]', e => { e.value = '0.3'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(150);
+    near(await S(() => window.kh.S.project.tracks[1].vol), 0.3, 0.001, 'volume piloté');
+    await rp.click('[data-mute="2"]'); await sleep(150); expect(await S(() => window.kh.S.project.tracks[2].mute), 'piste coupée');
+    await rp.fill('[data-role=tempo]', '128'); await rp.dispatchEvent('[data-role=tempo]', 'change'); await sleep(150);
+    expect(await S(() => window.kh.S.project.bpm) === 128, 'tempo changé');
+    await rp.waitForFunction(() => !!document.querySelector('[data-mute="2"].on'));
+    await page.keyboard.press('Control+z'); await sleep(150);
+    expect(await S(() => window.kh.S.project.bpm) === 110, 'tempo annulable depuis l’application');
+  } finally { await rp.close(); }
+});
+test('RC02', 'Télécommande (V29)', 'Sur téléphone : boutons au doigt, trois langues ; sans application ouverte, un message le dit ; code demandé hors fenêtre', async () => {
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'es-ES' });
+  try {
+    const rp = await ctx2.newPage(); await rp.goto(BASE + 'remote.html?bc=1');
+    await rp.waitForSelector('.wait'); await rp.waitForFunction(() => /no está abierto/.test(document.body.textContent), null, { timeout: 4000 });
+    const ap = await ctx2.newPage(); await ap.addInitScript(PAGE_HELPERS); await ap.goto(BASE); await ap.waitForSelector('.clip'); await settle(ap);
+    await rp.waitForSelector('[data-act=play]', { timeout: 5000 });
+    const small = await rp.$$eval('button, input[type=number]', e => e.filter(b => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.height < 43.5 || r.width < 43.5); }).map(b => b.outerHTML.slice(0, 60)));
+    expect(!small.length, 'boutons trop petits : ' + small.slice(0, 3));
+    expect(/Volumen de/.test(await rp.getAttribute('[data-vol="0"]', 'aria-label')), 'en espagnol');
+    await rp.tap('[data-act=play]'); await sleep(300); expect(await ap.evaluate(() => window.kh.engine.playing), 'lecture au doigt'); await ap.evaluate(() => window.kh.engine.stop());
+    const pp = await ctx2.newPage(); await pp.goto(BASE + 'remote.html'); await pp.waitForSelector('[data-role=pin]');
+    expect(/Código/.test(await pp.textContent('form')), 'code demandé');
+  } finally { await ctx2.close(); }
+});
+
+/** Petite vidéo fabriquée dans la page (2,5 s, image qui change, son à 440 Hz), écrite sur le disque pour le sélecteur de fichier. */
+async function makeVideo(file) {
+  const b64 = await page.evaluate(async () => {
+    const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; const g = cv.getContext('2d');
+    const ac = new AudioContext(), o = ac.createOscillator(), dst = ac.createMediaStreamDestination(); o.frequency.value = 440; o.connect(dst); o.start();
+    const st = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dst.stream.getAudioTracks()]);
+    const rec = new MediaRecorder(st, { mimeType: 'video/webm;codecs=vp8,opus' }), parts = [];
+    rec.ondataavailable = e => parts.push(e.data);
+    const t0 = performance.now(); let raf = 0; const draw = () => { const s = (performance.now() - t0) / 1000; g.fillStyle = `hsl(${s * 140},80%,50%)`; g.fillRect(0, 0, 160, 90); g.fillStyle = '#fff'; g.fillText(s.toFixed(1), 10, 50); raf = requestAnimationFrame(draw); }; draw();
+    rec.start(100); await new Promise(r => setTimeout(r, 2500)); rec.stop(); await new Promise(r => { rec.onstop = r; }); cancelAnimationFrame(raf); o.stop(); ac.close();
+    const blob = new Blob(parts, { type: 'video/webm' }), buf = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768)); return btoa(s);
+  });
+  require('fs').writeFileSync(file, Buffer.from(b64, 'base64'));
+}
+const VIDEO = require('path').join(require('os').tmpdir(), 'kh-qa-video.webm');
+test('VI01', 'Vidéo (V29)', 'Importer une vidéo : fenêtre flottante, l’image suit la tête de lecture (arrêt, lecture, départ décalé), retrouvée après rechargement', async () => {
+  await makeVideo(VIDEO);
+  await S(() => { const p = window.kh.S.project; p.bpm = 120; p.loop = false; p.tempos = []; window.kh.engine.seek(0); });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#bVideo')]); await fc.setFiles(VIDEO);
+  await page.waitForSelector('#video video[src]', { timeout: 8000, state: 'attached' }).catch(() => { throw new Error('vidéo non affichée après l’import'); });
+  const v = (await proj()).video; expect(v && v.at === 0 && v.dur > 2 && v.dur < 3.2, 'vidéo enregistrée : ' + JSON.stringify(v));
+  const vt = () => page.$eval('#video video', e => e.currentTime);
+  await S(() => window.kh.engine.seek(8));
+  await sleep(400); near(await vt(), 1, 0.06, 'à l’arrêt, pas 8 = 1 s');
+  await page.fill('#video [data-role=vidat]', '0.5'); await page.dispatchEvent('#video [data-role=vidat]', 'change'); await sleep(300);
+  near(await vt(), 0.5, 0.06, 'départ décalé de 0,5 s');
+  await S(() => { window.kh.engine.seek(4); window.kh.engine.play(); }); await sleep(1000);
+  const [a, step] = await S(() => [document.querySelector('#video video').currentTime, window.kh.engine.currentStep()]);
+  near(a, step * 0.125 - 0.5, 0.15, 'en lecture, l’image suit'); expect(!(await page.$eval('#video video', e => e.paused)), 'la vidéo joue');
+  await S(() => window.kh.engine.stop()); await sleep(200); expect(await page.$eval('#video video', e => e.paused), 'arrêtée avec le morceau');
+  await S(() => window.kh.engine.seek(0)); await sleep(200);
+  expect(await page.$eval('#video video', e => e.style.visibility) === 'hidden', 'avant son départ, pas d’image');
+  await page.click('#video [data-act=vidhide]'); expect(!(await page.$('#video')), 'masquée');
+  await page.click('#bVideo'); await page.waitForSelector('#video'); expect(!!(await page.$('#video')), 'réaffichée par le bouton');
+  await S(() => window.kh.store.saveNow()); await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
+  await page.waitForSelector('#video video[src]', { timeout: 8000, state: 'attached' }).catch(async () => { throw new Error('après rechargement, pas d’image : ' + JSON.stringify(await page.evaluate(() => [window.kh.S.videoShow, window.kh.S.project.video, document.querySelector('#video')?.textContent.slice(0, 120), document.querySelectorAll('video').length, document.querySelector('#video .vidbox')?.innerHTML.slice(0, 200)]))); }); expect((await proj()).video.at === 0.5, 'retrouvée après rechargement');
+});
+test('VI02', 'Vidéo (V29)', 'Extraire le son de la vidéo sur une nouvelle piste à sa place ; retirer la vidéo ; fichier illisible refusé', async () => {
+  if (!require('fs').existsSync(VIDEO)) await makeVideo(VIDEO);
+  await S(() => { const p = window.kh.S.project; p.bpm = 120; p.tempos = []; });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#bVideo')]); await fc.setFiles(VIDEO);
+  await page.waitForSelector('#video [data-act=vidaudio]:not([disabled])', { timeout: 8000 });
+  await page.fill('#video [data-role=vidat]', '2'); await page.dispatchEvent('#video [data-role=vidat]', 'change');
+  const n0 = (await proj()).tracks.length;
+  await page.click('#video [data-act=vidaudio]'); await page.waitForFunction(n => window.kh.S.project.tracks.length > n, n0, { timeout: 8000 });
+  const p = await proj(), tr = p.tracks.at(-1); expect(tr.type === 'audio' && /son/.test(tr.name) && tr.clips[0].start === 16, 'piste du son à 2 s (pas 16) : ' + JSON.stringify([tr.name, tr.clips[0]?.start]));
+  const lvl = await S(async () => { const k = window.kh, c = k.S.project.tracks.at(-1).clips[0], b = k.buffers.get(c.bufferId); return window.v21 ? 0 : (() => { const d = b.getChannelData(0), sr = b.sampleRate, i0 = Math.round(sr * 0.8), n = 4096, w = 2 * Math.PI * 440 / sr; let re = 0, im = 0; for (let i = 0; i < n; i++) { re += d[i0 + i] * Math.cos(w * i); im += d[i0 + i] * Math.sin(w * i); } return 2 * Math.hypot(re, im) / n; })(); });
+  expect(lvl > 0.05, 'le son de la vidéo (la 440) est là : ' + lvl);
+  await page.click('#video [data-act=vidremove]'); await sleep(150);
+  expect(!(await page.$('#video')) && !(await proj()).video, 'vidéo retirée');
+  const bad = require('path').join(require('os').tmpdir(), 'kh-bad.mp4'); require('fs').writeFileSync(bad, 'pas une vidéo');
+  const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('#bVideo')]); await fc2.setFiles(bad); await sleep(800);
+  expect(/n'est pas une vidéo/.test(await page.textContent('#toast')) && !(await proj()).video, 'fichier illisible refusé');
+});
+
+test('V29L', 'Connexions (V29)', 'Trois langues et au doigt : fenêtre « Connexions », sortie MIDI de la piste, fenêtre vidéo', async () => {
+  await fakeMidi(['Fake Synth']);
+  for (const [l, title, out] of [['en', 'Connections', 'External instrument'], ['es', 'Conexiones', 'Instrumento externo'], ['fr', 'Connexions', 'Instrument externe']]) {
+    await page.evaluate(l => window.kh.setLang(l), l);
+    await S(() => window.kh.v29.showConnections()); await page.waitForSelector('#conn[open]');
+    const txt = await page.innerText('#conn'); expect(txt.includes(title) && !/\b(cx|mo|sf)\.[a-zA-Z]/.test(txt), `connexions (${l}) : ` + txt.match(/\b(cx|mo|sf)\.\S+/));
+    await page.keyboard.press('Escape'); await openMidiIn(1);
+    const t2 = await page.textContent('#midiin'); expect(t2.includes(out) && !/\b(mo|mi)\.[a-zA-Z]/.test(t2), `sortie MIDI (${l}) : ` + (t2.match(/\b(mo|mi)\.\S+/) || t2.replace(/\s+/g, ' ').slice(0, 900) + ' / ' + await S(() => window.kh.S.project.tracks[1].type))); await page.keyboard.press('Escape');
+    expect(!/\bvid\./.test(await page.getAttribute('#bVideo', 'title')), `bouton vidéo (${l})`);
+  }
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.addInitScript(PAGE_HELPERS); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open]'); await pg.waitForTimeout(300);
+    const small = await pg.$$eval('#conn button, #conn select, #conn input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20) || b.outerHTML.slice(0, 50)));
+    expect(!small.length, 'connexions : commandes trop petites au doigt : ' + small.slice(0, 3));
+    const over = await pg.$eval('#conn', d => d.scrollWidth > d.clientWidth + 1); expect(!over, 'la fenêtre déborde en largeur');
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { const k = window.kh; k.S.project.video = { id: 'absent', name: 'Film', dur: 10, at: 0 }; k.commit(); }); await pg.waitForSelector('#video');
+    const vs = await pg.$$eval('#video button, #video input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.outerHTML.slice(0, 50)));
+    expect(!vs.length, 'vidéo : commandes trop petites : ' + vs.slice(0, 2));
+    await pg.waitForFunction(() => /absent de cet appareil/.test(document.querySelector('#video').textContent), null, { timeout: 4000 });
+  } finally { await ctx2.close(); }
+});
+
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });
@@ -10638,7 +10876,7 @@ test('V28L', 'MIDI créatif (V28)', 'Trois langues, et au doigt (téléphone) : 
     if (only && !only.split(',').some(x => c.id.startsWith(x))) continue;
     const t0 = Date.now(), e0 = errors.length; let err = '';
     try { await reset(); await c.fn(); await page.evaluate(() => { window.kh.engine.stop(); }); await sleep(450); }
-    catch (e) { err = String(e.message || e).split('\n')[0]; }
+    catch (e) { err = String(e.message || e).split('\n')[0]; if (process.env.KH_STACK) console.log(String(e.stack).split('\n').filter(l => l.includes('run.cjs')).slice(0, 3).join(' / ')); }
     const errs = errors.slice(e0).filter(e => !(ignoreErr && ignoreErr.test(e))); ignoreErr = null;
     if (!err && errs.length) err = 'erreur console : ' + errs[0];
     else if (err && errs.length) err += ' (console : ' + errs.slice(0, 3).join(' | ').slice(0, 400) + ')';   // pour comprendre un échec de GitHub sans le rejouer

@@ -37,6 +37,8 @@ export interface Note {
 export interface NoteExpr { pb?: Pt[]; pr?: Pt[]; sl?: Pt[] }
 /** Groove (V28) : pour chaque double-croche d'un motif, décalage en pas (`d`, négatif = en avance) et facteur de force (`v`). */
 export interface Groove { id: string; name: string; pts: { d: number; v: number }[] }
+/** Sortie MIDI d'une piste (V29) : port (par son nom), canal 1..16, son et banque envoyés au départ, son interne en plus ou non. */
+export interface ExtOut { port: string; ch: number; prog?: number; msb?: number; lsb?: number; local?: boolean }
 /** Entrée MIDI d'une piste (V28) : canal écouté (0 = tous), plage de touches, et armement (plusieurs pistes jouent ensemble). */
 export interface MidiIn { ch: number; lo: number; hi: number; arm: boolean }
 
@@ -196,6 +198,8 @@ export interface Track {
   autoShow?: string;
   /** Entrée MIDI (V28) : canal, zone de touches, armement ; absent = joue seulement quand la piste est choisie. */
   midiIn?: MidiIn;
+  /** Instrument externe (V29) : les notes partent vers un port MIDI (synthé, clavier arrangeur) ; `local` = le son interne joue aussi. */
+  ext?: ExtOut;
   /** Gel (V17) : `frozen` = piste transformée en audio (coupée, gardée pour la dégeler) ; `frozenFrom` = la piste audio qui la remplace. */
   frozen?: boolean;
   frozenFrom?: string;
@@ -218,6 +222,8 @@ export interface Track {
 /** Envoi vers un bus : niveau 0..1 ; `pre` = pris avant le volume de la piste (indépendant du fader), sinon après. */
 export interface Send { id: string; bus: string; amt: number; pre: boolean }
 
+/** Vidéo du projet (V29) : fichier gardé dans l'appareil (`id`), nom, durée (s) et instant du morceau où elle commence (s). */
+export interface ProjectVideo { id: string; name: string; dur: number; at: number }
 export interface Project {
   /** Numéro de schéma du projet enregistré (voir src/persist.ts) ; absent = projet antérieur à la numérotation. */
   schema?: number;
@@ -244,6 +250,7 @@ export interface Project {
   exp: ExportOpts;                           // réglages d'export (V19)
   scenes?: Scene[];                          // vue Session (V23) : scènes de la grille ; absent = grille créée depuis l'arrangement
   grooves?: Groove[];                        // grooves tirés d'un clip (V28), en plus de ceux d'usine
+  video?: ProjectVideo;                      // vidéo calée sur le morceau (V29)
   chords?: ChordEv[];                        // piste d'accords (V26) : grille du morceau, triée par position ; absente = pas de grille
   tracks: Track[];
 }
