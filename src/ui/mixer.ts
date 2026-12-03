@@ -9,6 +9,7 @@ import { icon, typeIcon } from './icons';
 import { showRack } from './rack';
 import { loudBox, meter, updateLevels, updateLoudness } from './meters';
 import { db, h, pct, resettable, slider } from './dom';
+import { masterTools } from './master';
 
 /** Valeurs d'origine d'une tranche et du général : là où reviennent les curseurs sur un double-clic. */
 let dTrack: Track | undefined, dProj: Project | undefined;
@@ -175,7 +176,7 @@ let lastResult = '';
 
 export function renderMixer(): HTMLElement {
   const p = S.project;
-  const target = h('select', { 'aria-label': t('mix.target'), title: t('mix.targetTip'), data: { role: 'target' } }, ...[0, -14, -9, -23].map(v => h('option', { value: String(v), selected: p.target === v }, t('mix.target' + v))));
+  const target = h('select', { 'aria-label': t('mix.target'), title: t('mix.targetTip'), data: { role: 'target' } }, ...[0, -14, -16, -11, -9, -23].map(v => h('option', { value: String(v), selected: p.target === v }, t('mix.target' + v))));
   target.onchange = () => { p.target = +target.value; commit(); };
   const result = h('span', { class: 'lufs', role: 'status' }, lastResult);
   const m = fader(t('mix.master'), p.master, v => p.master = v, defProj().master), DP = defProj();
@@ -192,6 +193,7 @@ export function renderMixer(): HTMLElement {
     ...p.buses.filter(b => !isGroup(b)).map((b, i) => strip(b, i, true)),
     h('div', { class: 'strip master', style: '--c:#fff' },
       h('div', { class: 'sname' }, icon('speaker'), ' ' + t('mix.master')),
+      masterTools(),
       h('div', { class: 'sbody' },
         h('div', { class: 'scol' },
           h('span', { class: 'sect' }, t('mix.reverb')),

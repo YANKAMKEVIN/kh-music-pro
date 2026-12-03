@@ -27,6 +27,16 @@ export function newBus(index: number): Track {
   return b;
 }
 
+/** Identifiant de la chaîne d'effets du général (V22). */
+export const MASTER_ID = 'master';
+/** Chaîne d'effets du général : créée à la demande (une tranche sans clip, dont seuls les effets servent). */
+export function masterStrip(p: Project): Track {
+  if (!p.mstrip) { const m = newBus(0); m.id = MASTER_ID; m.name = 'Master'; m.color = '#22d3ee'; m.strip = 'chaine'; p.mstrip = m; }
+  return p.mstrip;
+}
+/** Toutes les tranches qui ont une chaîne d'effets : pistes, bus et groupes, puis le général s'il en a une. */
+export const allStrips = (p: Project): Track[] => [...p.tracks, ...p.buses, ...(p.mstrip ? [p.mstrip] : [])];
+
 export function newPatternClip(type: TrackType, start: number, name: string): Clip {
   const c: Clip = { id: uid(), name, start, len: BAR, offset: 0, patLen: BAR };
   if (type === 'drums') c.drums = emptyDrums(BAR); else c.notes = [];

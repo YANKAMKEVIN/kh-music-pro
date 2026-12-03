@@ -843,3 +843,19 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .insgr { align-self: center; }
 .shead .sname:has(> .ico:only-child) { flex: none; }
 .strip .sout { display: flex; gap: 6px; } .strip .sout select { flex: 1; min-width: 0; width: 0; }
+
+/* ---------- V22 : effets de studio, chaîne du général, assistant de mastering ---------- */
+.fxbody.studio .fld { display: grid; grid-template-columns: minmax(90px, auto) 1fr; align-items: center; gap: 8px; }
+.fxbody.studio select { min-height: 32px; }
+.irrow { flex-wrap: wrap; gap: 8px; align-items: center; }
+.irrow .tip { margin: 0; }
+.strip.master .mtools2 { display: grid; gap: 6px; align-self: stretch; }
+.strip.master .mtools2 .srow { display: flex; flex-wrap: wrap; gap: 6px; }
+.strip.master .mtools2 .mini { flex: 1 1 auto; }
+.strip.master .mtools2 .pdc { margin: 0; font-size: 11px; color: var(--a2); }
+#master { width: min(560px, 94vw); }
+#master .matable { width: 100%; border-collapse: collapse; margin: 10px 0; font-variant-numeric: tabular-nums; }
+#master .matable th, #master .matable td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--line); }
+#master .matable td:nth-child(n+2), #master .matable th:nth-child(n+2) { text-align: right; }
+#master .maplan { margin: 6px 0 10px; padding-left: 18px; line-height: 1.7; }
+@media (pointer: coarse) { #master select, .fxbody.studio select { min-height: 44px; } }

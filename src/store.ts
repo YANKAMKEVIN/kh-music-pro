@@ -135,6 +135,8 @@ export function usedBuffers(p: Project): Set<string> {
     for (const pad of t.pads ?? []) if (pad) used.add(pad.bufferId);
     if (t.synth?.bufferId) used.add(t.synth.bufferId);
   }
+  // Réponses impulsionnelles chargées dans une réverbération à convolution (V22), sur toutes les tranches.
+  for (const t of [...p.tracks, ...p.buses, ...(p.mstrip ? [p.mstrip] : [])]) for (const i of t.inserts ?? []) if (i.buf) used.add(i.buf);
   return used;
 }
 

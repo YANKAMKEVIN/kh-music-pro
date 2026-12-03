@@ -10,6 +10,7 @@ export * from './model/music';
 export * from './model/presets';
 export * from './model/project';
 export * from './model/profx';
+export * from './model/studiofx';
 export * from './model/groups';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
@@ -77,7 +78,7 @@ export interface SynthParams {
 }
 
 /** Effet ajouté dans la chaîne d'une tranche. `p` = réglages ; pour un plugin web : `url`, `name` et `state`. */
-export interface Insert { id: string; type: string; on: boolean; p: Record<string, number>; url?: string; name?: string; state?: unknown; preset?: number }  // preset : préréglage d'usine choisi (plugin du Mac)
+export interface Insert { id: string; type: string; on: boolean; p: Record<string, number>; url?: string; name?: string; state?: unknown; preset?: number; buf?: string }  // preset : préréglage d'usine choisi (plugin du Mac) ; buf : son chargé (réponse impulsionnelle de la réverbération à convolution, V22)
 
 export interface Pad { bufferId: string; name: string }
 /** Réglages d'un pad : volume (1 = normal), hauteur en demi-tons, panoramique. */
@@ -138,6 +139,7 @@ export interface Project {
   notes: string;                             // bloc-notes du projet (paroles, idées)
   punch: boolean;                            // enregistrement audio limité à la zone de boucle (punch-in / punch-out)
   buses: Track[];                            // bus de mixage : des tranches sans clip, où l'on envoie plusieurs pistes
+  mstrip?: Track;                            // chaîne d'effets du général (V22) : seuls ses effets servent ; créée à la première ouverture
   tempos: { s: number; bpm: number }[];      // changements de tempo en cours de morceau (triés par position)
   sig: number;                               // numérateur de la signature : temps (x/4) ou croches (x/8) par mesure
   den: 4 | 8;                                // dénominateur (suite, 21/11/2026) : 4 = noires, 8 = croches (6/8, 9/8, 12/8, 5/8, 7/8)

@@ -3,7 +3,7 @@ import { ensureBanks } from './banks';
 import { gainLimit, lufs, peakOf } from './loudness';
 import { Mix, scheduleStep, swingT } from './graph';
 import { buffers } from '../store';
-import { contentEnd, Project, timeOf } from '../types';
+import { allStrips, contentEnd, Project, timeOf } from '../types';
 
 // ---------- Export : rendu hors-ligne + encodage WAV ----------
 /** Ce que le dernier rendu n'a pas pu inclure. */
@@ -53,7 +53,7 @@ async function renderPart(p: Project, end: number, stem: boolean, sr = 44100, li
 export function renderGroups(p: Project, cores = navigator.hardwareConcurrency || 2): Project[] | null {
   const n = Math.min(4, cores - 1);
   if (p.tracks.length < 12 || n < 2) return null;
-  if ([...p.tracks, ...p.buses].some(t => t.solo || t.synth?.engine === 'au' || (t.inserts ?? []).some(i => i.type === 'au'))) return null;
+  if (allStrips(p).some(t => t.solo || t.synth?.engine === 'au' || (t.inserts ?? []).some(i => i.type === 'au'))) return null;
   // Ce qui doit rester dans le même rendu est réuni (union de groupes) : une piste et le bus où elle sort ou envoie (V19),
   // une piste et la source de son sidechain (V19), les kicks du séquenceur et les pistes qu'ils font pomper.
   const busIds = new Set(p.buses.map(b => b.id)), ids = new Set(p.tracks.map(t => t.id)), up = new Map<string, string>();
@@ -74,10 +74,10 @@ export function renderGroups(p: Project, cores = navigator.hardwareConcurrency |
   const bins = Array.from({ length: Math.min(n, units.size) }, () => ({ w: 0, tracks: [] as Project['tracks'] }));
   for (const ts of [...units.values()].sort((a, b) => cost(b) - cost(a))) { const b = bins.reduce((x, y) => (y.w < x.w ? y : x)); b.tracks.push(...ts); b.w += cost(ts); }
   // Chaque rendu garde les bus de ses pistes, et les groupes qui contiennent ces bus (V21).
-  return bins.map(b => { const roots = new Set(b.tracks.map(t => root(t.id))); return { ...p, tracks: b.tracks, buses: p.buses.filter(x => roots.has(root('bus:' + x.id))) }; });
+  return bins.map(b => { const roots = new Set(b.tracks.map(t => root(t.id))); return { ...p, mstrip: undefined, tracks: b.tracks, buses: p.buses.filter(x => roots.has(root('bus:' + x.id))) }; });   // la chaîne du général s'applique une fois, à la somme
 }
 /** Le projet a-t-il une porte ou un limiteur (V21) ? Leurs processeurs se chargent avant le rendu. */
-export const needsPro = (p: Project) => [...p.tracks, ...p.buses].some(t => (t.inserts ?? []).some(i => i.on && (i.type === 'gate' || i.type === 'limiter')));
+export const needsPro = (p: Project) => allStrips(p).some(t => (t.inserts ?? []).some(i => i.on && (i.type === 'gate' || i.type === 'limiter')));
 /** Rendu parallèle des gros projets (désactivable pour la QA et les comparaisons). */
 export const renderOpts = { parallel: true };
 /** Plage d'un export (V19) : du pas `from` au pas `to`, queue de son de 2,5 s après la fin ou non, fréquence d'échantillonnage.
@@ -95,18 +95,21 @@ export async function renderOffline(p: Project, normalize = true, range: RenderR
   let out: AudioBuffer, pdc = 0;
   if (!groups) {
     // Sortie avant le général : volume à 1 et sortie prise au volume, avant sa chaîne (filtre, égaliseur, largeur, limiteur).
-    const r = range.stem ? await renderPart({ ...p, master: 1 }, end, true, sr, limit) : await renderPart(p, end, false, sr, limit);
+    const r = range.stem ? await renderPart({ ...p, master: 1, mstrip: undefined }, end, true, sr, limit) : await renderPart(p, end, false, sr, limit);
     out = r.out; pdc = r.pdc; lastRender.wamFailed = r.wamFailed;
   } else {
     // Gros projet (V18) : chaque groupe dans son propre rendu, en même temps, puis la somme passe une fois par la chaîne du général.
     const parts = await Promise.all(groups.map(g => renderPart(g, end, true, sr, limit)));
     lastRender.wamFailed = parts.reduce((a, r) => a + r.wamFailed, 0);
+    // Chaque groupe a sa propre latence (limiteurs) : on la retire de chacun avant la somme, pour qu'ils restent calés (V22).
+    for (const r of parts) { const sh = Math.round(r.pdc * sr); if (sh > 0) for (let c = 0; c < r.out.numberOfChannels; c++) { const d = r.out.getChannelData(c); d.copyWithin(0, sh); d.fill(0, d.length - sh); } }
     const len = parts[0].out.length, sum = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: sr });
     for (let c = 0; c < 2; c++) { const d = sum.getChannelData(c); for (const r of parts) { const x = r.out.getChannelData(c); for (let i = 0; i < len; i++) d[i] += x[i]; } }
-    const off = new OfflineAudioContext(2, len, sr), mix = new Mix(off, false);
-    mix.sync({ ...p, tracks: [], buses: [] });
+    const off = new OfflineAudioContext(2, len, sr), mix = new Mix(off, false), mp = { ...p, tracks: [], buses: [] };
+    if (needsPro(mp)) await mix.initPro();   // chaîne du général (V22) avec une porte ou un limiteur
+    mix.sync(mp);
     const src = off.createBufferSource(); src.buffer = sum; mix.masterChainIn(src); src.start(0);
-    out = await tracked(off);
+    out = await tracked(off); pdc = mix.pdcMax;
   }
   lastRender.parts = groups?.length ?? 1;
   // Compensation de latence des plugins : tout le mixage sort en retard de `pdcMax` ; on le ramène au début du fichier,

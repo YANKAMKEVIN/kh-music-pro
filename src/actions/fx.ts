@@ -3,11 +3,11 @@ import { liveWams, wamKey, wamUrl } from '../audio/wam';
 import { t } from '../i18n';
 import { commit, S } from '../store';
 import { addStripFx, chainToStrip, STRIP_MAP, StripField, stripSet, stripToChain } from '../chain';
-import { fxCount, isStripFx, MIX_PRESETS, newBus, newInsert, Track, uid } from '../types';
+import { allStrips, fxCount, isStripFx, MIX_PRESETS, newBus, newInsert, Track, uid } from '../types';
 import { ask, confirmBox, toast } from '../ui/dom';
 
 // ---------- Chaîne d'effets ----------
-const strip = (id: string) => [...S.project.tracks, ...S.project.buses].find(x => x.id === id);
+const strip = (id: string) => allStrips(S.project).find(x => x.id === id);
 export function addInsert(trackId: string, type: string) {
   const tr = strip(trackId);
   if (!tr) return;
@@ -80,7 +80,7 @@ export async function addWam(trackId: string, url: string | null, name?: string)
 /** Recopie dans le projet les réglages internes des plugins web, pour qu'ils soient enregistrés avec lui. */
 export async function saveWamStates() {
   let changed = false;
-  for (const tr of [...S.project.tracks, ...S.project.buses]) for (const ins of tr.inserts) {
+  for (const tr of allStrips(S.project)) for (const ins of tr.inserts) {
     const inst = ins.type === 'wam' ? liveWams.get(wamKey(tr.id, ins.id)) : undefined;
     if (!inst?.audioNode.getState) continue;
     try { const st = await inst.audioNode.getState(); if (JSON.stringify(st) !== JSON.stringify(ins.state)) { ins.state = st; changed = true; } } catch { /* plugin sans état */ }
