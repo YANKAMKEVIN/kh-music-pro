@@ -1241,3 +1241,31 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 240 tests unitaires (dont 23 nouveaux dans `tests/unit/racks.test.ts`).
 - 22 cas de QA : RK01-RK08 (racks), PK01-PK04 (pads), SM01-SM05 (sampler), MG01-MG04 (modulateurs), V24L (trois langues et cibles de 44 px au doigt). Le son est mesuré au rendu (niveaux, fréquences, gauche/droite).
 - **Non vérifié** : écoute à l'oreille, contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.
+
+## 28. V25 — Synthés et bibliothèque (version 0.25.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Moteurs** (`src/audio/synths.ts`, tables et modèles dans `src/audio/wavetables.ts`) : `SynthParams.engine` gagne `wt`, `gran`, `phys`, `organ`, `tine`. Chaque moteur renvoie `EngineOut {srcs, level, stop?}` et passe par le filtre et l'enveloppe de la voix (`voices.ts`). Les petites sources brèves (cloche, percussion, clic, bruit de frappe) démarrent et s'arrêtent seules ; `stop` sert au granulaire en jeu direct.
+  - Wavetable : `WT_TABLES` (6 tables de `WT_FRAMES` = 8 images), `wtSample()` → `wtHarmonics()` (TFD de 1024 points) → `PeriodicWave` en cache ; position `wtPos`, balayage `wtEnv` (fondu entre images), `uni` voix désaccordées de `spread`, étalées en stéréo.
+  - Granulaire : sources d'usine `grSourceData()` (2 s, reproductibles) ou le son chargé avec « Charger » (le même emplacement que le sampler, `setSample`) ; grains à fenêtre de Hann, `grDens` par seconde, `grSize` ms, `grSpray`, `grJit`. Note de durée connue : tout est programmé d'un coup ; note tenue : paquets de 150 ms jusqu'au relâchement.
+  - Physique : synthèse modale `phModes(matière, dureté)` (`PH_MODES`), `phDecay`, `phHard`, `phNoise`.
+  - Orgue : `organWave(bars)` (neuf tirettes, harmoniques `DRAWBAR_HARM`, oscillateur à f/2), percussion 2e ou 3e harmonique, clic, cabine (vibrato + tremolo à 0,8 ou 6,7 Hz). Les tirettes sont verticales, minimum en haut : flèche bas = plus fort, comme un orgue.
+  - Piano à lames : FM dont l'indice suit la force de frappe (`epBark`), partiel de cloche bref (`epBell`), tremolo (`epTrem`).
+- **Modulateurs** : cibles `syn:cut` (±4800 cents sur le filtre de chaque voix, via la source `cut` de la piste et `Mix.cutFor`) et `syn:pitch` (±1200 cents, via la source `vib` branchée sur la hauteur).
+- **Boucles** (`src/model/loops.ts`, `src/ui/loops.ts`) : 27 `LOOPS` (batterie en motifs, notes pour le reste), genres et ambiances ; `loopShift()` cale la boucle dans la tonalité du projet (relative mineure ou majeure si besoin, -6 à +5 demi-tons) ; `addLoop()` ajoute une piste à la mesure de la tête de lecture (annulable) ; `previewLoop()` rend la boucle hors ligne au tempo du projet et la joue en boucle, sans toucher au projet ni au transport.
+- **Tags et ressemblance** (`src/model/soundtags.ts`) : `traits()` (luminosité, attaque, tenue, richesse, mouvement…) tirés des réglages, `presetTags()` (11 tags), `similarSounds()` (distance pondérée, score 0-100, hors sampler). Dans le navigateur : puces de tags (ET), recherche par tag, bouton ≈.
+- **Fichier** : schéma inchangé (ajouts facultatifs) ; `persist.ts` borne les nouveaux réglages et refuse des tirettes mal formées.
+
+### Limites connues
+
+- Les boucles sont des clips de notes joués par les instruments du logiciel, pas des enregistrements audio.
+- La ressemblance compare des réglages, pas le son entendu.
+- Le granulaire sur son propre son garde le son dans le projet comme le sampler ; pas de gel ni de figeage du nuage.
+- Pas encore de table d'ondes importée par l'utilisateur.
+
+### Vérifications
+
+- 253 tests unitaires (dont 13 dans `tests/unit/synths.test.ts`).
+- 13 cas de QA : WV01-WV02 (wavetable, unisson), GN01-GN02 (granulaire, son propre), PM01 (physique), OG01 (orgue), PL01 (piano à lames), MV01 (modulation de la coupure), BL01-BL03 (boucles), SX01 (tags et ressemblance), V25L (trois langues, 44 px au doigt). Les 80 sons sont rendus sans silence ni valeur invalide.
+- **Non vérifié** : écoute à l'oreille (justesse du timbre d'orgue, de piano, des matières), contrôleur MIDI réel, Firefox et Safari, Windows, vrai téléphone.

@@ -16,6 +16,19 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.25.0 (03/12/2026)
+
+**Synthés nouvelle génération, boucles et navigateur de sons** :
+- **Cinq nouveaux instruments**, avec 23 sons d'usine (le navigateur passe à 80 sons) :
+  - **Wavetable** : six tables (de base, synchro, PWM, repli, voix, numérique), une position qui fait passer d'une forme à l'autre et un balayage pendant la note ; unisson jusqu'à 7 voix étalées en stéréo ; la forme jouée est dessinée ;
+  - **Granulaire** : un nuage de grains pris dans une source (nuage, voix, verre, souffle) ou dans **son propre son** ; position, taille, densité, dispersion et désaccord des grains ;
+  - **Modélisation physique** : six matières (bois, métal, verre, cloche, peau, corde), résonance, dureté du maillet et bruit de frappe : marimba, cloches, tambours, cordes pincées ;
+  - **Orgue à tirettes** : neuf tirettes (on tire vers le bas pour monter, comme sur un vrai orgue), percussion, clic de touche, cabine tournante lente ou rapide ;
+  - **Piano électrique à lames** : grognement quand on joue fort, cloche à l'attaque, tremolo.
+- **Modulateurs** : ils visent maintenant aussi la **coupure** et la **hauteur** de l'instrument (wobble, vibrato).
+- **Bibliothèque de boucles** (bouton « ➰ Boucles ») : 27 boucles de batterie, percussions, basse, accords, nappes et mélodies ; recherche par sorte, genre et ambiance ; préécoute au tempo du morceau ; « Ajouter » crée une piste à la mesure de la tête de lecture, **dans la tonalité du morceau**. Les boucles sont des clips de notes, modifiables comme les autres.
+- **Navigateur de sons** : **tags de caractère** (chaud, brillant, sombre, doux, percussif, nappe…) à combiner, recherche par tag, et bouton **≈** qui liste les sons **les plus proches** d'un son, avec un score de ressemblance.
+
 ## Version 0.24.0 (03/12/2026)
 
 **Racks, batterie, sampler et modulateurs** :

@@ -291,7 +291,10 @@ export class Mix extends MixChains {
     lfo.frequency.value = 5.5; gMod.gain.value = 0; gAt.gain.value = 0;
     lfo.connect(gMod).connect(pitch); lfo.connect(gAt).connect(pitch); lfo.start();
     this.pitchFor.set(n.input, pitch);
-    return (n.ctl = { pitch, bend, lfo, gMod, gAt, range: 2 });
+    // Modulateurs de l'instrument (V25) : coupure du filtre et hauteur, en cents, au repos à 0.
+    const cut = c.createConstantSource(), vib = c.createConstantSource(); cut.offset.value = 0; vib.offset.value = 0; cut.start(); vib.start(); vib.connect(pitch);
+    this.cutFor.set(n.input, cut);
+    return (n.ctl = { pitch, bend, lfo, gMod, gAt, range: 2, cut, vib });
   }
   /** Paramètres audio pilotés par un contrôle, avec la conversion de sa valeur (cents de hauteur, gain). */
   private ctlParams(n: TrackNodes, k: CtlKind): [AudioParam, (v: number) => number][] {
@@ -311,6 +314,7 @@ export class Mix extends MixChains {
   /** Remet tous les contrôles d'une piste au repos (arrêt, fin de clip). */
   ctlRest(n: TrackNodes, at: number, cancel: boolean) {
     if (!n.ctl) return;
+    if (cancel) for (const o of [n.ctl.cut.offset, n.ctl.vib.offset]) { o.cancelScheduledValues(at); o.setValueAtTime(0, at); }
     for (const k of CTL_KINDS) for (const [prm, map] of this.ctlParams(n, k)) {
       if (cancel) prm.cancelScheduledValues(at);
       if (this.live && cancel) prm.setTargetAtTime(map(CTL_REST[k]), at, 0.01); else prm.setValueAtTime(map(CTL_REST[k]), at);

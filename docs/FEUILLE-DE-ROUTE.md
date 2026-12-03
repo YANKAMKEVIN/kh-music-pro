@@ -60,16 +60,16 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Pads avec leur chaîne d'instrument et d'effets (Drum Rack / Drum Machine Designer), groupes d'étouffement — fait en 0.24.0
 - [x] Racks à chaînes parallèles avec 8 macros, préréglages de rack — fait en 0.24.0
 - [x] Sampler complet : one-shot, découpage, warp, enveloppes (Simpler / Quick Sampler) — fait en 0.24.0
-- [x] Modulateurs LFO et enveloppes branchables sur tout réglage — fait en 0.24.0 (volume, pan, filtre, réglages des effets et macros ; les réglages internes de l'instrument restent pour la V25)
+- [x] Modulateurs LFO et enveloppes branchables sur tout réglage — fait en 0.24.0 (volume, pan, filtre, réglages des effets et macros ; les réglages internes de l'instrument : coupure et hauteur ajoutées en 0.25.0)
 
-## V25 · Synthés et bibliothèque — L — à faire
+## V25 · Synthés et bibliothèque — L — livrée (0.25.0, 03/12/2026)
 
-- [ ] Synthé wavetable
-- [ ] Synthé granulaire
-- [ ] Synthé à modélisation physique
-- [ ] Orgue et piano électrique modélisés
-- [ ] Bibliothèque de boucles
-- [ ] Navigateur de sons avec tags et recherche par ressemblance
+- [x] Synthé wavetable — fait en 0.25.0 (six tables, position et balayage, unisson jusqu'à 7 voix)
+- [x] Synthé granulaire — fait en 0.25.0 (quatre sources d'usine ou son propre son)
+- [x] Synthé à modélisation physique — fait en 0.25.0 (six matières, synthèse modale)
+- [x] Orgue et piano électrique modélisés — fait en 0.25.0 (orgue à tirettes avec percussion et cabine, piano à lames)
+- [x] Bibliothèque de boucles — fait en 0.25.0 (27 boucles de notes, calées dans la tonalité ; pas de boucles audio enregistrées)
+- [x] Navigateur de sons avec tags et recherche par ressemblance — fait en 0.25.0 (ressemblance calculée sur les réglages, pas sur l'écoute)
 
 ## V26 · Accompagnement intelligent — L — à faire
 

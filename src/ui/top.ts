@@ -1,4 +1,5 @@
 import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
+import { showLoops } from './loops';
 import { engine } from '../audio/engine';
 import { LANGS, Lang, lang, setLang, t } from '../i18n';
 import { connectMidi, midi } from '../input';
@@ -162,7 +163,7 @@ export function buildTop(onLang: () => void) {
   // Barre d'arrangement (V18), juste au-dessus des pistes : ajout de pistes (comme la maquette), grille, zoom, tempo, repères, notes.
   $('abar').setAttribute('aria-label', t('abar.label'));
   $('abar').replaceChildren(
-    h('div', { class: 'grp addtr', role: 'group', 'aria-label': t('abar.addTracks') }, addBtn('drums'), addBtn('synth'), addBtn('audio')),
+    h('div', { class: 'grp addtr', role: 'group', 'aria-label': t('abar.addTracks') }, addBtn('drums'), addBtn('synth'), addBtn('audio'), b('bLoops', 'pill', '➰ ' + t('loops.btn'), t('loops.btnTip'), showLoops)),
     h('label', { class: 'mini-in', title: t('top.gridTip') }, t('top.grid'), snap),
     b('bZoomOut', 'icon', '−', t('top.zoomOut'), () => zoom(1 / 1.3)), b('bZoomIn', 'icon', '＋', t('top.zoomIn'), () => zoom(1.3)),
     b('bTempoAdd', 'pill', '♩＋', t('tempo.add'), addTempo),

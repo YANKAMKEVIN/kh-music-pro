@@ -10,6 +10,7 @@ import { CATS, PRESETS, Track } from '../../types';
 import { icon } from '../icons';
 import { clamp, h, pct, slider, toast } from '../dom';
 import { samplerBox } from './sampler';
+import { engineControls } from './engines';
 
 // ---------- Instrument : réglages ----------
 export function synthPanel(tr: Track, collapsible = false) {
@@ -36,7 +37,7 @@ export function synthPanel(tr: Track, collapsible = false) {
       : sp.engine === 'pluck' ? [sl('damp', 0, 1, 0.01, 'damp', pct)]
         : sp.engine === 'sampler' ? [samplerBox(tr)]
           : sp.engine === 'multi' ? [h('span', { class: 'tip real' }, '🎻 ' + t(sp.bank === 'salamander' ? 'syn.recordedLayers' : recordedDynamics(sp.bank) ? 'syn.recordedDynamics' : 'syn.real')), !recordedDynamics(sp.bank) && sl('touch', 0, 1, 0.05, 'touch', pct)]
-          : [wave('wave', t('syn.wave1')), wave('wave2', t('syn.wave2')), sl('mix2', 0, 1, 0.01, 'mix2', pct), sl('detune', 0, 50, 1, 'detune', v => v + ' ct'), sl('pitchEnv', 0, 24, 1, 'pitchEnv', v => v + ' st')];
+          : engineControls(tr) || [wave('wave', t('syn.wave1')), wave('wave2', t('syn.wave2')), sl('mix2', 0, 1, 0.01, 'mix2', pct), sl('detune', 0, 50, 1, 'detune', v => v + ' ct'), sl('pitchEnv', 0, 24, 1, 'pitchEnv', v => v + ' st')];
   // Avec un clip ouvert, les réglages détaillés sont repliés pour laisser la place au piano roll.
   const open = !collapsible || S.synthOpen;
   const head: (HTMLElement | false)[] = [h('label', { class: 'fld big' }, t('syn.sound'), preset),

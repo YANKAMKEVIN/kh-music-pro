@@ -1,4 +1,5 @@
 /** Voix : boîte à rythmes synthétisée, pads, instruments mélodiques (synthés, échantillons, corde pincée). */
+import { playGranular, playOrgan, playPhysical, playTine, playWavetable } from './synths';
 import { KITS, type SynthParams, type Track } from '../types';
 import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
@@ -187,7 +188,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
   const freq = 440 * Math.pow(2, (midi - 69) / 12 + p.octave);
   const vca = c.createGain(), filt = c.createBiquadFilter();
   const srcs: AudioScheduledSourceNode[] = [];
-  let level = 0.15, startOff = 0, softAttack = 0, playLen = 0;
+  let level = 0.15, startOff = 0, softAttack = 0, playLen = 0, extraStop: ((at: number) => void) | undefined;
 
   if (p.engine === 'fm') {
     const car = mix.reg(c.createOscillator()), mod = mix.reg(c.createOscillator()), mg = c.createGain();
@@ -215,6 +216,12 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
       tone.frequency.value = touchCutoff(soft, freq); s.connect(tone).connect(filt); softAttack = soft * 0.015;
     } else s.connect(filt);
     srcs.push(s); level = 0.5 * m.s.gain; startOff = m.s.off;
+  } else if (p.engine === 'wt' || p.engine === 'gran' || p.engine === 'phys' || p.engine === 'organ' || p.engine === 'tine') {
+    // Synthés de la V25 (audio/synths.ts).
+    const e = p.engine === 'wt' ? playWavetable(mix, filt, p, freq, t) : p.engine === 'gran' ? playGranular(mix, filt, p, freq, t, dur, buffers)
+      : p.engine === 'phys' ? playPhysical(mix, filt, p, freq, t, vel) : p.engine === 'organ' ? playOrgan(mix, filt, p, freq, t) : playTine(mix, filt, p, freq, t, vel);
+    if (!e) return;
+    srcs.push(...e.srcs); level = e.level; extraStop = e.stop;
   } else if (p.engine === 'sampler') {
     const buf0 = p.bufferId ? buffers?.get(p.bufferId) : undefined;
     if (!buf0) return;
@@ -242,6 +249,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
   }
 
   filt.type = 'lowpass'; filt.Q.value = p.reso;
+
   filt.frequency.setValueAtTime(Math.min(18000, p.cutoff + p.envAmt * 9000), t);
   filt.frequency.setTargetAtTime(p.cutoff, t + p.a, Math.max(0.01, p.d / 3));
 
@@ -257,6 +265,13 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
     pitch.connect(d);
     if (mix.live) s.addEventListener('ended', () => { try { pitch.disconnect(d); } catch { /* déjà débranché */ } });
   }
+  // Modulateurs de l'instrument (V25) : la coupure de toutes les voix suit la source commune de la piste (en cents).
+  const cut = mix.cutFor.get(dest);
+  if (cut) {
+    cut.connect(filt.detune);
+    const unplug = () => { try { cut.disconnect(filt.detune); } catch { /* déjà débranché */ } };
+    if (mix.live) { if (srcs[0]) srcs[0].addEventListener('ended', unplug); else window.setTimeout(unplug, ((dur ?? 60) + p.r * 2 + 1) * 1000); }
+  }
   for (const s of srcs) { if (playLen > 0 && s instanceof AudioBufferSourceNode) s.start(t, startOff, playLen); else if (startOff && s instanceof AudioBufferSourceNode) s.start(t, startOff); else s.start(t); }
   const tail = p.r * 2 + 0.1;
 
@@ -267,6 +282,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
         if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(at); else g.cancelScheduledValues(at);
         g.setTargetAtTime(0, at, rk);
         for (const s of srcs) { try { s.stop(at + tail); } catch { /* déjà arrêté */ } }
+        extraStop?.(at);
       },
     };
   }
