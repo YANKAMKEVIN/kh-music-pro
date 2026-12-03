@@ -1986,8 +1986,10 @@ test('LQ01', 'Live', 'Calage du lancement : à la mesure, au temps ou immédiat 
   await until(() => page.evaluate(id => !window.kh.engine.liveQueued.has(id), tid), 'le clip ne part pas', 3000).catch(() => { });
   const a = await page.evaluate(id => { const x = window.kh.engine.liveActive.get(id); return x ? x.since : -1; }, tid);
   expect(a > 0 && a % 4 === 0, `au temps : départ au pas ${a}`); expect(a < 16, `le clip a attendu la mesure suivante (pas ${a}) au lieu du temps suivant`);
-  await page.selectOption('[data-role=liveq]', '1'); const before = await S(() => Math.floor(window.kh.engine.currentStep())); const t3 = await S(() => window.kh.S.project.tracks[2].id);
-  await page.click(`.lcell[data-track="${t3}"]`); await sleep(400); const b = await page.evaluate(id => { const x = window.kh.engine.liveActive.get(id); return x ? x.since : -1; }, t3);
+  await page.selectOption('[data-role=liveq]', '1'); const t3 = await S(() => window.kh.S.project.tracks[2].id);
+  // Le pas de la demande est lu au moment même du clic, dans la page : un serveur lent ne fausse pas la mesure.
+  await S(() => addEventListener('pointerdown', () => { window.__askStep = Math.floor(window.kh.engine.currentStep()); }, { capture: true, once: true }));
+  await page.click(`.lcell[data-track="${t3}"]`); await sleep(400); const before = await S(() => window.__askStep); const b = await page.evaluate(id => { const x = window.kh.engine.liveActive.get(id); return x ? x.since : -1; }, t3);
   expect(b >= before && b <= before + 3, `immédiat : demandé au pas ${before}, parti au pas ${b}`);
   await S(() => window.kh.engine.stop()); await sleep(200); await page.keyboard.press('2'); await sleep(900);
   const sc = await S(() => { const k = window.kh, x = k.engine.liveActive.get(k.S.project.tracks[0].id); return x && k.S.project.tracks[0].clips.find(c => c.id === x.clipId).name; });
@@ -8610,6 +8612,8 @@ test('DY08', 'Mixage de pro', 'Porte et limiteur à l\'écoute : leurs processeu
 test('GP01', 'Groupes', 'Ctrl+G groupe la piste sélectionnée : tête de groupe, piste décalée dessous, son identique ; Ctrl+Z dégroupe', async () => {
   await v21();
   const before = await page.evaluate(() => window.qa.stats(window.kh.S.project));
+  // Deux rendus du même projet donnent le même son (réverbération et bruit à graine) : la comparaison ci-dessous a un sens.
+  near((await page.evaluate(() => window.qa.stats(window.kh.S.project))).rms, before.rms, 1e-6, 'deux rendus identiques');
   await page.click('#arr .head >> nth=1'); await page.keyboard.press('Control+g'); await sleep(200);
   const p = await proj(), g = p.buses.find(b => b.grp);
   expect(g && p.tracks[1].out === g.id && g.out === '', 'groupe créé : ' + JSON.stringify(p.buses.map(b => [b.name, b.grp, b.out])));

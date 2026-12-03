@@ -20,7 +20,7 @@ function osc(mix: Mix, type: OscillatorType, t: number, dur: number, f0: number,
 function noise(mix: Mix, t: number, dur: number, type: BiquadFilterType, freq: number, q = 1) {
   const s = mix.reg(mix.ctx.createBufferSource()); s.buffer = mix.noise; s.loop = true;
   const f = mix.ctx.createBiquadFilter(); f.type = type; f.frequency.value = Math.min(freq, 20000); f.Q.value = q;
-  s.connect(f); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  s.connect(f); s.start(t, mix.rand() * 0.5); s.stop(t + dur + 0.02);
   return f;
 }
 
