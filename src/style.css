@@ -967,15 +967,15 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .sound-tags[hidden] { display: none; }
 
 /* Accompagnement (V26) : piste d'accords sous la règle et fenêtre des musiciens virtuels. */
-.chead, .chordlane { height: 34px; border-bottom: 1px solid var(--line); background: rgba(167, 139, 250, .06); }
-.chead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px 0 12px; }
-.chead .clbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--a2); }
-.chead .mini { min-width: 30px; height: 26px; }
+.chordhead, .chordlane { height: 34px; border-bottom: 1px solid var(--line); background: rgba(167, 139, 250, .06); }
+.chordhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px 0 12px; }
+.chordhead .clbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--a2); }
+.chordhead .mini { min-width: 30px; height: 26px; }
 .chordlane { position: relative; }
 .chordlane .chord { position: absolute; top: 4px; height: 26px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
   border: 1px solid color-mix(in srgb, var(--a2) 55%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--a2) 22%, #0c1124); color: #ece6ff; font: 700 12px ui-monospace, monospace; }
 .chordlane .chord:hover, .chordlane .chord:focus-visible { background: var(--a2); color: #120a24; }
-@media (pointer: coarse) { .chead, .chordlane { height: 46px; } .chordlane .chord { height: 38px; } .chead .mini { min-width: 44px; height: 44px; } }
+@media (pointer: coarse) { .chordhead, .chordlane { height: 46px; } .chordlane .chord { height: 38px; } .chordhead .mini { min-width: 44px; height: 44px; } }
 #band { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; }
 #band .pill { min-height: 44px; height: auto; }
 #band h3 { margin: 16px 0 8px; }

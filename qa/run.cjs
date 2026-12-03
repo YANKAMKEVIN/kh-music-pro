@@ -9958,7 +9958,7 @@ test('AC06', 'Accompagnement (V26)', 'Piste d’accords dans l’arrangement : v
   await page.click('#arr .chordlane .chord >> nth=1', { button: 'right' });
   expect((await chordsOf()).join(' ') === '0:C 32:Am 48:F', 'G enlevé : ' + await chordsOf());
   expect((await page.$$eval('#arr .chordlane .chord', e => e.map(x => x.textContent))).join() === 'C,Am,F', 'C dure deux mesures');
-  await page.click('#arr .chead [data-act=chord-edit]'); await page.waitForSelector('#band[open]'); await page.keyboard.press('Escape');
+  await page.click('#arr .chordhead [data-act=chord-edit]'); await page.waitForSelector('#band[open]'); await page.keyboard.press('Escape');
   // Lecture avec la piste d’accords et des musiciens : aucune erreur.
   await page.evaluate(() => { const k = window.kh; k.v26.playMusician('bass'); k.engine.play(); });
   await sleep(600); expect(await S(() => window.kh.engine.playing), 'lecture');
@@ -9992,13 +9992,13 @@ test('V26L', 'Accompagnement (V26)', 'Trois langues et accès au doigt : fenêtr
     expect((await page.textContent('#band h2')) === title, `titre (${l})`);
     expect(!/band\.|bandst\./.test(await page.innerText('#band')), `texte manquant (${l}) : ` + (await page.innerText('#band')).match(/band\S*/));
     const opts = await page.$$eval('#band select option', e => e.map(x => x.textContent)); expect(opts.every(x => x && !x.includes('.')), `styles (${l})`);
-    await page.keyboard.press('Escape'); expect((await page.textContent('#arr .chead .clbl')) === lane, `piste d’accords (${l})`);
+    await page.keyboard.press('Escape'); expect((await page.textContent('#arr .chordhead .clbl')) === lane, `piste d’accords (${l})`);
   }
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
   try {
     const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
     await pg.evaluate(() => { const k = window.kh; k.v26.writeProgression('C G Am F'); k.commit(); });
-    const lane = await pg.$$eval('#arr .chordlane .chord, #arr .chead button', e => e.filter(b => b.getBoundingClientRect().height < 37.5).map(b => b.outerHTML.slice(0, 60)));
+    const lane = await pg.$$eval('#arr .chordlane .chord, #arr .chordhead button', e => e.filter(b => b.getBoundingClientRect().height < 37.5).map(b => b.outerHTML.slice(0, 60)));
     expect(!lane.length, 'piste d’accords trop petite au doigt : ' + lane.slice(0, 2));
     await pg.evaluate(() => document.getElementById('bBand').click()); await pg.waitForSelector('#band[open]'); await pg.waitForTimeout(450);
     const tiny = await pg.$$eval('#band button, #band select, #band input[type=text]', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20) || b.outerHTML.slice(0, 50)));

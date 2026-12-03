@@ -5,7 +5,7 @@ import { BAR, chordLabel, chordSpans, setChord } from '../../types';
 import { h } from '../dom';
 import { showBand } from '../band';
 
-export const chordHead = () => h('div', { class: 'chead' },
+export const chordHead = () => h('div', { class: 'chordhead' },
   h('span', { class: 'clbl' }, t('band.lane')),
   h('button', { class: 'mini', title: t('band.btnTip'), 'aria-label': t('band.btnTip'), data: { act: 'chord-edit' }, onclick: () => showBand() }, '✎'));
 
