@@ -6636,8 +6636,10 @@ test('PO12', 'Analyse', 'Une longue analyse s\'annule par le bouton, sans messag
   await page.click('[data-an="piano-notes"] [data-role=run]');
   await page.waitForSelector('[data-an="piano-notes"] .xprog');
   // pendant le calcul, la page continue de dessiner (le calcul est dans un Worker)
-  const frames = await page.evaluate(() => new Promise(ok => { let n = 0; const end = performance.now() + 500; const f = () => { n++; if (performance.now() < end) requestAnimationFrame(f); else ok(n); }; requestAnimationFrame(f); }));
-  expect(frames >= Math.min(10, Math.ceil(base * 0.6)), `l'interface se fige pendant l'analyse (${frames} images en 0,5 s, ${base} au repos)`);
+  // Figée = de longs trous entre deux images. Sur une machine lente (GitHub : 7 images en 0,5 s au repos), le nombre d'images
+  // seul baisse dès que le calcul prend un cœur ; on regarde donc aussi le plus long trou.
+  const { frames, gap } = await page.evaluate(() => new Promise(ok => { let n = 0, last = performance.now(), gap = 0; const end = last + 500; const f = () => { const now = performance.now(); gap = Math.max(gap, now - last); last = now; n++; if (now < end) requestAnimationFrame(f); else ok({ frames: n, gap }); }; requestAnimationFrame(f); }));
+  expect(frames >= Math.min(10, Math.ceil(base * 0.6)) || (frames >= 3 && gap < 250), `l'interface se fige pendant l'analyse (${frames} images en 0,5 s, ${base} au repos, plus long trou ${gap.toFixed(0)} ms)`);
   await page.click('[data-an="piano-notes"] button:has-text("Annuler")');
   await page.waitForSelector('[data-an="piano-notes"] [data-role="run"]');
   expect(!(await page.textContent('#toast')).includes('échoué'), 'une annulation ne doit pas s\'afficher comme une panne');
