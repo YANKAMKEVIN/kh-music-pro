@@ -459,7 +459,7 @@ test('I02', 'Instruments', 'Choisir un son dans la liste change le moteur et l\'
   expect(!(await page.textContent('.synth')).includes('Étouffé'), 'les réglages détaillés devraient être repliés');
   await page.click('[data-act=synthopen]');
   expect((await page.textContent('.synth')).includes('Étouffé'), 'réglage propre au son absent');
-  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 15, 0, 'catégories');
+  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 19, 0, 'catégories');
 });
 test('I03', 'Piano roll', 'Ajouter une note d\'un clic', async () => {
   await page.click(await clipSel(1, 0)); const n0 = (await proj()).tracks[1].clips[0].notes.length;
@@ -1781,7 +1781,7 @@ test('RI03', 'Vrais instruments', 'Les notes partent à l\'heure (pas de retard 
 test('RI04', 'Vrais instruments', 'Choisir un vrai instrument dans la liste, le jouer au clavier, le retrouver après rechargement', async () => {
   await page.click(await headSel(3)); await page.selectOption('[data-role=preset]', 'r_piano'); await sleep(500);
   const sp = (await proj()).tracks[3].synth; expect(sp.engine === 'multi' && sp.bank === 'piano', 'instrument non appliqué');
-  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 15, 0, 'catégories'); expect((await page.textContent('.synth')).includes('enregistré'), 'mention absente');
+  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 19, 0, 'catégories'); expect((await page.textContent('.synth')).includes('enregistré'), 'mention absente');
   await page.keyboard.down('a'); const on = await S(() => window.qa.level(300)); await page.keyboard.up('a'); expect(on > 0.1, `piano inaudible au clavier (${on})`);
   await sleep(700); await page.reload(); await page.waitForSelector('.clip');
   const r = await S(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[3]]; return { bank: p.tracks[0].synth.bank, st: await window.qa.stats(p) }; });
@@ -2371,8 +2371,8 @@ test('BN01', 'Banque généraliste', 'Les 18 nouveaux sons sont classés par fam
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang);
     const groups = await page.$$eval('[data-role=preset] optgroup', gs => gs.map(g => ({ label: g.label, ids: [...g.children].map(o => o.value), names: [...g.children].map(o => o.textContent) })));
-    expect(groups.length === 15 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
-    const all = groups.flatMap(g => g.ids); expect(all.length === 57 && new Set(all).size === 57, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20)
+    expect(groups.length === 19 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
+    const all = groups.flatMap(g => g.ids); expect(all.length === 80 && new Set(all).size === 80, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25
     for (const id of NEW_BANK_PRESETS) {
       const g = groups.find(g => g.ids.includes(id));
       expect(g && g.names[g.ids.indexOf(id)] && !g.names[g.ids.indexOf(id)].startsWith('ins.'), `${id} non traduit en ${lang}`);
@@ -2634,11 +2634,11 @@ test('GE06', 'Gestes réels', 'Au clavier seul : un curseur du mixeur garde le f
   const still = await page.evaluate(m => document.activeElement === document.querySelector(m), m); await page.keyboard.press('Enter'); await sleep(100);
   expect(still && !(await proj()).tracks[0].mute, `bouton : focus gardé ${still}, piste rétablie au second appui`);
 });
-test('SB01', 'Navigateur de sons', 'Les 57 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
+test('SB01', 'Navigateur de sons', 'Les 80 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang); await soundsOpen();
-    near(await page.$$eval('#sounds [data-sound]', es => es.length), 57, 0, 'sons');
-    near(await page.$$eval('[data-role=sound-family] option', es => es.length), 16, 0, 'familles');
+    near(await page.$$eval('#sounds [data-sound]', es => es.length), 80, 0, 'sons');
+    near(await page.$$eval('[data-role=sound-family] option', es => es.length), 20, 0, 'familles');
     expect(await page.$eval('[data-role=sound-search]', e => document.activeElement === e), 'recherche non focalisée');
     const bad = await page.$$eval('#sounds button, #sounds input, #sounds select', es => es.filter(e => !(e.getAttribute('aria-label') || e.textContent.trim())).length); near(bad, 0, 0, 'commandes sans nom');
     expect(!/sounds\.|cat\.|ins\./.test(await page.innerText('#sounds')), `texte manquant en ${lang}`);
@@ -2714,7 +2714,7 @@ test('SB08', 'Navigateur de sons', 'Des favoris invalides sont ignorés et le sa
   near(await page.$$eval('#sounds [data-sound]', es => es.length), 1, 0, 'favoris valides'); expect(await page.$(soundRow('r_air')), 'favori valide absent');
   await page.click('[data-act=sound-favorites]'); await page.fill('[data-role=sound-search]', 'sampler');
   await page.click(soundRow('sampler') + ' [data-act=sound-preview]'); expect((await page.textContent('.sound-status')).includes('Chargez'), 'sampler vide non expliqué'); await closeSounds();
-  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 57, 0, 'favoris corrompus'); await closeSounds();
+  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 80, 0, 'favoris corrompus'); await closeSounds();
 });
 test('SB09', 'Navigateur de sons', 'Une préécoute indisponible signale l’échec puis fonctionne après réessai', async () => {
   await reset(); await sleep(750); await page.reload(); await page.waitForSelector('.clip'); await reset();
@@ -9654,6 +9654,200 @@ test('V24L', 'Racks', 'Trois langues et accès au doigt : rack, pads, sampler et
     await pg.waitForSelector('#fx .rchain'); await pg.waitForTimeout(450);
     const small = await pg.$$eval('#fx .rchain button, #fx .macro button, #fx .modrow button, #fx .mlinkrow button', e => e.filter(b => b.offsetParent && (b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)).map(b => b.textContent));
     expect(!small.length, 'boutons trop petits au doigt : ' + small.slice(0, 5));
+  } finally { await ctx2.close(); }
+});
+
+
+// ============ V25 : synthés et bibliothèque ============
+/** Rendu d'une piste d'instrument avec le son `id` (réglages modifiés par `src`), notes données ; mesures par fenêtre. */
+const syn25 = (id, src, notes, wins) => page.evaluate(async ([id, src, notes, wins]) => {
+  const k = window.kh, p = window.qa.only(1, (p, tr) => { p.bpm = 120; tr.rev = 0; tr.dly = 0; tr.synth = k.makeSynth(id); (new Function('sp', 'tr', src))(tr.synth, tr); const c = tr.clips[0]; c.len = 32; c.patLen = 32; c.offset = 0; c.notes = notes; });
+  const b = await k.renderOffline(p, false), L = b.getChannelData(0), R = b.getChannelData(1), sr = b.sampleRate;
+  return wins.map(([a, z]) => {
+    const i0 = Math.floor(a * sr), i1 = Math.min(L.length, Math.floor(z * sr)); let e = 0, hf = 0, zc = 0, bad = 0, er = 0;
+    for (let i = i0 + 1; i < i1; i++) { if (!Number.isFinite(L[i])) bad++; e += L[i] * L[i]; er += R[i] * R[i]; hf += (L[i] - L[i - 1]) ** 2; if (L[i - 1] < 0 && L[i] >= 0) zc++; }
+    const n = Math.max(1, i1 - i0); return { l: Math.sqrt(e / n), r: Math.sqrt(er / n), hf: Math.sqrt(hf / n) / Math.max(1e-9, Math.sqrt(e / n)), zc: zc / (z - a), bad };
+  });
+}, [id, src, notes, wins]);
+/** Fréquence dominante (en Hz) d'un rendu, par autocorrélation sur une fenêtre. */
+const pitch25 = (id, src, midi) => page.evaluate(async ([id, src, midi]) => {
+  const k = window.kh, p = window.qa.only(1, (p, tr) => { p.bpm = 120; tr.rev = 0; tr.dly = 0; tr.synth = k.makeSynth(id); (new Function('sp', 'tr', src))(tr.synth, tr); const c = tr.clips[0]; c.len = 16; c.notes = [{ p: midi, s: 0, l: 8, v: 0.9 }]; });
+  const b = await k.renderOffline(p, false), d = b.getChannelData(0), sr = b.sampleRate, i0 = Math.floor(0.3 * sr), N = Math.floor(0.2 * sr);
+  let best = 0, lag = 0; for (let L = Math.floor(sr / 1000); L < sr / 40; L++) { let s = 0; for (let i = 0; i < N; i++) s += d[i0 + i] * d[i0 + i + L]; if (s > best) { best = s; lag = L; } }
+  return sr / lag;
+}, [id, src, midi]);
+const editor25 = id => page.evaluate(id => { const k = window.kh, t = k.S.project.tracks[1]; t.synth = k.makeSynth(id); k.S.selTrack = t.id; k.S.selClip = t.clips[0].id; k.S.synthOpen = true; k.S.tab = 'editor'; k.commit(); }, id);
+
+test('WV01', 'Synthés (V25)', 'Wavetable : la position change le timbre, le balayage le fait bouger pendant la note, la forme est dessinée', async () => {
+  const one = [{ p: 57, s: 0, l: 8, v: 0.9 }];
+  const sine = await syn25('wt_morph', 'sp.wtPos = 0; sp.wtEnv = 0; sp.uni = 1; sp.cutoff = 12000; sp.envAmt = 0;', one, [[0.3, 0.9]]);
+  const sq = await syn25('wt_morph', 'sp.wtPos = 1; sp.wtEnv = 0; sp.uni = 1; sp.cutoff = 12000; sp.envAmt = 0;', one, [[0.3, 0.9]]);
+  expect(sq[0].hf > sine[0].hf * 3, `la position 100 % (carré) doit être plus riche que 0 % (sinus) : ${sine[0].hf.toFixed(3)} → ${sq[0].hf.toFixed(3)}`);
+  const sweep = await syn25('wt_morph', 'sp.wtPos = 0; sp.wtEnv = 1; sp.uni = 1; sp.cutoff = 12000; sp.envAmt = 0; sp.d = 1.5;', one, [[0.02, 0.1], [1.6, 1.9]]);
+  expect(sweep[0].hf > sweep[1].hf * 2, 'le balayage doit partir brillant et revenir au sinus');
+  near(await pitch25('wt_sync', '', 57), 220, 6, 'hauteur juste');
+  await editor25('wt_morph'); await page.waitForSelector('[data-role=wtview]');
+  await page.selectOption('[data-role=wttable]', 'vocal'); expect(await S(() => window.kh.S.project.tracks[1].synth.wtTable === 'vocal'), 'table choisie');
+  await setSlider('.engbox', 'Position', 0.8); near(await S(() => window.kh.S.project.tracks[1].synth.wtPos), 0.8, 0, 'position');
+  expect(await page.$eval('[data-role=wtview]', c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 300; }), 'forme d’onde non dessinée');
+});
+test('WV02', 'Synthés (V25)', 'Unisson : plusieurs voix désaccordées, étalées en stéréo ; une seule voix reste au centre', async () => {
+  const one = [{ p: 57, s: 0, l: 8, v: 0.9 }];
+  const mono = await syn25('wt_morph', 'sp.uni = 1; sp.spread = 0; sp.wtEnv = 0;', one, [[0.3, 1.5]]);
+  const wide = await syn25('wt_morph', 'sp.uni = 5; sp.spread = 40; sp.wtEnv = 0;', one, [[0.3, 1.5]]);
+  near(mono[0].l / mono[0].r, 1, 0.02, 'une voix : centrée');
+  const lr = await page.evaluate(async () => { const k = window.kh, p = window.qa.only(1, (p, tr) => { tr.rev = 0; tr.dly = 0; tr.synth = { ...k.makeSynth('wt_morph'), uni: 5, spread: 40, wtEnv: 0 }; const c = tr.clips[0]; c.len = 16; c.notes = [{ p: 57, s: 0, l: 8, v: 0.9 }]; }); const b = await k.renderOffline(p, false), L = b.getChannelData(0), R = b.getChannelData(1); let d = 0, s = 0; for (let i = 20000; i < 60000; i++) { d += (L[i] - R[i]) ** 2; s += (L[i] + R[i]) ** 2; } return Math.sqrt(d / s); });
+  expect(lr > 0.1, 'l’unisson doit élargir la stéréo (' + lr.toFixed(3) + ')');
+  expect(wide[0].bad === 0 && wide[0].l > 0.01, 'unisson muet ou invalide');
+});
+test('GN01', 'Synthés (V25)', 'Granulaire : la note joue un nuage de grains à la bonne hauteur ; la densité et la taille se règlent', async () => {
+  near(await pitch25('gr_voice', 'sp.grJit = 0; sp.grSpray = 0;', 57), 220, 8, 'hauteur des grains');
+  const r = await syn25('gr_cloud', '', [{ p: 60, s: 0, l: 8, v: 0.9 }], [[0.8, 1.8], [4.5, 5]]);
+  expect(r[0].l > 0.01 && r[0].bad === 0, 'nuage muet'); expect(r[1].l < r[0].l * 0.2, 'le nuage doit s’arrêter après la note et sa relâche');
+  await editor25('gr_cloud'); await page.waitForSelector('[data-role=grsrc]');
+  await page.selectOption('[data-role=grsrc]', 'glass'); expect(await S(() => window.kh.S.project.tracks[1].synth.grSrc === 'glass'), 'source des grains');
+  await setSlider('.engbox', 'Densité', 80); near(await S(() => window.kh.S.project.tracks[1].synth.grDens), 80, 0, 'densité');
+  await setSlider('.engbox', 'Taille des grains', 40); near(await S(() => window.kh.S.project.tracks[1].synth.grSize), 40, 0, 'taille');
+  // Jeu en direct : une note tenue continue de produire des grains, puis s'arrête au relâchement.
+  // Les réglages ci-dessus font écouter le son : on attend le silence avant de jouer.
+  await S(() => window.kh.engine.ctx.resume());
+  await until(async () => await S(() => window.qa.level(150)) < 0.005, 'les préécoutes des réglages ne s’arrêtent pas', 8000);
+  await page.evaluate(() => window.kh.noteOn(60)); await sleep(900);
+  const held = await S(() => window.qa.level(300)); await page.evaluate(() => window.kh.noteOff(60)); 
+  // Le vumètre redescend à chaque lecture : levelAt le vide avant de mesurer.
+  const after = await levelAt(2600, 300);
+  expect(held > 0.01 && after < held * 0.2, `note tenue : ${held.toFixed(3)} puis ${after.toFixed(3)} après relâchement`);
+});
+test('GN02', 'Synthés (V25)', 'Granulaire sur son propre son : charger un fichier le découpe en grains', async () => {
+  await editor25('gr_cloud'); await page.waitForSelector('[data-act=grload]');
+  await pick('[data-act=grload]', TONE); await until(() => S(() => window.kh.S.project.tracks[1].synth.grSrc === 'sample' && !!window.kh.S.project.tracks[1].synth.bufferId), 'son non chargé');
+  expect((await page.textContent('.engbox')).includes('qa-tone'), 'nom du son affiché');
+  const r = await page.evaluate(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[1]]; const t = p.tracks[0]; t.rev = 0; t.dly = 0; t.clips = [t.clips[0]]; t.clips[0].notes = [{ p: 69, s: 0, l: 8, v: 0.9 }]; return (await window.qa.wins(p, [[0.5, 1.5]]))[0]; });
+  expect(r.l > 0.005, 'grains du son chargé muets');
+});
+test('PM01', 'Synthés (V25)', 'Modélisation physique : la matière change les harmoniques, la résonance la durée, le maillet la brillance', async () => {
+  const n = [{ p: 60, s: 0, l: 1, v: 0.9 }];
+  const short = await syn25('ph_marimba', 'sp.phDecay = 0.3; sp.r = 3;', n, [[0.02, 0.1], [0.8, 1.2]]);
+  const long = await syn25('ph_marimba', 'sp.phDecay = 4; sp.r = 3;', n, [[0.02, 0.1], [0.8, 1.2]]);
+  expect(long[1].l > short[1].l * 3, `la résonance doit allonger le son (${short[1].l.toFixed(4)} → ${long[1].l.toFixed(4)})`);
+  const soft = await syn25('ph_bar', 'sp.phHard = 0.05; sp.phNoise = 0;', n, [[0.02, 0.3]]), hard = await syn25('ph_bar', 'sp.phHard = 1; sp.phNoise = 0;', n, [[0.02, 0.3]]);
+  expect(hard[0].hf > soft[0].hf * 1.5, 'un maillet dur doit être plus brillant');
+  near(await pitch25('ph_string', 'sp.phNoise = 0;', 57), 220, 8, 'la corde frappée joue la bonne note');
+  await editor25('ph_marimba'); await page.selectOption('[data-role=phmat]', 'glass'); expect(await S(() => window.kh.S.project.tracks[1].synth.phMat === 'glass'), 'matière');
+  for (const m of ['wood', 'metal', 'glass', 'bell', 'skin', 'string']) { const r = await syn25('ph_marimba', `sp.phMat = '${m}';`, n, [[0, 1]]); expect(r[0].bad === 0 && r[0].l > 0.003, 'matière muette : ' + m); }
+});
+test('OG01', 'Synthés (V25)', 'Orgue à tirettes : chaque tirette ajoute son harmonique, percussion, cabine tournante', async () => {
+  const n = [{ p: 57, s: 0, l: 8, v: 0.9 }];
+  const eight = await syn25('org_soft', "sp.dbar = [0, 0, 8, 0, 0, 0, 0, 0, 0]; sp.orgLes = 0; sp.orgClick = 0; sp.orgPerc = 0;", n, [[0.3, 1.3]]);
+  const full = await syn25('org_soft', "sp.dbar = [0, 0, 8, 8, 8, 8, 8, 8, 8]; sp.orgLes = 0; sp.orgClick = 0; sp.orgPerc = 0;", n, [[0.3, 1.3]]);
+  expect(full[0].hf > eight[0].hf * 2, 'les tirettes aiguës doivent enrichir le son');
+  near(eight[0].zc, 220, 8, 'la tirette 8\' joue la note');
+  const sub = await syn25('org_soft', "sp.dbar = [8, 0, 0, 0, 0, 0, 0, 0, 0]; sp.orgLes = 0; sp.orgClick = 0;", n, [[0.3, 1.3]]); near(sub[0].zc, 110, 5, 'la tirette 16\' sonne une octave plus bas');
+  const perc = await syn25('org_soft', "sp.dbar = [0, 0, 8, 0, 0, 0, 0, 0, 0]; sp.orgLes = 0; sp.orgClick = 0; sp.orgPerc = 3;", n, [[0.005, 0.06], [0.8, 1]]);
+  expect(perc[0].hf > perc[1].hf * 1.5, 'la percussion doit ajouter une attaque');
+  await editor25('org_jazz'); await page.waitForSelector('[data-role=drawbars]');
+  near(await page.$$eval('[data-role=drawbars] input', e => e.length), 9, 0, 'neuf tirettes');
+  await page.$eval('[data-role=drawbars] [data-bar="8"]', el => { el.value = '6'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+  near(await S(() => window.kh.S.project.tracks[1].synth.dbar[8]), 6, 0, 'tirette 1\'');
+  await page.click('[data-role=orgles] [data-v="2"]'); near(await S(() => window.kh.S.project.tracks[1].synth.orgLes), 2, 0, 'cabine rapide');
+  await page.click('[data-role=orgperc] [data-v="0"]'); near(await S(() => window.kh.S.project.tracks[1].synth.orgPerc), 0, 0, 'percussion coupée');
+  // Au clavier : comme sur un vrai orgue, on tire la tirette vers le bas pour monter son volume (flèche bas).
+  await page.focus('[data-role=drawbars] [data-bar="3"]'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  near(await S(() => window.kh.S.project.tracks[1].synth.dbar[3]), 2, 0, 'tirette au clavier');
+});
+test('PL01', 'Synthés (V25)', 'Piano à lames : jouer fort fait grogner le son, la cloche marque l’attaque, le tremolo fait varier le volume', async () => {
+  const soft = await syn25('ep_tine', 'sp.epBark = 0.9;', [{ p: 57, s: 0, l: 4, v: 0.25 }], [[0.02, 0.2]]);
+  const loud = await syn25('ep_tine', 'sp.epBark = 0.9;', [{ p: 57, s: 0, l: 4, v: 1 }], [[0.02, 0.2]]);
+  expect(loud[0].hf > soft[0].hf * 1.3, 'une note forte doit être plus brillante qu’une note douce');
+  near(await pitch25('ep_tine', 'sp.epBell = 0;', 57), 220, 6, 'hauteur juste');
+  const tr = await syn25('ep_trem', 'sp.epTrem = 1; sp.d = 8; sp.s = 1;', [{ p: 57, s: 0, l: 16, v: 0.8 }], Array.from({ length: 10 }, (_, i) => [0.5 + i * 0.05, 0.55 + i * 0.05]));
+  const lv = tr.map(x => x.l); expect(Math.max(...lv) > Math.min(...lv) * 1.8, 'le tremolo doit faire varier le volume : ' + lv.map(x => x.toFixed(3)));
+  await editor25('ep_tine'); await setSlider('.engbox', 'Grognement', 0.7); near(await S(() => window.kh.S.project.tracks[1].synth.epBark), 0.7, 0, 'curseur grognement');
+});
+test('MV01', 'Synthés (V25)', 'Modulateur sur la coupure de l’instrument : le timbre s’ouvre et se ferme en rythme', async () => {
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1]; tr.synth = k.makeSynth('bass'); tr.mods = [k.v24.mods.newMod('lfo', 'filter')]; k.commit(); k.showRack(tr.id); });
+  const opts = await page.$$eval('#fx [data-role=modtarget] option', o => o.map(x => x.value)); expect(opts.includes('syn:cut') && opts.includes('syn:pitch'), 'cibles de l’instrument : ' + opts);
+  await page.selectOption('#fx [data-role=modtarget]', 'syn:cut'); await page.keyboard.press('Escape');
+  const w = await syn25('lead', 'sp.cutoff = 800; sp.reso = 1; sp.envAmt = 0; tr.mods = [{ id: "m", kind: "lfo", target: "syn:cut", amt: 1, shape: "square", sync: true, div: 16, on: true }];', [{ p: 45, s: 0, l: 16, v: 0.9 }], [[0.1, 0.9], [1.1, 1.9]]);
+  const ratio = Math.max(w[0].hf, w[1].hf) / Math.min(w[0].hf, w[1].hf);
+  expect(ratio > 1.5, `la coupure doit changer avec le LFO (brillance ×${ratio.toFixed(2)})`);
+  const vib = await page.evaluate(async () => { const k = window.kh, p = window.qa.only(1, (p, tr) => { p.bpm = 120; tr.rev = 0; tr.dly = 0; tr.synth = { ...k.makeSynth('flute'), engine: 'sub', wave: 'sine', mix2: 0, cutoff: 12000, envAmt: 0, a: 0.005, s: 1 }; tr.mods = [{ id: 'v', kind: 'lfo', target: 'syn:pitch', amt: 1, shape: 'square', sync: true, div: 16, on: true }]; const c = tr.clips[0]; c.len = 16; c.notes = [{ p: 57, s: 0, l: 16, v: 0.9 }]; }); const b = await k.renderOffline(p, false), d = b.getChannelData(0), sr = b.sampleRate; const zc = (a, z) => { let n = 0; for (let i = Math.floor(a * sr) + 1; i < z * sr; i++) if (d[i - 1] < 0 && d[i] >= 0) n++; return n / (z - a); }; return [zc(0.2, 0.9), zc(1.2, 1.9)]; });
+  near(Math.max(...vib) / Math.min(...vib), 4, 0.25, 'la hauteur doit sauter de deux octaves (± 1 octave)');
+});
+test('BL01', 'Boucles', 'Bibliothèque : chercher par sorte, genre et ambiance ; écouter au tempo du morceau sans toucher au projet', async () => {
+  const before = JSON.stringify(await proj());
+  await page.click('#bLoops'); await page.waitForSelector('#loops[open]');
+  const all = await page.$$eval('#loops [data-loop]', e => e.length); expect(all >= 24, 'boucles affichées : ' + all);
+  await page.click('#loops [data-tag=trap]'); const trap = await page.$$eval('#loops li[data-loop]', e => e.map(x => x.dataset.loop)); expect(trap.length >= 2 && trap.includes('dr_trap') && trap.includes('bs_808'), 'genre trap : ' + trap);
+  await page.click('#loops [data-tag=trap]'); await page.selectOption('#loops [data-role=loop-kind]', 'bass');
+  expect(await page.$$eval('#loops li[data-loop]', e => e.every(x => x.dataset.loop.startsWith('bs_'))), 'sorte Basse');
+  await page.selectOption('#loops [data-role=loop-kind]', ''); await page.fill('#loops [data-role=loop-search]', 'reveur');
+  expect(await page.$$eval('#loops li[data-loop]', e => e.length) >= 2, 'recherche par ambiance sans accents');
+  await page.fill('#loops [data-role=loop-search]', 'zzz'); expect(await page.$('#loops .sound-empty'), 'état vide');
+  await page.fill('#loops [data-role=loop-search]', 'house');
+  await page.click('#loops li[data-loop="dr_house"] [data-act=loop-preview]');
+  await until(() => page.$eval('#loops .sound-status', e => e.textContent.includes('Beat house')), 'préécoute non lancée');
+  expect(await S(() => window.qa.level(300)) > 0.02, 'préécoute muette');
+  expect(JSON.stringify(await proj()) === before && await S(() => !window.kh.engine.playing), 'la préécoute a changé le projet ou lancé la lecture');
+  await page.click('#loops [data-act=loop-stop]'); expect(await levelAt(250, 200) < 0.005, 'préécoute non arrêtée');
+  await page.keyboard.press('Escape'); await page.waitForSelector('#loops', { state: 'detached' });
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id === 'bLoops'), 'le focus revient au bouton Boucles');
+});
+test('BL02', 'Boucles', 'Ajouter une boucle : nouvelle piste à la mesure de la tête de lecture, transposée dans la tonalité, modifiable et annulable', async () => {
+  await page.evaluate(() => { const k = window.kh; k.S.project.key = 2; k.S.project.scale = 'minor'; k.engine.pos = 37; k.commit(); });
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#bLoops'); await page.click('#loops li[data-loop="bs_house"] [data-act=loop-add]');
+  await page.waitForSelector('#loops', { state: 'detached' });
+  const r = await S(() => { const p = window.kh.S.project, t = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, name: t.name, preset: t.synth && t.synth.preset, start: t.clips[0].start, len: t.clips[0].len, first: t.clips[0].notes[0].p, sel: window.kh.S.selTrack === t.id }; });
+  expect(r.n === n0 + 1 && r.name === 'Basse house' && r.preset === 'bass' && r.sel, 'piste : ' + JSON.stringify(r));
+  near(r.start, 32, 0, 'posée à la mesure de la tête de lecture'); near(r.len, 32, 0, 'deux mesures');
+  near(r.first, 48 + 9 - 12 + 5, 0, 'la mineur → ré mineur (+5)');
+  // Une batterie arrive sur une piste de batterie avec son kit ; Annuler la retire.
+  await page.click('#bLoops'); await page.click('#loops [data-act=loop-key]'); await page.click('#loops li[data-loop="dr_trap"] [data-act=loop-add]');
+  const d = await S(() => { const p = window.kh.S.project, t = p.tracks[p.tracks.length - 1]; return [t.type, t.kit, t.clips[0].drums[3].filter(Boolean).length]; });
+  expect(d[0] === 'drums' && d[1] === 'tight' && d[2] > 10, 'batterie : ' + d);
+  await page.keyboard.press('Control+z'); near(await S(() => window.kh.S.project.tracks.length), n0 + 1, 0, 'Annuler retire la boucle');
+  const st = await page.evaluate(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); return window.qa.stats(p); }); expect(st.bad === 0, 'rendu invalide');
+});
+test('BL03', 'Boucles', 'Chaque boucle sonne : rendu non muet et sans valeur invalide', async () => {
+  const r = await page.evaluate(async () => { const k = window.kh, out = []; for (const l of k.v25.loops.LOOPS) { const p = k.demoProject(); p.tracks = [k.v25.loops.loopTrack(l, 1, 0, 0)]; p.tracks[0].rev = 0; p.tracks[0].dly = 0; const st = await window.qa.stats(p); if (st.bad || st.peak < 0.01) out.push(l.id + ':' + st.peak.toFixed(3)); } return out; });
+  expect(!r.length, 'boucles muettes ou invalides : ' + r);
+});
+test('SX01', 'Navigateur de sons', 'Tags de caractère : filtrer par plusieurs tags, chercher par tag, sons semblables', async () => {
+  await soundsOpen();
+  await page.click('#sounds [data-tag=low]'); const low = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound));
+  expect(low.length >= 4 && low.includes('sub808') && !low.includes('bell'), 'tag grave : ' + low);
+  await page.click('#sounds [data-tag=acoustic]'); const both = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound));
+  expect(both.length < low.length && both.every(x => low.includes(x)), 'deux tags à la fois');
+  await page.click('#sounds [data-tag=low]'); await page.click('#sounds [data-tag=acoustic]');
+  await page.fill('[data-role=sound-search]', 'percussif'); expect(await page.$(soundRow('ph_marimba')), 'recherche par tag');
+  await page.fill('[data-role=sound-search]', '');
+  await page.click(soundRow('ph_marimba') + ' [data-act=sound-similar]');
+  expect((await page.textContent('#sounds .sound-like')).includes('Marimba (bois)'), 'bandeau « semblables à »');
+  const near12 = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound)); expect(near12.length === 12 && !near12.includes('ph_marimba'), 'sons semblables : ' + near12);
+  expect(await page.$eval('#sounds .sound-tags', e => e.hidden), 'les tags se masquent en mode « semblables »');
+  expect((await page.textContent('#sounds [data-sound] small')).includes('ressemblance'), 'ressemblance affichée');
+  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 80, 'retour à tous les sons');
+  await page.click(soundRow('org_jazz') + ' [data-act=sound-use]'); expect(await S(() => window.kh.S.project.tracks[1].synth.preset === 'org_jazz'), 'choisir un son de la V25');
+});
+test('V25L', 'Synthés (V25)', 'Trois langues et accès au doigt : réglages des synthés, boucles et tags', async () => {
+  for (const [l, a, b, c] of [['en', 'Drawbars', 'Loop library', 'bright'], ['es', 'Tiradores', 'Biblioteca de loops', 'brillante'], ['fr', 'Tirettes', 'Bibliothèque de boucles', 'brillant']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await editor25('org_jazz');
+    expect((await page.$eval('[data-role=drawbars]', e => e.getAttribute('aria-label'))) === a, `tirettes (${l})`);
+    await page.click('#bLoops'); expect((await page.textContent('#loops h2')) === b, `boucles (${l})`); expect(!/loop\.|loopk\.|genre\.|mood\.|loops\./.test(await page.innerText('#loops')), `texte manquant (${l})`); await page.keyboard.press('Escape');
+    await soundsOpen(); expect((await page.innerText('#sounds .sound-tags')).includes(c), `tags (${l})`); expect(!/tag\./.test(await page.innerText('#sounds')), `tag manquant (${l})`); await closeSounds();
+    for (const id of ['wt_morph', 'gr_cloud', 'ph_bell', 'ep_tine']) { await editor25(id); expect(!/syn\.|wt\.|gr\.|ph\.|org\./.test(await page.innerText('.engbox')), `réglages ${id} (${l})`); }
+  }
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const pg = await ctx2.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+    await pg.evaluate(() => { const k = window.kh, t = k.S.project.tracks[1]; t.synth = k.makeSynth('org_jazz'); k.S.selTrack = t.id; k.S.selClip = t.clips[0].id; k.S.synthOpen = true; k.S.tab = 'editor'; k.commit(); });
+    await pg.waitForSelector('[data-role=drawbars]');
+    const small = await pg.$$eval('.engbox button, .engbox select, [data-role=drawbars] input', e => e.filter(b => b.offsetParent && (b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)).map(b => b.outerHTML.slice(0, 60)));
+    expect(!small.length, 'commandes trop petites au doigt : ' + small.slice(0, 3));
+    await pg.evaluate(() => document.getElementById('bLoops').click()); await pg.waitForSelector('#loops[open]'); await pg.waitForTimeout(450);
+    const tiny = await pg.$$eval('#loops button, #loops select, #loops input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20)));
+    expect(!tiny.length, 'boucles : commandes trop petites : ' + tiny.slice(0, 3));
   } finally { await ctx2.close(); }
 });
 

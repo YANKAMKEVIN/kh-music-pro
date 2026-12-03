@@ -12,13 +12,15 @@ export * from './model/project';
 export * from './model/profx';
 export * from './model/studiofx';
 export * from './model/groups';
+export * from './model/loops';
+export * from './model/soundtags';
 export * from './model/session';
 export * from './model/rackfx';
 export * from './model/racks';
 export * from './model/mods';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
-export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au';
+export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' | 'gran' | 'phys' | 'organ' | 'tine';
 export type SmpMode = 'classic' | 'oneshot' | 'slice';
 
 /** p = hauteur MIDI, s = début (en pas), l = durée (en pas), v = vélocité 0..1. s et l peuvent être fractionnaires (triolets, triples-croches). */
@@ -98,6 +100,18 @@ export interface SynthParams {
    * boucle de maintien, et warp (le son suit le tempo du morceau ; `smpBpm` = son tempo d'origine).
    */
   smpStart?: number; smpEnd?: number; smpRev?: boolean; smpMode?: SmpMode; slices?: number[]; smpLoop?: boolean; smpWarp?: boolean; smpBpm?: number;
+  /**
+   * Synthés de la V25. Wavetable (« wt ») : table, position (0 à 1), balayage de la position à l'attaque (-1 à 1), unisson (1 à 7
+   * voix) et écart entre voix (cents). Granulaire (« gran ») : source (son intégré ou « sample »), position, taille des grains (ms),
+   * densité (grains/s), dispersion (0 à 1), hauteur au hasard (demi-tons). Physique (« phys ») : matière, durée de résonance (s),
+   * dureté du maillet, bruit de frappe. Orgue (« organ ») : neuf tirettes (0 à 8), percussion (0, 2 ou 3), clic, cabine (0, 1 lente,
+   * 2 rapide). Piano à lames (« tine ») : grognement, cloche, tremolo.
+   */
+  wtTable?: string; wtPos?: number; wtEnv?: number; uni?: number; spread?: number;
+  grSrc?: string; grPos?: number; grSize?: number; grDens?: number; grSpray?: number; grJit?: number;
+  phMat?: string; phDecay?: number; phHard?: number; phNoise?: number;
+  dbar?: number[]; orgPerc?: number; orgClick?: number; orgLes?: number;
+  epBark?: number; epBell?: number; epTrem?: number;
   /** Instrument du Mac (V19, moteur « au ») : identifiant « aumu:sous-type:fabricant », nom affiché, état complet (base64). */
   auUrl?: string; auName?: string; auState?: string;
 }

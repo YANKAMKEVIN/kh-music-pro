@@ -63,8 +63,35 @@ const DEFS: [string, string, P][] = [
   ['kalimba', 'bell', { engine: 'fm', ratio: 5.5, fmAmt: 1.1, fmDecay: 0.04, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.002, d: 0.9, s: 0, r: 0.5 }],
   ['marimba', 'bell', { engine: 'fm', ratio: 4, fmAmt: 1.5, fmDecay: 0.08, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.002, d: 0.5, s: 0, r: 0.3 }],
   ['sampler', 'sampler', { engine: 'sampler', cutoff: 12000, reso: 0.5, envAmt: 0, a: 0.002, d: 0.2, s: 1, r: 0.15 }],
+  // ---- V25 : wavetable ----
+  ['wt_morph', 'wavetable', { engine: 'wt', wtTable: 'basic', wtPos: 0.35, wtEnv: 0.5, uni: 3, spread: 12, cutoff: 6000, reso: 1, envAmt: 0.1, a: 0.005, d: 0.6, s: 0.7, r: 0.3 }],
+  ['wt_sync', 'wavetable', { engine: 'wt', wtTable: 'sync', wtPos: 0.2, wtEnv: 0.7, uni: 1, spread: 0, cutoff: 7000, reso: 2, envAmt: 0.2, a: 0.003, d: 0.4, s: 0.6, r: 0.2 }],
+  ['wt_vocal', 'wavetable', { engine: 'wt', wtTable: 'vocal', wtPos: 0, wtEnv: 0.9, uni: 3, spread: 10, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.06, d: 1.2, s: 0.8, r: 0.5 }],
+  ['wt_growl', 'wavetable', { engine: 'wt', wtTable: 'fold', wtPos: 0.6, wtEnv: -0.4, uni: 5, spread: 22, octave: -1, cutoff: 3000, reso: 3, envAmt: 0.3, a: 0.003, d: 0.3, s: 0.8, r: 0.15 }],
+  ['wt_pwm', 'wavetable', { engine: 'wt', wtTable: 'pwm', wtPos: 0.5, wtEnv: 0, uni: 5, spread: 18, cutoff: 3500, reso: 0.5, envAmt: 0, a: 0.4, d: 0.6, s: 0.85, r: 0.8 }],
+  ['wt_digital', 'wavetable', { engine: 'wt', wtTable: 'digital', wtPos: 0.3, wtEnv: 0.6, uni: 1, spread: 0, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.002, d: 0.3, s: 0.5, r: 0.15 }],
+  // ---- V25 : granulaire ----
+  ['gr_cloud', 'granular', { engine: 'gran', grSrc: 'cloud', grPos: 0.4, grSize: 160, grDens: 30, grSpray: 0.4, grJit: 0.1, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.6, d: 0.5, s: 0.9, r: 1.2 }],
+  ['gr_voice', 'granular', { engine: 'gran', grSrc: 'voice', grPos: 0.3, grSize: 90, grDens: 40, grSpray: 0.2, grJit: 0, cutoff: 8000, reso: 0.5, envAmt: 0, a: 0.15, d: 0.4, s: 0.9, r: 0.7 }],
+  ['gr_shimmer', 'granular', { engine: 'gran', grSrc: 'glass', grPos: 0.5, grSize: 60, grDens: 60, grSpray: 0.8, grJit: 12, cutoff: 12000, reso: 0.5, envAmt: 0, a: 0.3, d: 0.5, s: 0.8, r: 1.5 }],
+  ['gr_breath', 'granular', { engine: 'gran', grSrc: 'breath', grPos: 0.5, grSize: 200, grDens: 20, grSpray: 0.6, grJit: 0, cutoff: 6000, reso: 0.5, envAmt: 0, a: 0.4, d: 0.5, s: 0.9, r: 0.9 }],
+  // ---- V25 : modélisation physique ----
+  ['ph_marimba', 'physical', { engine: 'phys', phMat: 'wood', phDecay: 1.2, phHard: 0.45, phNoise: 0.25, cutoff: 14000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 0.35 }],
+  ['ph_bar', 'physical', { engine: 'phys', phMat: 'metal', phDecay: 3, phHard: 0.6, phNoise: 0.2, cutoff: 14000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 1.2 }],
+  ['ph_glass', 'physical', { engine: 'phys', phMat: 'glass', phDecay: 2.5, phHard: 0.8, phNoise: 0.15, cutoff: 16000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 1 }],
+  ['ph_bell', 'physical', { engine: 'phys', phMat: 'bell', phDecay: 5, phHard: 0.7, phNoise: 0.1, cutoff: 16000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 2.5 }],
+  ['ph_drum', 'physical', { engine: 'phys', phMat: 'skin', phDecay: 0.6, phHard: 0.5, phNoise: 0.6, octave: -1, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 0.3 }],
+  ['ph_string', 'physical', { engine: 'phys', phMat: 'string', phDecay: 2.5, phHard: 0.55, phNoise: 0.2, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.1, s: 1, r: 0.5 }],
+  // ---- V25 : orgue et piano électrique modélisés ----
+  ['org_jazz', 'modelKeys', { engine: 'organ', dbar: [8, 8, 8, 0, 0, 0, 0, 0, 0], orgPerc: 3, orgClick: 0.4, orgLes: 1, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.004, d: 0.1, s: 1, r: 0.06 }],
+  ['org_rock', 'modelKeys', { engine: 'organ', dbar: [8, 8, 8, 8, 0, 0, 0, 0, 8], orgPerc: 0, orgClick: 0.6, orgLes: 2, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.004, d: 0.1, s: 1, r: 0.06 }],
+  ['org_gospel', 'modelKeys', { engine: 'organ', dbar: [8, 8, 8, 8, 8, 8, 8, 8, 8], orgPerc: 0, orgClick: 0.3, orgLes: 2, cutoff: 8000, reso: 0.5, envAmt: 0, a: 0.004, d: 0.1, s: 1, r: 0.08 }],
+  ['org_soft', 'modelKeys', { engine: 'organ', dbar: [0, 0, 8, 6, 0, 0, 0, 0, 0], orgPerc: 0, orgClick: 0.1, orgLes: 1, cutoff: 6000, reso: 0.5, envAmt: 0, a: 0.01, d: 0.1, s: 1, r: 0.1 }],
+  ['ep_tine', 'modelKeys', { engine: 'tine', epBark: 0.35, epBell: 0.45, epTrem: 0, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.002, d: 2.2, s: 0.15, r: 0.35 }],
+  ['ep_bark', 'modelKeys', { engine: 'tine', epBark: 0.85, epBell: 0.3, epTrem: 0, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.002, d: 1.8, s: 0.15, r: 0.3 }],
+  ['ep_trem', 'modelKeys', { engine: 'tine', epBark: 0.3, epBell: 0.5, epTrem: 0.6, cutoff: 8000, reso: 0.5, envAmt: 0, a: 0.002, d: 2.4, s: 0.15, r: 0.4 }],
 ];
 export const PRESETS: Record<string, { cat: string; p: Omit<SynthParams, 'preset'> }> =
   Object.fromEntries(DEFS.map(([id, cat, p]) => [id, { cat, p: { ...SYNTH_BASE, ...p } }]));
-export const CATS = ['realKeys', 'realGuitar', 'realBass', 'realStrings', 'realBrass', 'realWind', 'realMallet', 'realPad', 'keys', 'bass', 'lead', 'pad', 'plucked', 'bell', 'sampler'];
+export const CATS = ['realKeys', 'realGuitar', 'realBass', 'realStrings', 'realBrass', 'realWind', 'realMallet', 'realPad', 'modelKeys', 'keys', 'bass', 'lead', 'pad', 'plucked', 'bell', 'wavetable', 'granular', 'physical', 'sampler'];
 export const makeSynth = (preset: string): SynthParams => ({ preset, ...(PRESETS[preset] ?? PRESETS.lead).p });

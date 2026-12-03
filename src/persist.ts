@@ -93,6 +93,12 @@ function cleanTrack(t: unknown): boolean {
     if (sp.smpMode !== undefined && !['classic', 'oneshot', 'slice'].includes(sp.smpMode as string)) delete sp.smpMode;
     if (sp.slices !== undefined) { sp.slices = Array.isArray(sp.slices) ? (sp.slices as unknown[]).filter(frac).sort((a, b) => (a as number) - (b as number)).slice(0, 64) : []; if (!(sp.slices as unknown[]).length) delete sp.slices; }
     if (sp.smpBpm !== undefined && !(finite(sp.smpBpm) && sp.smpBpm >= 20 && sp.smpBpm <= 400)) delete sp.smpBpm;
+    // Synthés de la V25 : réglage hors limites oublié (le moteur reprend sa valeur par défaut), tirettes à neuf crans de 0 à 8.
+    const LIM: Record<string, [number, number]> = { wtPos: [0, 1], wtEnv: [-1, 1], uni: [1, 7], spread: [0, 100], grPos: [0, 1], grSize: [10, 500], grDens: [2, 120], grSpray: [0, 1], grJit: [0, 12],
+      phDecay: [0.05, 12], phHard: [0, 1], phNoise: [0, 1], orgPerc: [0, 3], orgClick: [0, 1], orgLes: [0, 2], epBark: [0, 1], epBell: [0, 1], epTrem: [0, 1] };
+    for (const [k, [a, b]] of Object.entries(LIM)) if (sp[k] !== undefined && !(finite(sp[k]) && (sp[k] as number) >= a && (sp[k] as number) <= b)) delete sp[k];
+    for (const k of ['wtTable', 'grSrc', 'phMat']) if (sp[k] !== undefined && typeof sp[k] !== 'string') delete sp[k];
+    if (sp.dbar !== undefined && !(Array.isArray(sp.dbar) && sp.dbar.length === 9 && (sp.dbar as unknown[]).every(v => finite(v) && v >= 0 && v <= 8))) delete sp.dbar;
   }
   // Vue Session (V23) : une case abîmée devient vide ; des réglages de lancement illisibles sont oubliés.
   if (t.slots !== undefined) {

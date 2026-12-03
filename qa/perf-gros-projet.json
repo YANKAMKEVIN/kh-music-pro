@@ -3,34 +3,34 @@
  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz (4 cœurs)",
  "full": {
   "load": {
-   "ratio": 1.545274999999965,
-   "ms": 6181.09999999986,
+   "ratio": 1.5518000000000465,
+   "ms": 6207.200000000186,
    "sec": 4,
    "tracks": 40,
    "inserts": 120
   },
-  "redraw": 68.5,
-  "mixer": 144.69999999995343,
+  "redraw": 43.39999999990687,
+  "mixer": 127.60000000009313,
   "export": {
-   "ms": 26141.300000000047,
+   "ms": 26093.399999999907,
    "sec": 18.5
   },
   "play": {
-   "steps": 30,
+   "steps": 35,
    "late": 0,
-   "underruns": 4605,
-   "longest": 58,
-   "longTasks": 6
+   "underruns": 4179,
+   "longest": 64,
+   "longTasks": 1
   }
  },
  "frozen": {
-  "before": 1.6020499999999884,
-  "after": 0.764149999999965,
+  "before": 1.6127750000000234,
+  "after": 0.6924249999999301,
   "play": {
    "steps": 33,
    "late": 0,
-   "underruns": 10414,
-   "lvl": 0.8524877433945318
+   "underruns": 9733,
+   "lvl": 0.887199411631535
   }
  }
 }

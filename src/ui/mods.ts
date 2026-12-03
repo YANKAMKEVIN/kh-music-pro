@@ -10,6 +10,7 @@ const signed = (v: number) => (v > 0 ? '+' : '') + Math.round(v * 100) + ' %';
 /** Nom d'un réglage modulable : réglage de la piste, ou effet › réglage. */
 export function targetName(tr: Track, key: string): string {
   const k = parseInsKey(key);
+  if (key === 'syn:cut' || key === 'syn:pitch') return t(key === 'syn:cut' ? 'mod.tCut' : 'mod.tPitch');
   if (!k) return t('auto.' + key);
   const i = tr.inserts.findIndex(x => x.id === k.id), ins = tr.inserts[i];
   return ins ? `${i + 1}. ${t('fxn.' + ins.type)} › ${ins.type === 'rack' ? (ins.macros?.[+k.k.slice(1) - 1]?.name || t('fxp.' + k.k)) : t('fxp.' + k.k)}` : key;

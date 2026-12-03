@@ -43,6 +43,8 @@ export function applyMods(tracks: Map<string, TrackNodes>, p: Project, s: number
       if (by.has('vol')) write(n.auto.gain, valueAt('vol', j), j);
       if (by.has('pan')) write(n.pan.pan, valueAt('pan', j), j);
       if (by.has('filter')) { const [lp, hp] = djFreqs(valueAt('filter', j)); write(n.lp.frequency, lp, j); write(n.hp.frequency, hp, j); }
+      if (n.ctl && by.has('syn:cut')) write(n.ctl.cut.offset, valueAt('syn:cut', j), j);
+      if (n.ctl && by.has('syn:pitch')) write(n.ctl.vib.offset, valueAt('syn:pitch', j), j);
     }
     // Effets : un appel par point, avec les réglages modulés et ceux qui suivent leur courbe d'automation.
     const perIns = new Map<string, string[]>();

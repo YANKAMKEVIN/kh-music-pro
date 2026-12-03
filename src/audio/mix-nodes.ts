@@ -35,7 +35,7 @@ export interface TrackNodes {
   inst?: { url: string; au?: AuInstrument; loading?: boolean };
 }
 /** `pitch` est branché sur le désaccord (detune) de chaque voix de la piste : le pitch bend et le vibrato bougent toutes les notes tenues. */
-export interface CtlNodes { pitch: GainNode; bend: ConstantSourceNode; lfo: OscillatorNode; gMod: GainNode; gAt: GainNode; range: number }
+export interface CtlNodes { pitch: GainNode; bend: ConstantSourceNode; lfo: OscillatorNode; gMod: GainNode; gAt: GainNode; range: number; cut: ConstantSourceNode; vib: ConstantSourceNode }
 /** Un effet de la chaîne : on y entre par `in`, on en sort par `out` ; `set` applique ses réglages. */
 export interface InsNode {
   in: GainNode; out: GainNode;
@@ -108,6 +108,8 @@ export class MixNodes {
   }
   /** Entrée d'une piste d'instrument → son réglage de hauteur commun (pitch bend, vibrato), pour les voix qui y jouent. */
   pitchFor = new WeakMap<AudioNode, AudioNode>();
+  /** Modulation de la coupure de l'instrument (V25), en cents, partagée par toutes les voix de la piste. */
+  cutFor = new WeakMap<AudioNode, ConstantSourceNode>();
   /** Entrée d'une piste → l'instrument du Mac qui y joue (V19). */
   instFor = new WeakMap<AudioNode, AuInstrument>();
   /** Prévenu quand un instrument du Mac est prêt (ou a échoué). */

@@ -17,6 +17,8 @@ export const MOD_DIVS = [64, 32, 16, 8, 4, 2, 1] as const;
 /** Réglages de la piste qu'un modulateur peut piloter (en plus de ceux de ses effets). */
 export const MOD_TRACK = ['vol', 'pan', 'filter'] as const;
 export const MAX_MODS = 8;
+/** Réglages de l'instrument modulables (V25) : coupure du filtre (± 4 octaves) et hauteur (± 1 octave). */
+export const MOD_SYNTH = ['syn:cut', 'syn:pitch'] as const;
 
 export function newMod(kind: 'lfo' | 'env', target: string): Mod {
   return kind === 'lfo'
@@ -52,6 +54,8 @@ export function envAt(m: Mod, t: number, held: number): number {
 /** Réglages modulables d'une piste : les siens, puis ceux de ses effets (clé d'automation de l'effet). */
 export function modTargets(tr: Track): string[] {
   const out: string[] = tr.strip === 'chaine' ? ['vol', 'pan'] : [...MOD_TRACK];
+  // Instrument (V25) : coupure du filtre et hauteur de toutes les voix (pas pour un instrument du Mac).
+  if (tr.type === 'synth' && tr.synth && tr.synth.engine !== 'au' && tr.strip !== 'chaine') out.push(...MOD_SYNTH);
   for (const ins of tr.inserts ?? []) for (const [k] of FX[ins.type] ?? []) if (fxAutomatable(ins.type, k)) out.push(`ins:${ins.id}:${k}`);
   return out;
 }
@@ -67,6 +71,7 @@ export function baseNorm(tr: Track, key: string, s: number): number {
   const pts = tr.auto?.[key];
   if (key === 'vol') return pts?.length ? autoAt(pts, s) : 1;
   if (key === 'pan' || key === 'filter') return pts?.length ? (autoAt(pts, s) + 1) / 2 : ((key === 'pan' ? tr.pan : tr.filter) + 1) / 2;
+  if (key.startsWith('syn:')) return 0.5;
   const k = parseInsKey(key), ins = k && tr.inserts.find(i => i.id === k.id);
   if (!k || !ins) return 0;
   return pts?.length ? autoAt(pts, s) : fxToNorm(ins.type, k.k, ins.p[k.k]);
@@ -87,6 +92,8 @@ export function applyMod(key: string, base: number, mods: { m: Mod; x: number }[
 export function modValue(tr: Track, key: string, n: number): number {
   if (key === 'vol') return n;
   if (key === 'pan' || key === 'filter') return n * 2 - 1;
+  if (key === 'syn:cut') return (n * 2 - 1) * 4800;
+  if (key === 'syn:pitch') return (n * 2 - 1) * 1200;
   const k = parseInsKey(key), ins = k && tr.inserts.find(i => i.id === k.id);
   return k && ins ? fxFromNorm(ins.type, k.k, n) : n;
 }
