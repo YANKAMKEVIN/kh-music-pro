@@ -48,14 +48,52 @@ function cleanClip(c: unknown): boolean {
   return true;
 }
 
+/** Chaîne d'effets relue : effets abîmés écartés ; racks (V24) : chaînes et macros vérifiées. */
+function cleanInserts(v: unknown): Raw[] {
+  if (!Array.isArray(v)) return [];
+  const list = v.filter(i => isObj(i) && typeof i.id === 'string' && typeof i.type === 'string' && isObj(i.p)) as Raw[];
+  for (const i of list) {
+    if (i.chains !== undefined) i.chains = Array.isArray(i.chains) ? (i.chains as unknown[]).filter(c => isObj(c) && typeof c.id === 'string').map(c => {
+      const ch = c as Raw; ch.inserts = cleanInserts(ch.inserts); if (typeof ch.name !== 'string') ch.name = ''; if (!finite(ch.vol)) ch.vol = 1; if (!finite(ch.pan)) ch.pan = 0; ch.on = ch.on !== false; return ch;
+    }) : [];
+    if (i.macros !== undefined) i.macros = Array.isArray(i.macros) ? (i.macros as unknown[]).slice(0, 8).map(m => ({
+      name: isObj(m) && typeof m.name === 'string' ? m.name : '',
+      maps: isObj(m) && Array.isArray(m.maps) ? m.maps.filter(x => isObj(x) && typeof x.chain === 'string' && typeof x.ins === 'string' && typeof x.k === 'string' && finite(x.min) && finite(x.max)) : [],
+    })) : [];
+  }
+  return list;
+}
+
 /** Écarte ce qui est abîmé dans une piste ; renvoie faux si la piste est inutilisable. */
 function cleanTrack(t: unknown): boolean {
   if (!isObj(t) || typeof t.id !== 'string' || !TRACK_TYPES.has(t.type as string)) return false;
   if (typeof t.name !== 'string') t.name = '';
   t.clips = Array.isArray(t.clips) ? t.clips.filter(cleanClip) : [];
-  if (!Array.isArray(t.inserts)) t.inserts = [];
-  else t.inserts = t.inserts.filter(i => isObj(i) && typeof i.id === 'string' && typeof i.type === 'string' && isObj(i.p));
+  t.inserts = cleanInserts(t.inserts);
+  // V24 : chaînes d'effets des pads, modulateurs.
+  if (t.padFx !== undefined) {
+    if (!isObj(t.padFx)) delete t.padFx;
+    else for (const [k, f] of Object.entries(t.padFx)) {
+      if (!isObj(f)) { delete (t.padFx as Raw)[k]; continue; }
+      if (f.inserts !== undefined) f.inserts = cleanInserts(f.inserts);
+      if (f.choke !== undefined && !(finite(f.choke) && f.choke >= 1 && f.choke <= 8)) delete f.choke;
+      if (f.src !== undefined && (f.src !== 'synth' || !isObj(f.synth))) { delete f.src; delete f.synth; }
+    }
+  }
+  if (t.mods !== undefined) {
+    t.mods = Array.isArray(t.mods) ? t.mods.filter(m => isObj(m) && typeof m.id === 'string' && typeof m.target === 'string' && (m.kind === 'lfo' || m.kind === 'env') && finite(m.amt)) : [];
+    if (!(t.mods as unknown[]).length) delete t.mods;
+  }
   if (t.type === 'synth' && !isObj(t.synth)) t.synth = { preset: 'lead' };
+  // Sampler (V24) : portion entre 0 et 1, tranches triées dans le son, mode connu, tempo d'origine raisonnable.
+  if (isObj(t.synth)) {
+    const sp = t.synth, frac = (v: unknown) => finite(v) && v >= 0 && v <= 1;
+    if (sp.smpStart !== undefined && !frac(sp.smpStart)) delete sp.smpStart;
+    if (sp.smpEnd !== undefined && !frac(sp.smpEnd)) delete sp.smpEnd;
+    if (sp.smpMode !== undefined && !['classic', 'oneshot', 'slice'].includes(sp.smpMode as string)) delete sp.smpMode;
+    if (sp.slices !== undefined) { sp.slices = Array.isArray(sp.slices) ? (sp.slices as unknown[]).filter(frac).sort((a, b) => (a as number) - (b as number)).slice(0, 64) : []; if (!(sp.slices as unknown[]).length) delete sp.slices; }
+    if (sp.smpBpm !== undefined && !(finite(sp.smpBpm) && sp.smpBpm >= 20 && sp.smpBpm <= 400)) delete sp.smpBpm;
+  }
   // Vue Session (V23) : une case abîmée devient vide ; des réglages de lancement illisibles sont oubliés.
   if (t.slots !== undefined) {
     if (!Array.isArray(t.slots)) delete t.slots;

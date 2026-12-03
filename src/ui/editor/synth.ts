@@ -2,7 +2,6 @@
 import { SUSTAIN_BANKS } from '../../audio/sustain';
 import { recordedDynamics } from '../../audio/banks';
 import { chooseSound, showSounds } from '../sounds';
-import { audioFiles, loadSample, pickFiles } from '../../actions';
 import { engine } from '../../audio/engine';
 import { auBridge, auInstruments, auName } from '../../audio/au';
 import { t } from '../../i18n';
@@ -10,7 +9,7 @@ import { commit, emit, S } from '../../store';
 import { CATS, PRESETS, Track } from '../../types';
 import { icon } from '../icons';
 import { clamp, h, pct, slider, toast } from '../dom';
-import { noteName } from './names';
+import { samplerBox } from './sampler';
 
 // ---------- Instrument : réglages ----------
 export function synthPanel(tr: Track, collapsible = false) {
@@ -95,19 +94,4 @@ function openInstWindow(tr: Track) {
     if (++n % 33 === 0) keep();
   }, 30);
   instFollow.set(tr.id, timer);
-}
-function samplerBox(tr: Track) {
-  const sp = tr.synth!;
-  const set = async (f: File) => { const s = await loadSample(f); if (s) { sp.bufferId = s.id; sp.sampleName = s.name; commit(); engine.previewNote(tr, sp.root); } };
-  const root = h('select', { 'aria-label': t('smp.root'), title: t('smp.rootTip') });
-  for (let p = 36; p <= 84; p++) root.append(h('option', { value: String(p), selected: sp.root === p }, noteName(p)));
-  root.onchange = () => { sp.root = +root.value; commit(); };
-  const box = h('div', { class: 'smp' },
-    h('button', { data: { act: 'smpload' }, onclick: () => pickFiles(fs => set(fs[0])) }, icon('folder', 15), ' ' + t('smp.load')),
-    h('span', { class: 'sname2' + (sp.bufferId ? '' : ' none') }, sp.sampleName ?? t('smp.none')),
-    h('label', { class: 'fld' }, t('smp.root'), root));
-  box.ondragover = e => { e.preventDefault(); box.classList.add('over'); };
-  box.ondragleave = () => box.classList.remove('over');
-  box.ondrop = e => { e.preventDefault(); e.stopPropagation(); box.classList.remove('over'); const f = audioFiles(e.dataTransfer?.files)[0]; if (f) set(f); };
-  return box;
 }

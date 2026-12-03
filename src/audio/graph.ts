@@ -4,6 +4,7 @@ import { AuInstance, AuInstrument, auBridge, auFromNorm, createAuInstrument } fr
 import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MASTER_ID, MOD_CENTS, Project, Pt, Track, anySolo as soloOn, autoAt, busDepth, ctlAt, durAt, fxFromNorm, setFromNorm, setKey, soloOk, stepDur as sd, validOut } from '../types';
 import { CtlNodes, djFreqs, REST_Q, SWEEP_Q, TrackNodes, crushCurve, driveCurve } from './mix-nodes';
 import { autoKeysOf, MixChains } from './mix-chains';
+import { applyMods, moddedKeys } from './mix-mods';
 export * from './mix-nodes';
 export * from './mix-chains';
 
@@ -12,6 +13,7 @@ export class Mix extends MixChains {
   sync(p: Project) {
     this.set(this.master.gain, p.master);
     this.set(this.delay.delayTime, Math.min(1.9, p.dlySteps * sd(p.bpm))); this.set(this.delayLoop.delayTime, Math.max(0, Math.min(1.9, p.dlySteps * sd(p.bpm)) - 128 / this.ctx.sampleRate));
+    this.bpm = p.bpm;
     this.set(this.fb.gain, p.dlyFb);
     if (this.revSize !== p.revSize) { this.conv.buffer = this.impulse(p.revSize); this.revSize = p.revSize; }
     const [mlp, mhp] = djFreqs(p.filter);
@@ -39,7 +41,8 @@ export class Mix extends MixChains {
       if (!au?.[setKey('eqLow')]?.length) this.set(n.low.gain, t.eqLow);
       if (!au?.[setKey('eqMid')]?.length) this.set(n.mid.gain, t.eqMid);
       if (!au?.[setKey('eqHigh')]?.length) this.set(n.high.gain, t.eqHigh);
-      if (!au?.filter?.length) { const [lp, hp] = djFreqs(t.filter); this.set(n.lp.frequency, lp); this.set(n.hp.frequency, hp); }
+      const md = this.modsOn ? moddedKeys(t) : null;
+      if (!au?.filter?.length && !md?.has('filter')) { const [lp, hp] = djFreqs(t.filter); this.set(n.lp.frequency, lp); this.set(n.hp.frequency, hp); }
       const swept = !!t.auto?.filter?.length;
       this.set(n.lp.Q, swept || t.filter < 0 ? SWEEP_Q : REST_Q); this.set(n.hp.Q, swept || t.filter > 0 ? SWEEP_Q : REST_Q);
       n.duckAmt = t.sc ? 0 : t.duck;   // une piste qui suit une autre source ne pompe plus sur le kick du séquenceur
@@ -71,12 +74,13 @@ export class Mix extends MixChains {
         n.chainOn = chainOn;
       }
       this.syncInserts(t, n, p);
+      if (t.type === 'drums') this.syncPads(t, n, p);
       if (t.type === 'synth' && !t.frozen) this.ctlNodes(n).range = t.synth?.bend ?? 2;
       this.syncInst(t, n);
       // Solo (V21) : le solo d'un groupe vaut pour tous ses membres ; un bus ou un groupe reste ouvert (sauf s'il est coupé).
       const audible = !t.mute && (isBus || soloOk(p, t, anySolo));
       this.set(n.fader.gain, audible ? t.vol : 0);
-      if (!au?.pan?.length) this.set(n.pan.pan, t.pan);
+      if (!au?.pan?.length && !md?.has('pan')) this.set(n.pan.pan, t.pan);
       if (!au?.rev?.length) this.set(n.revSend.gain, t.rev);
       if (!au?.dly?.length) this.set(n.dlySend.gain, t.dly);
     }
@@ -151,8 +155,10 @@ export class Mix extends MixChains {
     for (const tr of p.tracks) {
       const a = tr.auto, n = this.tracks.get(tr.id);
       if (!a || !n) continue;
+      // Réglages modulés (V24) : leur courbe sert de base aux modulateurs, qui les programment eux-mêmes (applyMods).
+      const modded = moddedKeys(tr), byParam = new Map<AudioParam, string>([[n.auto.gain, 'vol'], [n.pan.pan, 'pan'], [n.lp.frequency, 'filter'], [n.hp.frequency, 'filter']]);
       const ramp = (prm: AudioParam, pts: Pt[] | undefined, map: (v: number) => number) => {
-        if (!pts?.length) return;
+        if (!pts?.length || modded.has(byParam.get(prm) ?? '')) return;
         prm.setValueAtTime(map(autoAt(pts, s)), t); prm.linearRampToValueAtTime(map(autoAt(pts, s + 1)), t + d);
       };
       ramp(n.auto.gain, a.vol, v => v); ramp(n.pan.pan, a.pan, v => v);
@@ -172,7 +178,7 @@ export class Mix extends MixChains {
       // Réglages des effets (V17) : effets intégrés par rampes sur leurs paramètres audio, plugins du Mac à l'instant du pas.
       for (const ins of tr.inserts ?? []) {
         const keys = autoKeysOf(tr, ins.id), node = n.ins.get(ins.id);
-        if (!keys.size || !node || !ins.on) continue;
+        if (!keys.size || !node || !ins.on || [...modded].some(k => k.startsWith(`ins:${ins.id}:`))) continue;
         if (ins.type === 'au') {
           const au = node.wam as AuInstance | undefined; if (!au) continue;
           const vals: Record<string, number> = {};
@@ -187,6 +193,8 @@ export class Mix extends MixChains {
       }
     }
   }
+  /** Modulateurs (V24) : rampes du pas `s` ; `live` = clips de la vue Session qui jouent (en Live). */
+  applyMods(p: Project, s: number, t: number, live?: Map<string, { clipId: string; since: number }>) { this.modsOn = true; applyMods(this.tracks, p, s, t, live); }
   /** Plugins du Mac : dernière valeur envoyée par l'automation, et changements à appliquer pendant un rendu hors-ligne. */
   private auLast = new Map<string, string>();
   auEvents = new Map<number, (() => void)[]>();
@@ -210,9 +218,10 @@ export class Mix extends MixChains {
     // Réglages d'effets automatisés : rampes annulées, minuteries des plugins du Mac arrêtées ; sync remet les valeurs fixes.
     for (const id of this.auTimers) clearTimeout(id);
     this.auTimers.clear(); this.auLast.clear();
+    this.modsOn = false;
     for (const tr of p.tracks) for (const ins of tr.inserts ?? []) {
       const node = this.tracks.get(tr.id)?.ins.get(ins.id);
-      const keys = autoKeysOf(tr, ins.id);
+      const keys = new Set([...autoKeysOf(tr, ins.id), ...[...moddedKeys(tr)].filter(k => k.startsWith(`ins:${ins.id}:`)).map(k => k.split(':')[2])]);
       if (!node || !keys.size) continue;
       node.set(ins, p, prm => prm.cancelScheduledValues(now), keys);
       // Plugin du Mac : un réglage jamais touché à la main n'est pas dans le projet ; on lui rend sa valeur d'origine.
@@ -345,7 +354,7 @@ export class Mix extends MixChains {
     for (const n of this.tracks.values()) if (n.inst?.au) { const au = n.inst.au; au.midi(0xb0, 123, 0, 0); au.midi(0xb0, 64, 0, 0); au.midi(0xe0, 0, 64, 0); au.midi(0xb0, 1, 0, 0); }
     for (const n of this.active) { try { n.stop(); } catch { /* déjà arrêté */ } }
     this.active.clear();
-    this.openHats.clear(); this.sampleTurns.clear(); this.instrumentTurns = new WeakMap();
+    this.openHats.clear(); this.chokes.clear(); this.sampleTurns.clear(); this.instrumentTurns = new WeakMap();
   }
 }
 

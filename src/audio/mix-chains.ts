@@ -1,7 +1,7 @@
 /** Graphe de mixage, deuxième couche : chaînes d'effets des tranches, plugins et compensation de leur latence. */
 import { WamInstance, liveWams, wamKey } from './wam';
 import { AuInstance, AuInstrument, auBridge, createAuInstrument } from './au';
-import { MASTER_ID, Project, Track, allStrips, fxAutomatable, parseInsKey, validOut } from '../types';
+import { MASTER_ID, Project, Track, allStrips, fxAutomatable, padChains, padStripId, parseInsKey, rackChains, stripById, validOut } from '../types';
 import { createPlugin, InsNode, isPlugin, liveInstOf, MixNodes, TrackNodes } from './mix-nodes';
 
 export abstract class MixChains extends MixNodes {
@@ -13,6 +13,72 @@ export abstract class MixChains extends MixNodes {
     node.wam = inst;
     try { node.in.disconnect(node.out); } catch { /* déjà débranché */ }
     node.in.connect(inst.audioNode); inst.audioNode.connect(node.out);
+  }
+
+  /**
+   * Rack (V24) : le son entre dans chaque chaîne (ses effets, une compensation de latence, son volume et son panoramique), puis
+   * les chaînes s'additionnent. Les macros sont appliquées aux effets des chaînes à chaque réglage (et à chaque pas d'automation :
+   * `set` est alors la rampe de la courbe). Les chaînes plus courtes sont retardées pour rester calées sur la plus en retard.
+   */
+  protected buildInsert(type: string): InsNode {
+    return type === 'rack' ? this.buildRack() : super.buildInsert(type);
+  }
+  protected buildRack(): InsNode {
+    const c = this.ctx, inp = c.createGain(), out = c.createGain();
+    type Lane = { in: GainNode; pdc: DelayNode; vol: GainNode; pan: StereoPannerNode; ins: Map<string, InsNode> };
+    const lanes = new Map<string, Lane>();
+    let sig = '';
+    const node: InsNode = {
+      in: inp, out,
+      set: (i, p, set) => {
+        const chains = rackChains(i, i.p);
+        for (const [id, l] of lanes) if (!chains.some(ch => ch.id === id)) { l.pan.disconnect(); lanes.delete(id); }
+        let maxLat = 0;
+        const lat = new Map<string, number>();
+        for (const ch of chains) {
+          let l = lanes.get(ch.id);
+          if (!l) { l = { in: c.createGain(), pdc: c.createDelay(1), vol: c.createGain(), pan: c.createStereoPanner(), ins: new Map() }; l.pdc.connect(l.vol).connect(l.pan).connect(out); lanes.set(ch.id, l); }
+          for (const [id, x] of l.ins) if (!ch.inserts.some(y => y.id === id)) { x.out.disconnect(); l.ins.delete(id); }
+          let sum = 0;
+          for (const ins of ch.inserts) {
+            let x = l.ins.get(ins.id);
+            if (!x) { x = this.buildInsert(ins.type); l.ins.set(ins.id, x); }
+            x.set(ins, p, set);
+            if (ins.on) sum += x.lat ?? 0;
+          }
+          lat.set(ch.id, sum); maxLat = Math.max(maxLat, sum);
+          set(l.vol.gain, ch.on ? ch.vol : 0); set(l.pan.pan, ch.pan);
+        }
+        for (const ch of chains) { const l = lanes.get(ch.id)!, d = maxLat - (lat.get(ch.id) ?? 0); if (Math.abs(l.pdc.delayTime.value - d) > 1e-7) l.pdc.delayTime.value = d; }
+        node.lat = maxLat;
+        const now = chains.map(ch => ch.id + ':' + ch.inserts.filter(x => x.on).map(x => x.id + x.type).join(',')).join('|');
+        if (now === sig) return;
+        sig = now; inp.disconnect();
+        for (const ch of chains) {
+          const l = lanes.get(ch.id)!;
+          l.in.disconnect(); for (const x of l.ins.values()) x.out.disconnect();
+          ch.inserts.filter(x => x.on).reduce<AudioNode>((a, x) => { const n = l.ins.get(x.id)!; a.connect(n.in); return n.out; }, l.in).connect(l.pdc);
+          inp.connect(l.in);
+        }
+      },
+    };
+    return node;
+  }
+  /**
+   * Chaînes d'effets des pads (V24) : un pad qui en a une y envoie ses coups ; elle sort dans l'entrée de la piste.
+   * Clé : identifiant de tranche virtuelle du pad.
+   */
+  protected pads = new Map<string, TrackNodes>();
+  /** Entrée de la chaîne d'effets d'un pad, s'il en a une. */
+  padIn(trackId: string, row: number): AudioNode | undefined { return this.pads.get(padStripId(trackId, row))?.insIn; }
+  protected syncPads(t: Track, n: TrackNodes, p: Project) {
+    const want = new Set(t.type === 'drums' && !t.frozen ? padChains(t).map(x => padStripId(t.id, x.row)) : []);
+    for (const [id, pn] of this.pads) if (id.startsWith(`pad~${t.id}~`) && !want.has(id)) { pn.insOut.disconnect(); pn.insIn.disconnect(); for (const x of pn.ins.values()) x.out.disconnect(); this.pads.delete(id); }
+    for (const id of want) {
+      let pn = this.pads.get(id);
+      if (!pn) { pn = { insIn: this.ctx.createGain(), insOut: this.ctx.createGain(), ins: new Map() } as unknown as TrackNodes; pn.insOut.connect(n.input); this.pads.set(id, pn); }
+      const v = stripById(p, id); if (v) this.syncInserts(v, pn, p);
+    }
   }
 
   /** Met la chaîne d'effets d'une tranche en accord avec le projet : ordre, effets actifs, réglages. */
@@ -37,7 +103,9 @@ export abstract class MixChains extends MixNodes {
         }, () => { if (!gone()) this.onWam?.(t.id, i.id, false); }).finally(() => { made.loading = false; });
       }
       // Pendant la lecture, les réglages automatisés sont pilotés par leur courbe (applyAuto), pas par la valeur fixe.
-      const keys = autoKeysOf(t, i.id), auto = this.autoOn ? keys : null;
+      // Modulateurs (V24) : pendant la lecture, les réglages modulés sont pilotés par eux.
+      const mk = this.modsOn ? (t.mods ?? []).filter(m => m.on !== false && m.target.startsWith(`ins:${i.id}:`)).map(m => m.target.split(':')[2]) : [];
+      const keys = autoKeysOf(t, i.id), auto = this.autoOn || mk.length ? new Set([...(this.autoOn ? keys : []), ...mk]) : null;
       if (!auto?.size) node.set(i, p, (prm, v) => this.set(prm, v), keys);
       if (i.type === 'au' && node.wam) (node.wam as AuInstance).apply(auto?.size ? Object.fromEntries(Object.entries(i.p).filter(([k]) => !auto.has(k))) : i.p);
     }
@@ -47,6 +115,8 @@ export abstract class MixChains extends MixNodes {
     n.insSig = sig;
   }
   protected lastProject?: Project;
+  /** Vrai pendant la lecture : les modulateurs pilotent leurs réglages (V24). */
+  modsOn = false;
   /** Retard ajouté à tout le mixage par la compensation (latence du chemin le plus long), en secondes. */
   pdcMax = 0;
   /** Latence déclarée par les plugins actifs d'une tranche (plugins du Mac ; les plugins web n'en déclarent pas). */

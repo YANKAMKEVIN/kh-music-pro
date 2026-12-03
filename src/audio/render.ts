@@ -32,7 +32,7 @@ async function renderPart(p: Project, end: number, stem: boolean, sr = 44100, li
   mix.sync(p);
   if (stem) mix.stemOut();
   const wamFailed = await mix.loadWams(p); // plugins web : recréés pour ce rendu
-  for (let s = 0; s < end; s++) mix.applyAuto(p, s, timeOf(p, s));
+  for (let s = 0; s < end; s++) { mix.applyAuto(p, s, timeOf(p, s)); mix.applyMods(p, s, timeOf(p, s)); }
   for (let s = 0; s < end; s++) scheduleStep(mix, p, buffers, s, swingT(p, s, timeOf(p, s)), s === 0, limit);
   // Automation des plugins du Mac : le rendu s'arrête à chaque changement le temps de l'envoyer au plugin.
   for (const [q, fns] of mix.auEvents) {
@@ -154,7 +154,7 @@ export async function measureLoad(p: Project, from = 0, sec = 4): Promise<{ rati
   mix.sync(p);
   await mix.loadWams(p);
   const t0 = timeOf(p, from);
-  for (let s = from; s < end && timeOf(p, s) - t0 < sec; s++) { const t = timeOf(p, s) - t0; mix.applyAuto(p, s, t); scheduleStep(mix, p, buffers, s, swingT(p, s, t + t0) - t0, s === from, null); }
+  for (let s = from; s < end && timeOf(p, s) - t0 < sec; s++) { const t = timeOf(p, s) - t0; mix.applyAuto(p, s, t); mix.applyMods(p, s, t); scheduleStep(mix, p, buffers, s, swingT(p, s, t + t0) - t0, s === from, null); }
   await mix.flushInsts();
   const a = performance.now(); await off.startRendering(); const ms = performance.now() - a;
   mix.active.clear(); mix.disposePlugins();

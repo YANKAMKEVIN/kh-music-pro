@@ -3,11 +3,11 @@ import { liveWams, wamKey, wamUrl } from '../audio/wam';
 import { t } from '../i18n';
 import { commit, S } from '../store';
 import { addStripFx, chainToStrip, STRIP_MAP, StripField, stripSet, stripToChain } from '../chain';
-import { allStrips, fxCount, isStripFx, MIX_PRESETS, newBus, newInsert, Track, uid } from '../types';
+import { allStrips, fxCount, isStripFx, MIX_PRESETS, newBus, newInsert, newRack, pruneMacros, pruneMods, stripById, Track, uid } from '../types';
 import { ask, confirmBox, toast } from '../ui/dom';
 
 // ---------- Chaîne d'effets ----------
-const strip = (id: string) => allStrips(S.project).find(x => x.id === id);
+const strip = (id: string) => stripById(S.project, id);
 export function addInsert(trackId: string, type: string) {
   const tr = strip(trackId);
   if (!tr) return;
@@ -17,7 +17,7 @@ export function addInsert(trackId: string, type: string) {
     addStripFx(tr, type); commit(); return;
   }
   if (fxCount(tr) >= 8) return toast(t('fx.max'), 'error');
-  tr.inserts.push(newInsert(type)); commit();
+  tr.inserts.push(type === 'rack' ? newRack() : newInsert(type)); commit();
 }
 export function removeInsert(trackId: string, id: string) {
   const tr = strip(trackId); if (!tr) return;
@@ -25,6 +25,12 @@ export function removeInsert(trackId: string, id: string) {
   // Ses courbes d'automation partent avec lui (Annuler les ramène).
   for (const k of Object.keys(tr.auto ?? {})) if (k.startsWith(`ins:${id}:`)) delete tr.auto![k];
   if (tr.autoShow?.startsWith(`ins:${id}:`)) tr.autoShow = 'vol';
+  pruneMods(tr);   // modulateurs qui visaient cet effet (V24)
+  // Effet retiré d'une chaîne de rack : les macros du rack qui le pilotaient perdent ce lien.
+  if (trackId.startsWith('chain~')) {
+    const parts = trackId.split('~'), rack = stripById(S.project, parts.slice(1, -2).join('~'))?.inserts.find(i => i.id === parts[parts.length - 2]);
+    if (rack) pruneMacros(rack);
+  }
   commit();
 }
 /** Déplace un effet à la place `to` de la chaîne (glisser-déposer). */

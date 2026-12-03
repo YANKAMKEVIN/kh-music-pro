@@ -5,11 +5,12 @@ import { engine } from '../../audio/engine';
 import { t } from '../../i18n';
 import { kb, padHit, padRelease } from '../../input';
 import { commit, emit, findTrack, S } from '../../store';
-import { BAR, BEAT, Clip, KITS, NPADS, resOf, setRes, Track } from '../../types';
+import { BAR, BEAT, Clip, KITS, NPADS, PadFx, PRESETS, makeSynth, padIsDefault, padStripId, resOf, setRes, Track } from '../../types';
+import { showRack } from '../rack';
 import { icon, typeIcon } from '../icons';
 import { clamp, followDrag, h, pct, slider } from '../dom';
 import { clipTools, lengthSelect, setEdGrid } from '../editor';
-import { keyLabel, PAD_KEYS, padName } from './names';
+import { keyLabel, noteName, PAD_KEYS, padName } from './names';
 
 /** Case du séquenceur qui reçoit le focus au clavier (une seule est atteignable par Tab). */
 let gridPos = { r: 0, s: 0 };
@@ -51,7 +52,7 @@ function padsView(tr: Track) {
   for (let r = 0; r < NPADS; r++) {
     const custom = tr.pads?.[r];
     const setSample = async (f: File) => { const s = await loadSample(f); if (s) { tr.pads![r] = { bufferId: s.id, name: s.name }; commit(); engine.pad(tr, r); } };
-    const pad = h('div', { class: 'pad' + (custom ? ' custom' : '') + (S.padEdit === r ? ' editing' : '') + (tr.padFx?.[r] ? ' tuned' : ''), data: { pad: String(r) }, role: 'button', tabIndex: 0, 'aria-label': padName(tr, r) },
+    const pad = h('div', { class: 'pad' + (custom ? ' custom' : '') + (S.padEdit === r ? ' editing' : '') + (tr.padFx?.[r] && !padIsDefault(tr.padFx[r]) ? ' tuned' : ''), data: { pad: String(r) }, role: 'button', tabIndex: 0, 'aria-label': padName(tr, r) },
       h('kbd', {}, keyLabel(PAD_KEYS[r])), h('span', { class: 'pad-name' }, padName(tr, r)),
       h('span', { class: 'pact' },
         h('button', { title: t('pad.settings'), 'aria-label': `${t('pad.settings')} – ${padName(tr, r)}`, data: { act: 'padfx' }, onclick: (e: Event) => { e.stopPropagation(); S.padEdit = S.padEdit === r ? -1 : r; emit(); } }, icon('gear', 14)),
@@ -74,20 +75,9 @@ function padsView(tr: Track) {
   }
   const rep = h('select', { 'aria-label': t('pad.repeat'), title: t('pad.repeatTip'), data: { role: 'repeat' } }, ...[[0, t('chord.1')], [1, '1/16'], [2, '1/8'], [4, '1/4']].map(([v, l]) => h('option', { value: String(v), selected: kb.repeat === v }, String(l))));
   rep.onchange = () => { kb.repeat = +rep.value; rep.blur(); };
-  // Réglages du pad choisi avec ⚙ : volume, hauteur, panoramique.
+  // Réglages du pad choisi avec ⚙ : volume, hauteur, panoramique ; V24 : étouffement, instrument, échantillon, chaîne d'effets.
   let fxBox: HTMLElement | false = false;
-  if (S.padEdit >= 0 && S.padEdit < NPADS) {
-    const r = S.padEdit, cur = tr.padFx?.[r] ?? { vol: 1, tune: 0, pan: 0 };
-    const set = (k: 'vol' | 'tune' | 'pan', v: number) => { tr.padFx ??= {}; const f = tr.padFx[r] ??= { vol: 1, tune: 0, pan: 0 }; f[k] = v; if (f.vol === 1 && !f.tune && !f.pan) delete tr.padFx[r]; };
-    fxBox = h('div', { class: 'padfx' }, h('strong', {}, icon('gear', 16), ` ${padName(tr, r)}`),
-      slider(t('mix.volume'), 0, 1.5, 0.01, cur.vol, v => set('vol', v), pct, '', false, 1),
-      slider(t('st.pitch'), -12, 12, 1, cur.tune, v => set('tune', v), v => (v > 0 ? '+' : '') + v + ' st', '', false, 0),
-      slider(t('mix.pan'), -1, 1, 0.01, cur.pan, v => set('pan', Math.abs(v) < 0.04 ? 0 : v), v => String(Math.round(v * 100)), '', false, 0),
-      h('div', { class: 'tools' },
-        h('button', { class: 'pill', data: { act: 'padtest' }, onclick: () => { padHit(r, 1, tr); flashPad(r); } }, '▶ ' + t('pad.test')),
-        h('button', { class: 'pill', data: { act: 'padfxload' }, onclick: () => pickFiles(async fs => { const smp = await loadSample(fs[0]); if (smp) { tr.pads![r] = { bufferId: smp.id, name: smp.name }; commit(); } }) }, icon('folder', 15), ' ' + t('smp.load')),
-        h('button', { class: 'pill', data: { act: 'padfxreset' }, onclick: () => { if (tr.padFx) delete tr.padFx[r]; commit(); } }, '↺ ' + t('pad.fxReset'))));
-  }
+  if (S.padEdit >= 0 && S.padEdit < NPADS) fxBox = padSettings(tr, S.padEdit);
   // Choix du pad à régler par une liste : indispensable au doigt, où les petits boutons des pads sont masqués.
   const pick = h('select', { 'aria-label': t('pad.settings'), title: t('pad.settings'), data: { role: 'padpick' } }, h('option', { value: '-1' }, '—'), ...Array.from({ length: NPADS }, (_, r) => h('option', { value: String(r), selected: S.padEdit === r }, `${r + 1} · ${padName(tr, r)}`)));
   pick.onchange = () => { S.padEdit = +pick.value; emit(); };
@@ -158,4 +148,60 @@ export function drumEditor(tr: Track, c: Clip | null) {
   grid.append(h('div', { class: 'ed-ph' }));
   setEdGrid(cw + 4, res);
   return h('div', { class: 'editor' }, drumBar(tr, c), h('div', { class: 'escroll' }, grid));
+}
+
+/** Réglages d'un pad (V24 : rack de batterie). Un pad revenu à ses valeurs de départ n'a plus de réglages enregistrés. */
+function padSettings(tr: Track, r: number): HTMLElement {
+  const cur: PadFx = tr.padFx?.[r] ?? { vol: 1, tune: 0, pan: 0 };
+  const get = () => { tr.padFx ??= {}; return (tr.padFx[r] ??= { vol: 1, tune: 0, pan: 0 }); };
+  const tidy = () => { const f = tr.padFx?.[r]; if (f && padIsDefault(f)) delete tr.padFx![r]; };
+  const set = <K extends keyof PadFx>(k: K, v: PadFx[K]) => { const f = get(); if (v === undefined) delete f[k]; else f[k] = v; tidy(); };
+  const ms = (v: number) => (v ? Math.round(v * 1000) + ' ms' : '—');
+  const choke = h('select', { data: { role: 'padchoke' }, 'aria-label': t('pad.choke'), title: t('pad.chokeTip') },
+    h('option', { value: '0' }, t('pad.chokeNone')), ...Array.from({ length: 8 }, (_, i) => h('option', { value: String(i + 1), selected: cur.choke === i + 1 }, t('pad.chokeN', i + 1))));
+  choke.onchange = () => { set('choke', +choke.value || undefined); commit(); };
+  const srcSel = h('select', { data: { role: 'padsrc' }, 'aria-label': t('pad.src') },
+    h('option', { value: 'kit', selected: cur.src !== 'synth' }, t(tr.pads?.[r] ? 'pad.srcSample' : 'pad.srcKit')),
+    h('option', { value: 'synth', selected: cur.src === 'synth' }, t('pad.srcSynth')));
+  srcSel.onchange = () => {
+    if (srcSel.value === 'synth') { const f = get(); f.src = 'synth'; f.synth ??= makeSynth('pluck'); f.note ??= 60; f.gate ??= 0.3; }
+    else { set('src', undefined); set('synth', undefined); set('note', undefined); set('gate', undefined); }
+    commit(); padHit(r, 1, tr);
+  };
+  const inst: HTMLElement[] = [];
+  if (cur.src === 'synth' && cur.synth) {
+    const pre = h('select', { data: { role: 'padinst' }, 'aria-label': t('syn.sound') });
+    for (const cat of [...new Set(Object.values(PRESETS).map(x => x.cat))]) {
+      const g = h('optgroup', { label: t('cat.' + cat) });
+      for (const [id, def] of Object.entries(PRESETS)) if (def.cat === cat && def.p.engine !== 'au' && def.p.engine !== 'sampler') g.append(h('option', { value: id, selected: cur.synth.preset === id }, t('ins.' + id)));
+      if (g.children.length) pre.append(g);
+    }
+    pre.onchange = () => { get().synth = makeSynth(pre.value); commit(); padHit(r, 1, tr); };
+    const note = h('select', { data: { role: 'padnote' }, 'aria-label': t('pad.note') }, ...Array.from({ length: 61 }, (_, i) => i + 24).map(n => h('option', { value: String(n), selected: (cur.note ?? 60) === n }, noteName(n))));
+    note.onchange = () => { get().note = +note.value; commit(); padHit(r, 1, tr); };
+    inst.push(h('label', { class: 'fld' }, t('syn.sound'), pre), h('label', { class: 'fld' }, t('pad.note'), note),
+      slider(t('pad.gate'), 0.02, 2, 0.01, cur.gate ?? 0.3, v => set('gate', v), ms, '', false, 0.3));
+  }
+  // Échantillon : portion lue, à l'envers, attaque et chute (son du pad, échantillonné ou enregistré).
+  // La portion et l'envers ne concernent que les sons enregistrés (sample du pad ou batterie enregistrée), pas les sons synthétisés.
+  const recorded = !!tr.pads?.[r] || !!drumBank(tr.kit);
+  const smp = cur.src === 'synth' ? [] : [
+    ...recorded ? [slider(t('smp.start'), 0, 0.99, 0.001, cur.start ?? 0, v => set('start', v || undefined), pct, '', false, 0),
+      slider(t('smp.end'), 0.01, 1, 0.001, cur.end ?? 1, v => set('end', v >= 1 ? undefined : v), pct, '', false, 1)] : [],
+    slider(t('pad.atk'), 0, 0.5, 0.001, cur.atk ?? 0, v => set('atk', v || undefined), ms, '', false, 0),
+    slider(t('pad.dec'), 0, 3, 0.01, cur.dec ?? 0, v => set('dec', v || undefined), ms, '', false, 0),
+    recorded && h('button', { class: 'pill' + (cur.rev ? ' on' : ''), data: { act: 'padrev' }, 'aria-pressed': String(!!cur.rev), onclick: () => { set('rev', cur.rev ? undefined : true); commit(); padHit(r, 1, tr); } }, '⇆ ' + t('smp.rev')),
+  ];
+  const n = cur.inserts?.length ?? 0;
+  return h('div', { class: 'padfx' }, h('strong', {}, icon('gear', 16), ` ${padName(tr, r)}`),
+    slider(t('mix.volume'), 0, 1.5, 0.01, cur.vol, v => set('vol', v), pct, '', false, 1),
+    slider(t('st.pitch'), -12, 12, 1, cur.tune, v => set('tune', v), v => (v > 0 ? '+' : '') + v + ' st', '', false, 0),
+    slider(t('mix.pan'), -1, 1, 0.01, cur.pan, v => set('pan', Math.abs(v) < 0.04 ? 0 : v), v => String(Math.round(v * 100)), '', false, 0),
+    h('label', { class: 'fld' }, t('pad.choke'), choke),
+    h('label', { class: 'fld' }, t('pad.src'), srcSel), ...inst, ...smp,
+    h('div', { class: 'tools' },
+      h('button', { class: 'pill', data: { act: 'padtest' }, onclick: () => { padHit(r, 1, tr); flashPad(r); } }, '▶ ' + t('pad.test')),
+      h('button', { class: 'pill', data: { act: 'padchain' }, title: t('pad.chainTip'), onclick: () => showRack(padStripId(tr.id, r)) }, `⛓ ${t('pad.fx')}${n ? ` (${n})` : ''}`),
+      h('button', { class: 'pill', data: { act: 'padfxload' }, onclick: () => pickFiles(async fs => { const smp = await loadSample(fs[0]); if (smp) { tr.pads![r] = { bufferId: smp.id, name: smp.name }; commit(); } }) }, icon('folder', 15), ' ' + t('smp.load')),
+      h('button', { class: 'pill', data: { act: 'padfxreset' }, onclick: () => { if (tr.padFx) delete tr.padFx[r]; commit(); } }, '↺ ' + t('pad.fxReset'))));
 }

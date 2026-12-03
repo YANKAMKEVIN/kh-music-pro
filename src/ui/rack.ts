@@ -7,14 +7,16 @@ import { engine } from '../audio/engine';
 import { autoKeysOf } from '../audio/graph';
 import { t } from '../i18n';
 import { S, commit } from '../store';
-import { FX, Insert, MASTER_ID, PRO_TYPES, STRIP_FX, STUDIO_TYPES, Track, allStrips, isStripFx, masterStrip } from '../types';
+import { FX, Insert, MASTER_ID, PRO_TYPES, STRIP_FX, STUDIO_TYPES, Track, allStrips, isStripFx, isVirtualStrip, masterStrip, stripById } from '../types';
+import { rackBody } from './rack-racks';
+import { modsPanel } from './mods';
 import { h, slider, toast } from './dom';
 import { isPro, proBody, restorePeqFocus, updateRackLive } from './rack-pro';
 import { isStudio, studioBody } from './rack-studio';
 
 const dlg = () => document.getElementById('fx') as HTMLDialogElement;
 let current = '';
-const find = (): Track | undefined => allStrips(S.project).find(x => x.id === current);
+const find = (): Track | undefined => stripById(S.project, current);
 
 const dB = (v: number) => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB';
 const fmt = (type: string, key: string, v: number) =>
@@ -122,14 +124,14 @@ export function openAuWindow(tr: Track, ins: Insert, inst: AuInstance) {
 }
 
 function card(tr: Track, ins: Insert, i: number) {
-  const name = ins.type === 'wam' ? (ins.name || t('fx.wam')) : ins.type === 'au' ? '🍎 ' + (ins.name || t('au.plugin')) : t('fxn.' + ins.type);
+  const name = ins.type === 'rack' ? '▦ ' + t('fxn.rack') : ins.type === 'wam' ? (ins.name || t('fx.wam')) : ins.type === 'au' ? '🍎 ' + (ins.name || t('au.plugin')) : t('fxn.' + ins.type);
   // Poignée : on fait glisser la carte à sa nouvelle place (à la souris ou au doigt) ; au clavier, ▲ ▼ ou Alt + flèches sur la poignée.
   const grip = h('button', { class: 'mini fxgrip', data: { act: 'fxgrip' }, title: t('fx.drag'), 'aria-label': `${t('fx.drag')} – ${name}` }, '⠿');
   grip.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); refocus = ins.id; moveInsert(tr.id, ins.id, e.key === 'ArrowUp' ? -1 : 1); } };
   grip.onpointerdown = e => dragCard(e, tr, ins);
   const btn = (act: string, label: string, tip: string, fn: () => void, off = false) => h('button', { class: 'mini', data: { act }, title: tip, 'aria-label': `${tip} – ${name}`, disabled: off, onclick: fn }, label);
   // Effets de studio (V21) : leur propre présentation (courbe de l'égaliseur, interrupteurs, réductions de gain).
-  const body = isPro(ins.type) ? proBody(tr, ins) : isStudio(ins.type) ? studioBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
+  const body = ins.type === 'rack' ? rackBody(tr, ins, id => showRack(id)) : isPro(ins.type) ? proBody(tr, ins) : isStudio(ins.type) ? studioBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
   if (ins.type === 'wam') {
     // L'interface du plugin est fournie par le plugin lui-même, dès qu'il est chargé.
     const inst = liveWams.get(wamKey(tr.id, ins.id));
@@ -194,7 +196,7 @@ function render() {
   if (!tr) { if (d.open) d.close(); return; }
   // Le contenu est recréé : après une conversion (ou un retour), le focus va sur la commande qui la remplace.
   const was = d.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.act : undefined;
-  const macs = auList();
+  const macs = auList(), virt = isVirtualStrip(tr.id);
   const add = h('select', { 'aria-label': t('fx.add'), data: { role: 'fxadd' } }, h('option', { value: '' }, '＋ ' + t('fx.add') + '…'),
     ...Object.keys(FX).filter(k => k !== 'wam' && !isStripFx(k) && !isPro(k) && !isStudio(k)).map(k => h('option', { value: k }, t('fxn.' + k))),
     // Effets de studio (V21) : égaliseur 8 bandes, compresseurs, porte, limiteur, utilitaire.
@@ -203,20 +205,34 @@ function render() {
     h('optgroup', { label: t('fx.studioGroup'), data: { role: 'studiofx' } }, ...STUDIO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
     // Étages de tranche : un de chaque au plus (ceux déjà présents sont grisés).
     h('optgroup', { label: t('fx.stripGroup'), data: { role: 'stripfx' } }, ...STRIP_FX.map(k => h('option', { value: k, disabled: tr.inserts.some(i => i.type === k) }, t('fxn.' + k)))),
-    h('optgroup', { label: t('fx.wam') }, h('option', { value: 'wam:wam/kh-tape/index.js' }, 'KH Tape Echo'), h('option', { value: 'wam:?' }, t('wam.url'))),
+    // Racks (V24) : chaînes en parallèle et macros ; pas de rack dans la chaîne d'un rack.
+    !current.startsWith('chain~') && h('optgroup', { label: t('fx.rackGroup'), data: { role: 'rackfx' } }, h('option', { value: 'rack' }, t('fxn.rack'))),
+    // Plugins : seulement sur une vraie tranche (pas dans la chaîne d'un pad ou d'un rack).
+    !virt && h('optgroup', { label: t('fx.wam') }, h('option', { value: 'wam:wam/kh-tape/index.js' }, 'KH Tape Echo'), h('option', { value: 'wam:?' }, t('wam.url'))),
     // Plugins Audio Unit installés sur le Mac (version bureau macOS seulement).
-    ...macs.length ? [h('optgroup', { label: '🍎 ' + t('au.group'), data: { role: 'aulist' } }, ...macs.map(d => h('option', { value: `au:${d.type}:${d.subtype}:${d.manufacturer}` }, auName(d.name))))] : []);
+    ...macs.length && !virt ? [h('optgroup', { label: '🍎 ' + t('au.group'), data: { role: 'aulist' } }, ...macs.map(d => h('option', { value: `au:${d.type}:${d.subtype}:${d.manufacturer}` }, auName(d.name))))] : []);
   add.onchange = () => {
     const v = add.value; add.value = '';
     if (v.startsWith('au:')) { const d = macs.find(x => `au:${x.type}:${x.subtype}:${x.manufacturer}` === v); if (d) addAu(tr.id, v.slice(3), auName(d.name)); }
     else if (v.startsWith('wam:')) addWam(tr.id, v === 'wam:?' ? null : v.slice(4), v === 'wam:?' ? undefined : 'KH Tape Echo'); else if (v) addInsert(tr.id, v);
   };
-  d.replaceChildren(
-    h('h2', {}, icon('fx', 22), `${t('fx.title')} — ${tr.id === MASTER_ID ? t('mix.master') : tr.name}`),
+  // Tranches virtuelles (V24) : chaîne d'un pad ou d'une chaîne de rack ; retour au rack qui la contient.
+  const parts = tr.id.split('~'), parent = parts[0] === 'chain' ? parts.slice(1, -2).join('~') : '';
+  const owner = parent ? stripById(S.project, parent) : undefined, rackIns = owner?.inserts.find(i => i.id === parts[parts.length - 2]);
+  const title = parts[0] === 'pad' ? `${tr.name} › ${t('pad.chain', +parts[2] + 1)}`
+    : parts[0] === 'chain' ? `${owner?.id === MASTER_ID ? t('mix.master') : owner?.name ?? ''} › ${t('fxn.rack')} › ${tr.name || t('rack.chainN', (rackIns?.chains ?? []).findIndex(c => c.id === parts[parts.length - 1]) + 1)}`
+      : tr.id === MASTER_ID ? t('mix.master') : tr.name;
+  const isTrack = S.project.tracks.some(x => x.id === tr.id);
+  d.replaceChildren(...[
+    h('h2', {}, icon('fx', 22), `${t('fx.title')} — ${title}`),
+    parent && h('button', { class: 'pill', data: { act: 'rackback' }, onclick: () => showRack(parent) }, '← ' + t('rack.back')),
     // Chaîne du général (V22) : pas de tranche fixe à convertir, une phrase d'explication à la place.
-    tr.id === MASTER_ID ? h('p', { class: 'tip', data: { role: 'masterfx' } }, t('mfx.help')) : modeBar(tr),
+    virt ? h('p', { class: 'tip', data: { role: 'virtfx' } }, t(parts[0] === 'pad' ? 'pad.chainHelp' : 'rack.chainHelp'))
+      : tr.id === MASTER_ID ? h('p', { class: 'tip', data: { role: 'masterfx' } }, t('mfx.help')) : modeBar(tr),
     tr.inserts.length ? h('div', { class: 'fxlist' }, ...tr.inserts.map((ins, i) => card(tr, ins, i))) : h('p', { class: 'tip', data: { empty: '1' } }, t('fx.none')),
-    h('div', { class: 'fxfoot' }, add, h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close')))));
+    // Modulateurs (V24) : sur les pistes seulement.
+    isTrack && modsPanel(tr),
+    h('div', { class: 'fxfoot' }, add, h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close'))))].filter(Boolean) as Node[]);
   const swap: Record<string, string> = { chainconv: 'chainback', chainall: 'chainback', chainback: 'chainconv' };
   if (was && swap[was] && !refocus) {
     const q = (act: string) => d.querySelector<HTMLElement>(`[data-act=${act}]:not(:disabled)`);

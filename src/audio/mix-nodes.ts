@@ -96,6 +96,16 @@ export class MixNodes {
   sampleTurns = new Map<string, number>();
   instrumentTurns = new WeakMap<AudioNode, Map<number, number>>();
   openHats = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
+  /** Groupes d'étouffement des pads (V24) : coups qui sonnent encore, par piste et par groupe. */
+  chokes = new Map<string, GainNode[]>();
+  /** Tempo du morceau (V24) : le sampler en warp s'y cale. Tenu à jour par sync. */
+  bpm = 120;
+  /** Un coup du groupe `g` part au temps `t` : ceux qui sonnent encore se taisent très vite (4 ms), sans clic. */
+  choke(trackId: string, g: number, hit: GainNode, t: number) {
+    const key = trackId + ':' + g;
+    for (const prev of this.chokes.get(key) ?? []) { prev.gain.setValueAtTime(1, Math.max(this.ctx.currentTime, t - 0.001)); prev.gain.setTargetAtTime(0, t, 0.004); }
+    this.chokes.set(key, [hit]);
+  }
   /** Entrée d'une piste d'instrument → son réglage de hauteur commun (pitch bend, vibrato), pour les voix qui y jouent. */
   pitchFor = new WeakMap<AudioNode, AudioNode>();
   /** Entrée d'une piste → l'instrument du Mac qui y joue (V19). */

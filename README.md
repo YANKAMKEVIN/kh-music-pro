@@ -16,6 +16,24 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.24.0 (03/12/2026)
+
+**Racks, batterie, sampler et modulateurs** :
+- **Racks** (dans la liste des effets, groupe « Racks ») :
+  - le son passe dans **jusqu'à six chaînes en parallèle**, chacune avec ses effets, son volume, son panoramique et un bouton pour la couper ;
+  - **huit macros** : chacune pilote un ou plusieurs réglages des effets des chaînes, entre deux bornes ; les macros s'automatisent comme les autres réglages ;
+  - **racks tout prêts** (compression parallèle, élargisseur stéréo, graves et aigus séparés, espace) et **« Mes racks »** pour garder les siens.
+- **Pads de batterie** (Pads, roue crantée d'un pad) :
+  - **groupes d'étouffement** : les pads d'un même groupe se coupent entre eux (charleston ouverte et fermée) ;
+  - **chaîne d'effets propre à chaque pad** ;
+  - **source instrument** : un pad peut jouer une note d'un instrument au lieu du son du kit ;
+  - attaque et chute réglables ; début, fin et lecture à l'envers pour les sons enregistrés.
+- **Sampler complet** (instrument « Sampler ») :
+  - forme d'onde : glisser dessus place le début et la fin ;
+  - modes **classique**, **coup unique** et **tranches** (une tranche par touche) ; découpage en 4, 8 ou 16 parts égales ou **aux attaques** ;
+  - lecture à l'envers, boucle tant que la note est tenue, **suivre le tempo** (le son s'étire sans changer de hauteur).
+- **Modulateurs** (en bas de la fenêtre des effets d'une piste) : **LFO** (cinq formes, calé sur le tempo ou libre) et **enveloppes** (qui repartent à chaque note), branchés sur le volume, le panoramique, le filtre, tout réglage automatisable d'un effet ou une macro de rack ; ils jouent en lecture, en Live et à l'export.
+
 ## Version 0.23.0 (03/12/2026)
 
 **Vue Session et Live Loops** (onglet Live) :
