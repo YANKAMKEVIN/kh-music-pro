@@ -10,6 +10,7 @@ export * from './actions/notes';
 export * from './actions/fx';
 export * from './actions/clips';
 export * from './actions/project-files';
+export * from './actions/groups';
 
 export function addTrack(type: TrackType) {
   const n = S.project.tracks.filter(x => x.type === type).length + 1;

@@ -1081,3 +1081,45 @@ Essai mixte du 25/11 (vraie voix et vraie batterie, basse, guitare et piano rejo
   - **DR02** : sur une machine à 44,1 kHz (GitHub, conteneur), la batterie acoustique rendue est à peine différente de celle d'un Mac à 48 kHz, et la seconde passe du repérage (gabarit du métal appris) basculait : la caisse claire prenait presque chaque charleston (31 caisses claires au lieu de 8). Reproduit hors navigateur sur le son enregistré. Correctif dans `drums/dsp.ts` : si, après la seconde passe, la fuite charleston → caisse claire est au plafond, la première passe (juste) est gardée. Tous les cas DR verts (16/16).
   - **SEP20** : le téléphone, profil neuf, partait sur Demucs (177 Mo à télécharger et environ 40 s de calcul) avec 60 s d'attente ; il choisit maintenant le mode rapide au doigt, ce qui teste aussi ce geste. Demucs reste vérifié par SEP23-SEP30.
   - **SEP23-SEP24** (rouges sur la relance) : au premier chargement du Worker de Demucs, le serveur de développement découvrait `onnxruntime-web` et rechargeait la page au milieu de la séparation (attente de 480 s dépassée). L'ancien SEP20 faisait ce premier chargement à sa place, d'où l'effet de bord. `vite.config.ts` prépare maintenant ces dépendances (onnxruntime, TensorFlow.js) dès le démarrage ; SEP23 passe seul, cache vidé.
+
+## 24. V21 — Mixage de pro (version 0.21.0, branche `claude/project-thread-83q9vr`, 02/12/2026)
+
+Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet inchangé (schéma 1) : les nouveaux champs sont optionnels.
+
+### Ce qui est livré
+
+- **Effets de studio** (`src/model/profx.ts` pour les réglages, `src/audio/mix-pro.ts` pour les nœuds audio). Ce sont des inserts ordinaires : chaîne d'effets, automation `ins:<id>:<clé>`, préréglages et export.
+  - `peq` : égaliseur 8 bandes. Chaque bande utilise 1 à 4 filtres du navigateur (Butterworth d'ordre 8 pour les coupes à 48 dB). L'analyseur ne sert qu'à l'écoute.
+  - `glue` et `mbcomp` : compresseurs du navigateur. Le multibande coupe en trois bandes par des filtres de Linkwitz-Riley d'ordre 4, avec un passe-tout de compensation, si bien que la somme est plate.
+  - **Compensation automatique** : le compresseur du navigateur remonte le son de lui-même. `autoMakeup()` dans `dsp-math.ts` recalcule cette remontée avec la même courbe que Chrome, Firefox et Safari, et l'annule. Ainsi seul le gain de compensation réglé par l'utilisateur agit.
+  - `gate` et `limiter` : un processeur AudioWorklet `kh-dyn` calcule le gain et le pose sur un GainNode.
+    - Le limiteur anticipe de 1,5 ms : minimum glissant, puis moyenne, ce qui garantit le plafond à l'échantillon près.
+    - Cette latence est déclarée (`lat`) et compensée sur tout le mixage, groupes imbriqués compris (`compensate` récursif dans `mix-chains.ts`).
+  - `util` : matrice de quatre gains (largeur, mono, phase, balance, gain).
+- **Groupes** (`src/model/groups.ts`, `src/actions/groups.ts`, `src/ui/arr/groups.ts`) :
+  - Un groupe est un bus avec `grp: true`. Une piste en fait partie quand sa sortie est ce groupe, et un groupe est imbriqué quand sa sortie est un autre groupe.
+  - Les boucles sont refusées (`canRoute`, `validOut`, et `migrate` les corrige).
+  - `fold` replie le groupe. Le solo d'un groupe vaut pour toutes ses pistes (`soloOk`).
+  - L'export en parallèle range les groupes imbriqués avec leurs pistes (`renderGroups`).
+- **Couleurs** : nuancier `PALETTE` (12 couleurs) dans le menu ⋯, avec une case « aussi toutes ses pistes » pour un groupe.
+- **Vumètres** :
+  - RMS lissé sur 300 ms (`rms()` du moteur, barre `.mrms`).
+  - LUFS en direct : le processeur `kh-lufs` est branché sur le limiteur du général. Il envoie des blocs de 100 ms à `LoudnessMeter` (`dsp-math.ts`), qui calcule le momentané, le court terme, l'intégré (fenêtres BS.1770) et la crête. L'intégré repart de zéro à chaque lecture.
+
+### Vérifications
+
+- Tests unitaires : 196, dont `tests/unit/dsp.test.ts` (filtres, crossover, LUFS, compensation) et `groups.test.ts`.
+- QA : 27 cas nouveaux.
+  - PQ01-06 : égaliseur.
+  - DY01-08 : dynamique et utilitaire.
+  - GP01-08 : groupes.
+  - CO01 : couleurs.
+  - VU01-04 : vumètres et traductions.
+- Campagne complète sur GitHub : 637/638. PH04 a échoué parce que le nuancier faisait 40 px au doigt au lieu de 44 px ; c'est corrigé et le cas passe.
+- Les effets sont mesurés fréquence par fréquence sur l'export. Le LUFS en direct est comparé à l'analyse de l'export, à 0,5 LU près.
+- **Non vérifié** : écoute à l'oreille (glue et multibande sur de la vraie musique), Safari et Firefox (la compensation automatique suppose la même courbe que Chrome), Windows, vrai téléphone.
+
+### Pas fait (reste de la V21 dans la feuille de route)
+
+- **Dossiers et piles** de pistes (comme les piles de Logic) : les groupes repliables en couvrent une partie, mais il n'y a pas de pile de prises ni de pile d'instruments.
+- **VCA** (fader qui pilote le volume d'autres pistes sans faire passer leur son) : non fait.

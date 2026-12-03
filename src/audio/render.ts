@@ -28,6 +28,7 @@ async function renderPart(p: Project, end: number, stem: boolean, sr = 44100, li
   const off = new OfflineAudioContext(2, Math.ceil((timeOf(p, end) + 2.5) * sr), sr);
   const mix = new Mix(off, false); mix.autoOn = true;
   if (p.tracks.some(t => t.sc && t.duck > 0)) await mix.initEnv();   // sidechain : le suiveur d'enveloppe doit exister avant le graphe
+  if (needsPro(p)) await mix.initPro();   // porte et limiteur (V21) : leurs processeurs doivent exister avant le graphe
   mix.sync(p);
   if (stem) mix.stemOut();
   const wamFailed = await mix.loadWams(p); // plugins web : recréés pour ce rendu
@@ -58,6 +59,7 @@ export function renderGroups(p: Project, cores = navigator.hardwareConcurrency |
   const busIds = new Set(p.buses.map(b => b.id)), ids = new Set(p.tracks.map(t => t.id)), up = new Map<string, string>();
   const root = (x: string): string => { let r = x; while (up.has(r)) r = up.get(r)!; return r; };
   const join = (a: string, b: string) => { const x = root(a), y = root(b); if (x !== y) up.set(x, y); };
+  for (const b of p.buses) if (busIds.has(b.out)) join('bus:' + b.id, 'bus:' + b.out);   // groupes imbriqués (V21)
   for (const t of p.tracks) {
     if (busIds.has(t.out)) join(t.id, 'bus:' + t.out);
     for (const sd of t.sends ?? []) if (busIds.has(sd.bus)) join(t.id, 'bus:' + sd.bus);
@@ -71,8 +73,11 @@ export function renderGroups(p: Project, cores = navigator.hardwareConcurrency |
   const cost = (ts: Project['tracks']) => ts.reduce((a, t) => a + 1 + (t.inserts ?? []).reduce((b, i) => b + (i.type === 'reverb' ? 4 : 1), 0), 0);
   const bins = Array.from({ length: Math.min(n, units.size) }, () => ({ w: 0, tracks: [] as Project['tracks'] }));
   for (const ts of [...units.values()].sort((a, b) => cost(b) - cost(a))) { const b = bins.reduce((x, y) => (y.w < x.w ? y : x)); b.tracks.push(...ts); b.w += cost(ts); }
-  return bins.map(b => ({ ...p, tracks: b.tracks, buses: p.buses.filter(x => b.tracks.some(t => t.out === x.id || t.sends?.some(sd => sd.bus === x.id))) }));
+  // Chaque rendu garde les bus de ses pistes, et les groupes qui contiennent ces bus (V21).
+  return bins.map(b => { const roots = new Set(b.tracks.map(t => root(t.id))); return { ...p, tracks: b.tracks, buses: p.buses.filter(x => roots.has(root('bus:' + x.id))) }; });
 }
+/** Le projet a-t-il une porte ou un limiteur (V21) ? Leurs processeurs se chargent avant le rendu. */
+export const needsPro = (p: Project) => [...p.tracks, ...p.buses].some(t => (t.inserts ?? []).some(i => i.on && (i.type === 'gate' || i.type === 'limiter')));
 /** Rendu parallèle des gros projets (désactivable pour la QA et les comparaisons). */
 export const renderOpts = { parallel: true };
 /** Plage d'un export (V19) : du pas `from` au pas `to`, queue de son de 2,5 s après la fin ou non, fréquence d'échantillonnage.
@@ -142,6 +147,7 @@ export async function measureLoad(p: Project, from = 0, sec = 4): Promise<{ rati
   const sr = 44100, end = Math.max(contentEnd(p), from + 1), off = new OfflineAudioContext(2, Math.ceil(sec * sr), sr);
   const mix = new Mix(off, false); mix.autoOn = true;
   if (p.tracks.some(t => t.sc && t.duck > 0)) await mix.initEnv();
+  if (needsPro(p)) await mix.initPro();
   mix.sync(p);
   await mix.loadWams(p);
   const t0 = timeOf(p, from);

@@ -100,6 +100,9 @@ export class EngineCore {
     await this.prepare(); // les vrais instruments doivent être en mémoire avant le premier temps
     // Le bégaiement garde en mémoire les derniers instants joués : il doit écouter dès le début de la lecture.
     this.mix.initStutter().catch(() => { });
+    // Mesure LUFS du général (V21) : branchée une fois, remise à zéro à chaque lecture (l'intégré compte depuis le départ).
+    this.mix.loud.reset();
+    this.mix.initPro().then(() => this.mix.attachLufs(), () => { /* navigateur sans AudioWorklet : pas de mesure LUFS */ });
     this.mix.autoOn = this.mode === 'arr';
     this.sync();
     this.playing = true;

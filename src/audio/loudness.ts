@@ -2,7 +2,7 @@
 
 type Coef = [number, number, number, number, number]; // b0, b1, b2, a1, a2
 /** Les deux filtres de la pondération K, recalculés pour la fréquence d'échantillonnage. */
-function kWeighting(sr: number): Coef[] {
+export function kWeighting(sr: number): Coef[] {
   const shelf = (): Coef => {
     const f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
     const K = Math.tan(Math.PI * f0 / sr), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, 0.4996667741545416), a0 = 1 + K / Q + K * K;

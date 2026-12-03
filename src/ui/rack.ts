@@ -7,8 +7,9 @@ import { engine } from '../audio/engine';
 import { autoKeysOf } from '../audio/graph';
 import { t } from '../i18n';
 import { S, commit } from '../store';
-import { FX, Insert, STRIP_FX, Track, isStripFx } from '../types';
+import { FX, Insert, PRO_TYPES, STRIP_FX, Track, isStripFx } from '../types';
 import { h, slider, toast } from './dom';
+import { isPro, proBody, restorePeqFocus, updateRackLive } from './rack-pro';
 
 const dlg = () => document.getElementById('fx') as HTMLDialogElement;
 let current = '';
@@ -126,7 +127,8 @@ function card(tr: Track, ins: Insert, i: number) {
   grip.onkeydown = e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); refocus = ins.id; moveInsert(tr.id, ins.id, e.key === 'ArrowUp' ? -1 : 1); } };
   grip.onpointerdown = e => dragCard(e, tr, ins);
   const btn = (act: string, label: string, tip: string, fn: () => void, off = false) => h('button', { class: 'mini', data: { act }, title: tip, 'aria-label': `${tip} – ${name}`, disabled: off, onclick: fn }, label);
-  const body = h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
+  // Effets de studio (V21) : leur propre présentation (courbe de l'égaliseur, interrupteurs, réductions de gain).
+  const body = isPro(ins.type) ? proBody(tr, ins) : h('div', { class: 'fxbody' }, ...(FX[ins.type] ?? []).map(([k, min, max, step, def]) => slider(t('fxp.' + k), min, max, step, ins.p[k], v => { ins.p[k] = v; }, v => fmt(ins.type, k, v), '', false, def)));
   if (ins.type === 'wam') {
     // L'interface du plugin est fournie par le plugin lui-même, dès qu'il est chargé.
     const inst = liveWams.get(wamKey(tr.id, ins.id));
@@ -193,7 +195,9 @@ function render() {
   const was = d.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.act : undefined;
   const macs = auList();
   const add = h('select', { 'aria-label': t('fx.add'), data: { role: 'fxadd' } }, h('option', { value: '' }, '＋ ' + t('fx.add') + '…'),
-    ...Object.keys(FX).filter(k => k !== 'wam' && !isStripFx(k)).map(k => h('option', { value: k }, t('fxn.' + k))),
+    ...Object.keys(FX).filter(k => k !== 'wam' && !isStripFx(k) && !isPro(k)).map(k => h('option', { value: k }, t('fxn.' + k))),
+    // Effets de studio (V21) : égaliseur 8 bandes, compresseurs, porte, limiteur, utilitaire.
+    h('optgroup', { label: t('fx.proGroup'), data: { role: 'profx' } }, ...PRO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
     // Étages de tranche : un de chaque au plus (ceux déjà présents sont grisés).
     h('optgroup', { label: t('fx.stripGroup'), data: { role: 'stripfx' } }, ...STRIP_FX.map(k => h('option', { value: k, disabled: tr.inserts.some(i => i.type === k) }, t('fxn.' + k)))),
     h('optgroup', { label: t('fx.wam') }, h('option', { value: 'wam:wam/kh-tape/index.js' }, 'KH Tape Echo'), h('option', { value: 'wam:?' }, t('wam.url'))),
@@ -215,6 +219,7 @@ function render() {
     (q(was) ?? q(swap[was]) ?? d.querySelector<HTMLElement>('[data-role=fxadd]'))?.focus();
   }
   if (refocus) { d.querySelector<HTMLElement>(`.fxcard[data-ins="${refocus}"] [data-act=fxgrip]`)?.focus(); refocus = ''; }
+  restorePeqFocus();
 }
 
 /** Ouvre la chaîne d'effets d'une tranche (piste ou bus). */
@@ -223,7 +228,12 @@ export function showRack(trackId: string) {
   const d = dlg();
   // L'événement de fermeture arrive en différé : s'il suit une réouverture immédiate, la fenêtre est de nouveau ouverte, on l'ignore.
   d.onclose = () => { if (d.open) return; saveWamStates(); current = ''; };
-  if (!d.open) d.showModal();
+  if (!d.open) {
+    d.showModal();
+    // Analyseurs et réductions de gain des effets de studio, à chaque image tant que la fenêtre reste ouverte.
+    const loop = () => { if (!d.open) return; updateRackLive(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
 }
 /** À appeler quand le projet change : met à jour la fenêtre si elle est ouverte. */
 export function refreshRack() { if (dlg().open && current) render(); }

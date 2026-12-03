@@ -1,5 +1,6 @@
 import { bankReady, drumBank } from './banks';
 import { detectPitch } from './pitch';
+import { meterPos, rmsStep } from './dsp-math';
 import { hitPad, playNote, setLiveInstOf, Voice } from './graph';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
@@ -314,12 +315,20 @@ class Engine extends EngineCore {
     if (!a) return 0;
     const buf = this.scratch.subarray(0, a.fftSize);
     a.getFloatTimeDomainData(buf);
-    let pk = 0; for (let i = 0; i < buf.length; i++) pk = Math.max(pk, Math.abs(buf[i]));
-    const v = pk > 0.0005 ? Math.max(0, Math.min(1, (20 * Math.log10(pk) + 54) / 57)) : 0;
+    let pk = 0, sq = 0; for (let i = 0; i < buf.length; i++) { const x = buf[i]; sq += x * x; if (x > pk) pk = x; else if (-x > pk) pk = -x; }
+    const v = meterPos(pk);
     const out = Math.max(v, (this.levels.get(id) ?? 0) - 0.03);
     this.levels.set(id, out);
+    // Vumètre RMS (V21) : moyenne quadratique lissée sur 300 ms, comme un vumètre de studio, à côté de la crête.
+    const now = performance.now(), r = this.rmsSm.get(id), ms = sq / buf.length;
+    this.rmsSm.set(id, { ms: r ? rmsStep(r.ms, ms, (now - r.t) / 1000) : ms, t: now });
     return out;
   }
+  private rmsSm = new Map<string, { ms: number; t: number }>();
+  /** Niveau RMS d'une tranche (même échelle que `level`), mis à jour par `level`. */
+  rms(id: string): number { const r = this.rmsSm.get(id); return r ? meterPos(Math.sqrt(r.ms)) : 0; }
+  /** Volume perçu du général (V21) : momentané, court terme, intégré (LUFS) et crête (dBFS) depuis le début de la lecture. */
+  loudness() { const m = this.mix.loud; return { m: m.momentary, s: m.shortTerm, i: m.integrated, max: m.maxM, peak: m.peak > 0 ? 20 * Math.log10(m.peak) : -Infinity }; }
 
   decode(data: ArrayBuffer) { return this.ctx.decodeAudioData(data); }
 }

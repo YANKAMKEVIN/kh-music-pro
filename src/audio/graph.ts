@@ -1,7 +1,7 @@
 /** Graphe de mixage : tranches (pistes et bus), effets, plugins, envois et général. Même code pour l'écoute et l'export. */
 import { liveWams, wamKey } from './wam';
 import { AuInstance, AuInstrument, auBridge, auFromNorm, createAuInstrument } from './au';
-import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MOD_CENTS, Project, Pt, Track, autoAt, ctlAt, durAt, fxFromNorm, setFromNorm, setKey, stepDur as sd } from '../types';
+import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MOD_CENTS, Project, Pt, Track, anySolo as soloOn, autoAt, busDepth, ctlAt, durAt, fxFromNorm, setFromNorm, setKey, soloOk, stepDur as sd, validOut } from '../types';
 import { CtlNodes, djFreqs, REST_Q, SWEEP_Q, TrackNodes, crushCurve, driveCurve } from './mix-nodes';
 import { autoKeysOf, MixChains } from './mix-chains';
 export * from './mix-nodes';
@@ -19,12 +19,13 @@ export class Mix extends MixChains {
     this.set(this.mlp.Q, p.filter < 0 ? SWEEP_Q : REST_Q); this.set(this.mhp.Q, p.filter > 0 ? SWEEP_Q : REST_Q);
     this.set(this.meq[0].gain, p.mLow); this.set(this.meq[1].gain, p.mMid); this.set(this.meq[2].gain, p.mHigh);
     for (const c of [0, 1]) { this.set(this.wDirect[c].gain, (1 + p.width) / 2); this.set(this.wCross[c].gain, (1 - p.width) / 2); }
-    const anySolo = p.tracks.some(t => t.solo), busIds = new Set(p.buses.map(b => b.id));
-    // Les bus d'abord : les pistes qui y sont envoyées doivent trouver leur entrée.
-    for (const t of [...p.buses, ...p.tracks]) {
+    const anySolo = soloOn(p), busIds = new Set(p.buses.map(b => b.id));
+    // Les bus d'abord, les groupes qui contiennent d'autres groupes avant eux (V21) : chaque tranche doit trouver l'entrée où elle sort.
+    const buses = p.buses.map(b => [b, busDepth(p, b.id)] as const).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    for (const t of [...buses, ...p.tracks]) {
       let n = this.tracks.get(t.id);
       if (!n) { n = this.makeTrack(); this.tracks.set(t.id, n); }
-      const isBus = busIds.has(t.id), outId = !isBus && busIds.has(t.out) ? t.out : '';
+      const isBus = busIds.has(t.id), outId = validOut(p, t);
       if (n.outId !== outId) {
         if (n.outId !== undefined) n.pan.disconnect(n.outId ? this.tracks.get(n.outId)?.input ?? this.master : this.master);
         n.pan.connect(outId ? this.tracks.get(outId)!.input : this.master); n.outId = outId;
@@ -72,7 +73,8 @@ export class Mix extends MixChains {
       this.syncInserts(t, n, p);
       if (t.type === 'synth' && !t.frozen) this.ctlNodes(n).range = t.synth?.bend ?? 2;
       this.syncInst(t, n);
-      const audible = !t.mute && (isBus || !anySolo || t.solo);
+      // Solo (V21) : le solo d'un groupe vaut pour tous ses membres ; un bus ou un groupe reste ouvert (sauf s'il est coupé).
+      const audible = !t.mute && (isBus || soloOk(p, t, anySolo));
       this.set(n.fader.gain, audible ? t.vol : 0);
       if (!au?.pan?.length) this.set(n.pan.pan, t.pan);
       if (!au?.rev?.length) this.set(n.revSend.gain, t.rev);
@@ -114,13 +116,18 @@ export class Mix extends MixChains {
         let e = n.sends.get(sd.id);
         if (e && e.key !== key) { e.g.disconnect(); n.sends.delete(sd.id); e = undefined; }
         if (!e) { const g = this.ctx.createGain(); g.gain.value = 0; (sd.pre ? n.pdc : n.pan).connect(g); g.connect(bus.input); e = { g, key }; n.sends.set(sd.id, e); }
-        const audible = !t.mute && (!anySolo || t.solo);
+        const audible = !t.mute && soloOk(p, t, anySolo);
         this.set(e.g.gain, audible ? sd.amt : 0); want.add(sd.id);
       }
       for (const [id, e] of n.sends) if (!want.has(id)) { e.g.disconnect(); n.sends.delete(id); }
     }
     if (needEnv && !this.envReady) this.initEnv().then(() => { if (this.lastProject) this.sync(this.lastProject); }, () => { /* navigateur sans AudioWorklet : pas de sidechain */ });
   }
+
+  protected resync() { if (this.lastProject) this.sync(this.lastProject); }
+  /** Mixage de pro (V21) : réductions de gain d'un effet (dB, une par bande) et analyseur de l'égaliseur 8 bandes. */
+  insGr(trackId: string, insId: string): number[] { return this.tracks.get(trackId)?.ins.get(insId)?.gr?.() ?? []; }
+  insAnalyser(trackId: string, insId: string): AnalyserNode | undefined { return this.tracks.get(trackId)?.ins.get(insId)?.an; }
 
   /** Automation : programme la rampe du pas `s` (instant `t`) vers le pas suivant. */
   applyAuto(p: Project, s: number, t: number) {
@@ -205,7 +212,9 @@ export class Mix extends MixChains {
     if (!n) return null;
     const out = new Float32Array(freqs.length), mag = new Float32Array(freqs.length), ph = new Float32Array(freqs.length);
     // Chaîne : les filtres et égaliseurs allumés de la chaîne (les égaliseurs contournés, à plat, ne changent rien).
-    const list = n.chainOn ? (this.lastProject && [...this.lastProject.tracks, ...this.lastProject.buses].find(t => t.id === id)?.inserts || []).filter(i => i.on).flatMap(i => n.ins.get(i.id)?.bq ?? []) : [n.lp, n.hp, n.low, n.mid, n.high];
+    const ins = (this.lastProject && [...this.lastProject.tracks, ...this.lastProject.buses].find(t => t.id === id)?.inserts || []).filter(i => i.on);
+    // Tranche fixe : ses filtres, plus les égaliseurs 8 bandes de la chaîne (V21).
+    const list = n.chainOn ? ins.flatMap(i => n.ins.get(i.id)?.bq ?? []) : [n.lp, n.hp, n.low, n.mid, n.high, ...ins.filter(i => i.type === 'peq').flatMap(i => n.ins.get(i.id)?.bq ?? [])];
     for (const f of list) { f.getFrequencyResponse(freqs as Float32Array<ArrayBuffer>, mag, ph); for (let i = 0; i < out.length; i++) out[i] += 20 * Math.log10(Math.max(1e-6, mag[i])); }
     return out;
   }

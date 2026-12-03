@@ -1,7 +1,7 @@
 /** Graphe de mixage, deuxième couche : chaînes d'effets des tranches, plugins et compensation de leur latence. */
 import { WamInstance, liveWams, wamKey } from './wam';
 import { AuInstance, AuInstrument, auBridge, createAuInstrument } from './au';
-import { Project, Track, fxAutomatable, parseInsKey } from '../types';
+import { Project, Track, fxAutomatable, parseInsKey, validOut } from '../types';
 import { createPlugin, InsNode, isPlugin, liveInstOf, MixNodes, TrackNodes } from './mix-nodes';
 
 export abstract class MixChains extends MixNodes {
@@ -53,6 +53,7 @@ export abstract class MixChains extends MixNodes {
   protected stripLatency(t: Track, n: TrackNodes): number {
     let l = 0;
     for (const i of t.inserts ?? []) if (i.on && i.type === 'au') l += (n.ins.get(i.id)?.wam as AuInstance | undefined)?.info.latency ?? 0;
+      else if (i.on && !t.frozen) l += n.ins.get(i.id)?.lat ?? 0;   // limiteur (V21) : son anticipation
     return l + (n.inst?.au?.info.latency ?? 0);
   }
   /**
@@ -62,16 +63,22 @@ export abstract class MixChains extends MixNodes {
    * Une piste coupée (muet) compte toujours : couper une piste ne décale pas les autres. Écoute et export identiques.
    */
   protected compensate(p: Project) {
-    const busIds = new Set(p.buses.map(b => b.id)), lat = new Map<string, number>(), busIn = new Map<string, number>();
-    for (const t of [...p.buses, ...p.tracks]) { const n = this.tracks.get(t.id); if (n) lat.set(t.id, this.stripLatency(t, n)); }
-    for (const b of p.buses) busIn.set(b.id, 0);
-    for (const t of p.tracks) if (busIds.has(t.out)) busIn.set(t.out, Math.max(busIn.get(t.out)!, lat.get(t.id) ?? 0));
+    // Groupes imbriqués (V21) : chaque bus aligne ce qui y entre sur le plus en retard de ses membres (`inLat`) ; le général fait
+    // de même avec ce qui y sort. Le retard d'une tranche = arrivée attendue à sa sortie - (son entrée + sa propre latence).
+    const all = [...p.buses, ...p.tracks], lat = new Map<string, number>(), outOf = new Map<string, string>(), inLat = new Map<string, number>();
+    for (const t of all) { const n = this.tracks.get(t.id); lat.set(t.id, n ? this.stripLatency(t, n) : 0); outOf.set(t.id, validOut(p, t)); }
+    const arrive = (id: string, seen = new Set<string>()): number => {
+      if (inLat.has(id)) return inLat.get(id)!;
+      if (seen.has(id)) return 0;
+      seen.add(id);
+      let m = 0;
+      for (const t of all) if (outOf.get(t.id) === id) m = Math.max(m, arrive(t.id, seen) + (lat.get(t.id) ?? 0));
+      inLat.set(id, m); return m;
+    };
     let max = 0;
-    for (const t of p.tracks) if (!busIds.has(t.out)) max = Math.max(max, lat.get(t.id) ?? 0);
-    for (const b of p.buses) max = Math.max(max, busIn.get(b.id)! + (lat.get(b.id) ?? 0));
+    for (const t of all) if (!outOf.get(t.id)) max = Math.max(max, arrive(t.id) + (lat.get(t.id) ?? 0));
     const put = (id: string, d: number) => { const n = this.tracks.get(id); if (n && Math.abs(n.pdc.delayTime.value - d) > 1e-7) n.pdc.delayTime.value = Math.max(0, Math.min(1, d)); };
-    for (const t of p.tracks) put(t.id, busIds.has(t.out) ? busIn.get(t.out)! - (lat.get(t.id) ?? 0) : max - (lat.get(t.id) ?? 0));
-    for (const b of p.buses) put(b.id, max - busIn.get(b.id)! - (lat.get(b.id) ?? 0));
+    for (const t of all) { const o = outOf.get(t.id)!; put(t.id, (o ? arrive(o) : max) - arrive(t.id) - (lat.get(t.id) ?? 0)); }
     this.pdcMax = max;
   }
 
