@@ -1113,6 +1113,7 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
   - GP01-08 : groupes.
   - CO01 : couleurs.
   - VU01-04 : vumètres et traductions.
+- Campagne complète sur GitHub : 637/638. PH04 a échoué parce que le nuancier faisait 40 px au doigt au lieu de 44 px ; c'est corrigé et le cas passe.
 - Les effets sont mesurés fréquence par fréquence sur l'export. Le LUFS en direct est comparé à l'analyse de l'export, à 0,5 LU près.
 - **Non vérifié** : écoute à l'oreille (glue et multibande sur de la vraie musique), Safari et Firefox (la compensation automatique suppose la même courbe que Chrome), Windows, vrai téléphone.
 

@@ -810,7 +810,7 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg), 0 0 14px var(--sw); }
 .sw:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .swkids { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
-@media (pointer: coarse) { .swrow { grid-template-columns: repeat(6, 40px); } .sw, .menu-list .sw { width: 40px; height: 40px; } }
+@media (pointer: coarse) { .swrow { grid-template-columns: repeat(6, 44px); } .sw, .menu-list .sw { width: 44px; height: 44px; } }
 
 /* Vumètres : barre RMS (moyenne lissée) au cœur de la barre de crête. */
 .mrms { position: absolute; left: 25%; right: 25%; bottom: 0; height: 100%; transform-origin: bottom; transform: scaleY(0); background: rgba(255, 255, 255, .55); border-radius: 2px; pointer-events: none; mix-blend-mode: screen; }
