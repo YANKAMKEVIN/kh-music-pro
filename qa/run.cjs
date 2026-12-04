@@ -10876,7 +10876,11 @@ test('V29L', 'Connexions (V29)', 'Trois langues et au doigt : fenêtre « Connex
     if (only && !only.split(',').some(x => c.id.startsWith(x))) continue;
     const t0 = Date.now(), e0 = errors.length; let err = '';
     try { await reset(); await c.fn(); await page.evaluate(() => { window.kh.engine.stop(); }); await sleep(450); }
-    catch (e) { err = String(e.message || e).split('\n')[0]; if (process.env.KH_STACK) console.log(String(e.stack).split('\n').filter(l => l.includes('run.cjs')).slice(0, 3).join(' / ')); }
+    catch (e) {
+      const lines = String(e.message || e).split('\n'); err = lines[0];
+      // Délai dépassé : dire quoi et où (élément attendu, ce qui le gênait, ligne du cas), pour comprendre un échec de GitHub sans le rejouer.
+      if (/Timeout/.test(err)) err += ' [' + [lines.find(l => /waiting for|locator\(/.test(l)), ...lines.filter(l => /intercepts pointer|not visible|not stable|outside of the viewport|detached/.test(l)).slice(-1), (String(e.stack).split('\n').find(l => l.includes('run.cjs')) || '').replace(/.*run\.cjs:/, 'ligne ')].filter(Boolean).map(l => l.trim()).join(' ; ').slice(0, 400) + ']';
+      if (process.env.KH_STACK) console.log(String(e.stack).split('\n').filter(l => l.includes('run.cjs')).slice(0, 3).join(' / ')); }
     const errs = errors.slice(e0).filter(e => !(ignoreErr && ignoreErr.test(e))); ignoreErr = null;
     if (!err && errs.length) err = 'erreur console : ' + errs[0];
     else if (err && errs.length) err += ' (console : ' + errs.slice(0, 3).join(' | ').slice(0, 400) + ')';   // pour comprendre un échec de GitHub sans le rejouer
