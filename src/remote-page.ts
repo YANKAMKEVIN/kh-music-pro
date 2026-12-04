@@ -41,7 +41,7 @@ let shape = '';   // pistes et scènes affichées : tant qu'elles ne changent pa
 function draw() {
   if (!st) { shape = ''; root.replaceChildren(h('div', { class: 'wait' }, h('h1', {}, t('rm.title')), h('p', { role: 'status' }, status))); return; }
   const s = st, key = JSON.stringify([s.name, s.tracks.map(tr => [tr.name, tr.color]), s.scenes]);
-  if (key !== shape || !root.querySelector('.faders')) { build(s); shape = key; }
+  if (key !== shape || !root.querySelector('.faders')) { build(s); shape = key; root.dataset.shape = key; }
   update(s);
 }
 function build(s: RemoteState) {
