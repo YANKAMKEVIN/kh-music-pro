@@ -35,27 +35,50 @@ function askPin(err = '') {
   root.replaceChildren(form); inp.focus();
 }
 const cls = ['', 'clip', 'queued', 'playing'];
+let shape = '';   // pistes et scènes affichées : tant qu'elles ne changent pas, on met à jour sur place
+/** Dessine la télécommande. L'état arrive plusieurs fois par seconde pendant la lecture : les boutons restent les mêmes
+ *  (un bouton remplacé entre l'appui et le relâcher du doigt perdrait le geste), seuls leurs états changent. */
 function draw() {
-  if (!st) { root.replaceChildren(h('div', { class: 'wait' }, h('h1', {}, t('rm.title')), h('p', { role: 'status' }, status))); return; }
-  const s = st, b = (act: string, label: string, cmd: RemoteCmd, on = false) => h('button', { class: 'big' + (on ? ' on' : ''), data: { act }, 'aria-pressed': on ? 'true' : undefined, onclick: () => send(cmd) }, label);
+  if (!st) { shape = ''; root.replaceChildren(h('div', { class: 'wait' }, h('h1', {}, t('rm.title')), h('p', { role: 'status' }, status))); return; }
+  const s = st, key = JSON.stringify([s.name, s.tracks.map(tr => [tr.name, tr.color]), s.scenes]);
+  if (key !== shape || !root.querySelector('.faders')) { build(s); shape = key; }
+  update(s);
+}
+function build(s: RemoteState) {
+  const b = (act: string, label: string, cmd: () => RemoteCmd) => h('button', { class: 'big', data: { act }, onclick: () => send(cmd()) }, label);
   const tempo = h('input', { type: 'number', min: '20', max: '300', step: '0.1', value: String(s.bpm), 'aria-label': t('rm.tempo'), data: { role: 'tempo' } }) as HTMLInputElement;
   tempo.onchange = () => send({ t: 'tempo', v: +tempo.value });
   const grid = h('div', { class: 'grid', role: 'grid', 'aria-label': t('rm.grid'), style: `--cols:${s.tracks.length}` },
     h('div', { class: 'row head', role: 'row' }, h('span', {}), ...s.tracks.map(tr => h('span', { class: 'tn', style: `--c:${tr.color}`, role: 'columnheader' }, tr.name))),
     ...s.scenes.map((name, r) => h('div', { class: 'row', role: 'row' },
       h('button', { class: 'scene', data: { scene: String(r) }, 'aria-label': t('rm.scene', name), onclick: () => send({ t: 'scene', i: r }) }, '▶ ' + name),
-      ...s.tracks.map((tr, c) => { const v = s.grid[c]?.[r] ?? 0; return h('button', { class: 'cell ' + cls[v], role: 'gridcell', style: `--c:${tr.color}`, data: { c: String(c), r: String(r) }, 'aria-label': `${tr.name} · ${name}`, disabled: !v && !s.grid[c]?.some(x => x === 3), onclick: () => send({ t: 'cell', c, r }) }); }))));
+      ...s.tracks.map((tr, c) => h('button', { class: 'cell', role: 'gridcell', style: `--c:${tr.color}`, data: { c: String(c), r: String(r) }, 'aria-label': `${tr.name} · ${name}`, onclick: () => send({ t: 'cell', c, r }) })))));
   const faders = h('div', { class: 'faders' }, ...s.tracks.map((tr, i) => {
     const f = h('input', { type: 'range', min: '0', max: '1.5', step: '0.01', value: String(tr.vol), 'aria-label': t('rm.vol', tr.name), data: { vol: String(i) } }) as HTMLInputElement;
     f.oninput = () => send({ t: 'vol', i, v: +f.value });
-    return h('div', { class: 'fader', style: `--c:${tr.color}` }, f, h('button', { class: 'mute' + (tr.mute ? ' on' : ''), 'aria-pressed': String(tr.mute), data: { mute: String(i) }, onclick: () => send({ t: 'mute', i }) }, 'M'), h('span', {}, tr.name));
+    return h('div', { class: 'fader', style: `--c:${tr.color}` }, f, h('button', { class: 'mute', data: { mute: String(i) }, onclick: () => send({ t: 'mute', i }) }, 'M'), h('span', {}, tr.name));
   }));
-  const active = document.activeElement as HTMLElement | null, keep = active?.dataset.vol ?? (active?.dataset.role === 'tempo' ? 'tempo' : null);
-  if (keep) return;   // ne pas redessiner sous le doigt
   root.replaceChildren(
-    h('header', {}, h('strong', {}, s.name), h('span', { class: 'pos', data: { role: 'pos' } }, s.pos), h('label', { class: 'tempo' }, tempo, ' BPM')),
-    h('nav', { class: 'transport' }, b('stop', '■', { t: 'stop' }), b('play', s.playing ? '❚❚' : '▶', s.playing ? { t: 'stop' } : { t: 'play' }, s.playing), b('rec', '●', { t: 'rec' }, s.rec), b('metro', '♪', { t: 'metro' }, s.metro)),
+    h('header', {}, h('strong', {}, s.name), h('span', { class: 'pos', data: { role: 'pos' } }), h('label', { class: 'tempo' }, tempo, ' BPM')),
+    h('nav', { class: 'transport' }, b('stop', '■', () => ({ t: 'stop' })), b('play', '▶', () => (st?.playing ? { t: 'stop' } : { t: 'play' })), b('rec', '●', () => ({ t: 'rec' })), b('metro', '♪', () => ({ t: 'metro' }))),
     grid, faders);
+}
+function update(s: RemoteState) {
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!, active = document.activeElement;
+  const press = (el: HTMLElement, on: boolean) => { el.classList.toggle('on', on); if (on) el.setAttribute('aria-pressed', 'true'); else el.removeAttribute('aria-pressed'); };
+  $('[data-role=pos]').textContent = s.pos;
+  const tempo = $<HTMLInputElement>('[data-role=tempo]'); if (tempo !== active && tempo.value !== String(s.bpm)) tempo.value = String(s.bpm);
+  const play = $('[data-act=play]'), lb = s.playing ? '❚❚' : '▶'; if (play.textContent !== lb) play.textContent = lb;
+  press(play, s.playing); press($('[data-act=rec]'), s.rec); press($('[data-act=metro]'), s.metro);
+  root.querySelectorAll<HTMLButtonElement>('.cell').forEach(el => {
+    const c = +el.dataset.c!, v = s.grid[c]?.[+el.dataset.r!] ?? 0, k = 'cell ' + cls[v];
+    if (el.className !== k) el.className = k;
+    el.disabled = !v && !s.grid[c]?.some(x => x === 3);
+  });
+  s.tracks.forEach((tr, i) => {
+    const f = $<HTMLInputElement>(`[data-vol="${i}"]`); if (f !== active && f.value !== String(tr.vol)) f.value = String(tr.vol);   // pas sous le doigt
+    const m = $(`[data-mute="${i}"]`); m.classList.toggle('on', tr.mute); m.setAttribute('aria-pressed', String(tr.mute));
+  });
 }
 document.title = t('rm.title') + ' · KH Music Pro';
 draw(); connect();

@@ -225,6 +225,12 @@ async function setRange(sel, v) {
 }
 
 /** Règle un curseur désigné par son libellé, dans la zone donnée. */
+/** Ouvre un menu du panneau s'il ne l'est pas déjà (un menu reste ouvert après un choix qui redessine l'écran). */
+async function openMenu(act) {
+  const sel = `details:has(> summary[data-act=${act}])`;
+  if (!(await page.$(sel + '[open]'))) await page.click(`[data-act=${act}]`);
+  await page.waitForSelector(sel + '[open]');
+}
 async function setSlider(scope, label, v) {
   await page.locator(scope).first().evaluate((root, [label, v]) => {
     const sl = [...root.querySelectorAll('.sl')].find(e => e.querySelector('.lb').textContent === label);
@@ -10329,11 +10335,11 @@ const onsets = () => S(() => window.qa.onsets(window.v28.solo(), 0.02, 0.025));
 test('GV01', 'Groove (V28)', 'Groove swing 66 % sur un clip de notes : la 2e double-croche est retardée à l’écoute, dosage à 50 %, notes inchangées', async () => {
   await v28([[60, 0, 0.5], [60, 1, 0.5], [60, 4, 0.5], [60, 5, 0.5]]);
   const o0 = await onsets(); near(o0[1] - o0[0], 0.125, 0.004, 'sans groove');
-  await page.click('[data-act=gmenu]'); await page.selectOption('.gmenu [data-role=groove]', 'sw66'); await sleep(120);
+  await openMenu('gmenu'); await page.selectOption('.gmenu [data-role=groove]', 'sw66'); await sleep(120);
   expect(JSON.stringify((await proj()).tracks[1].clips[0].groove) === '{"id":"sw66","amt":1}', 'groove enregistré dans le clip');
   const o1 = await onsets(); near(o1[1] - o1[0], 0.165, 0.005, 'avec swing 66 %, 2e note'); near(o1[2] - o1[0], 0.5, 0.004, 'le temps suivant reste à sa place');
   expect(JSON.stringify(await S(() => window.v28.notes())) === JSON.stringify([[60, 0, 0.5, 0.8], [60, 1, 0.5, 0.8], [60, 4, 0.5, 0.8], [60, 5, 0.5, 0.8]]), 'les notes ne bougent pas tant qu’on n’applique pas');
-  await page.click('[data-act=gmenu]'); await setSlider('.gmenu', 'Dosage', 0.5); await sleep(80);
+  await openMenu('gmenu'); await setSlider('.gmenu', 'Dosage', 0.5); await sleep(80);
   near((await proj()).tracks[1].clips[0].groove.amt, 0.5, 0.001, 'dosage enregistré');
   const o2 = await onsets(); near(o2[1] - o2[0], 0.145, 0.005, 'avec dosage 50 %');
   expect(/Swing ternaire/.test(await page.textContent('[data-act=gmenu]')), 'le bouton affiche le groove choisi');
@@ -10342,9 +10348,9 @@ test('GV01', 'Groove (V28)', 'Groove swing 66 % sur un clip de notes : la 2e dou
 });
 test('GV02', 'Groove (V28)', 'Appliquer pour de bon : les notes prennent la place du groove, le clip ne le suit plus, l’écoute est la même', async () => {
   await v28([[60, 0, 0.5], [60, 1, 0.5], [60, 4, 0.5], [60, 5, 0.5]]);
-  await page.click('[data-act=gmenu]'); await page.selectOption('.gmenu [data-role=groove]', 'sw66'); await sleep(100);
+  await openMenu('gmenu'); await page.selectOption('.gmenu [data-role=groove]', 'sw66'); await sleep(100);
   const before = await onsets();
-  await page.click('[data-act=gmenu]'); await page.click('.gmenu [data-act=gcommit]'); await sleep(100);
+  await openMenu('gmenu'); await page.click('.gmenu [data-act=gcommit]'); await sleep(100);
   const c = (await proj()).tracks[1].clips[0]; expect(!c.groove, 'le clip ne suit plus de groove');
   const n = await S(() => window.v28.notes()); near(n[1][1], 1.32, 0.001, 'note déplacée'); expect(n[1][3] < 0.8, 'note plus douce : ' + n[1][3]);
   const after = await onsets(); near(after[1] - after[0], before[1] - before[0], 0.003, 'même écoute');
@@ -10359,66 +10365,76 @@ test('GV03', 'Groove (V28)', 'Batterie : groove boom bap retarde les contretemps
     return hf(0.125, 0.148) / (hf(0.152, 0.175) + 1e-12);
   });
   expect((await ratio()) > 2, 'sans groove, le 2e coup est sur la double-croche');
-  await page.click('[data-act=gmenu]'); await page.selectOption('.gmenu [data-role=groove]', 'boombap'); await sleep(100);
+  await openMenu('gmenu'); await page.selectOption('.gmenu [data-role=groove]', 'boombap'); await sleep(100);
   const r = await ratio(); expect(r < 0.5, 'avec boom bap, le 2e coup est retardé (' + r.toFixed(2) + ')');
-  await page.click('[data-act=gmenu]'); expect(!(await page.$('.gmenu [data-act=gcommit]')), 'pas de bouton « Appliquer pour de bon » en batterie');
+  await openMenu('gmenu'); expect(!(await page.$('.gmenu [data-act=gcommit]')), 'pas de bouton « Appliquer pour de bon » en batterie');
   expect(await page.$('.gmenu [data-act=gextract]'), 'on peut tirer un groove d’une batterie');
 });
 test('GV04', 'Groove (V28)', 'Tirer le groove d’un jeu (notes ou son enregistré), le donner à un autre clip, le retrouver après rechargement, le supprimer', async () => {
   await v28([[60, 0, 0.5, 1], [60, 2.2, 0.5, 0.5], [60, 4, 0.5, 1], [60, 6.2, 0.5, 0.5], [60, 8, 0.5, 1], [60, 10.2, 0.5, 0.5]]);
-  await page.click('[data-act=gmenu]'); await page.click('.gmenu [data-act=gextract]'); await sleep(150);
+  await openMenu('gmenu'); await page.click('.gmenu [data-act=gextract]'); await sleep(150);
   let p = await proj(); expect(p.grooves?.length === 1 && /Groove de/.test(p.grooves[0].name), 'groove ajouté au projet : ' + JSON.stringify(p.grooves?.map(g => g.name)));
   near(p.grooves[0].pts[2].d, 0.2, 0.001, 'retard mesuré sur la 3e double-croche'); expect(p.grooves[0].pts[2].v < 1, 'accent plus doux mesuré');
   expect(p.tracks[1].clips[0].groove?.id === p.grooves[0].id, 'le clip suit le groove tiré');
   // Sur un autre clip (la batterie), il apparaît dans « Mes grooves ».
   await S(() => { const k = window.kh, t = k.S.project.tracks[0]; k.S.selTrack = t.id; k.S.selClip = t.clips[0].id; k.commit(); }); await page.waitForSelector('.dgrid');
-  await page.click('[data-act=gmenu]');
+  await openMenu('gmenu');
   const mine = await page.$$eval('.gmenu [data-role=groove] optgroup:last-of-type option', o => o.map(x => x.textContent)); expect(mine.length === 1 && /Groove de/.test(mine[0]), 'Mes grooves : ' + mine);
   await page.selectOption('.gmenu [data-role=groove]', p.grooves[0].id); await sleep(100);
   // Groove tiré d'un son enregistré (attaques en retard).
   await v27(); const gid = await S(() => { const k = window.kh; window.v27.hits('gvh', [0, 0.15, 0.25, 0.4, 0.5, 0.65], 1.2); const t = k.S.project.tracks[4]; t.clips = [{ id: 'gva', name: 'Prise', start: 0, len: 16, offset: 0, bufferId: 'gvh', gain: 1 }]; k.S.project.bpm = 120; k.S.selTrack = t.id; k.S.selClip = 'gva'; k.commit(); return k.v28.midi.extractGroove(); });
   p = await proj(); const g2 = p.grooves.find(g => g.id === gid); expect(g2, 'groove tiré du son'); near(g2.pts[1].d, 0.2, 0.06, 'retard mesuré dans le son (2e double-croche)'); near(g2.pts[0].d, 0, 0.06, 'temps à sa place');
   await S(() => window.kh.store.saveNow()); await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);
-  p = await proj(); expect(p.grooves?.length === 2 && p.tracks[0].clips[0].groove?.id === p.grooves[0].id, 'grooves et réglage retrouvés après rechargement');
+  p = await proj(); expect(p.grooves?.length === 2 && p.tracks[0].clips[0].groove?.id === p.grooves[0].id, 'grooves et réglage retrouvés après rechargement : ' + JSON.stringify([p.grooves?.map(g => g.id), p.tracks[0].clips[0]?.groove]));
   await S(() => { const k = window.kh, t = k.S.project.tracks[0]; k.S.selTrack = t.id; k.S.selClip = t.clips[0].id; k.S.tab = 'editor'; k.commit(); }); await tab('editor'); await page.waitForSelector('.dgrid');
-  await page.click('[data-act=gmenu]'); await page.click('.gmenu [data-act=gdelete]'); await sleep(100);
+  await openMenu('gmenu'); await page.click('.gmenu [data-act=gdelete]'); await sleep(100);
   p = await proj(); expect(p.grooves.length === 1 && !p.tracks[0].clips[0].groove && !p.tracks[1].clips[0].groove, 'groove supprimé partout');
 });
 
 test('MT01', 'Outils MIDI (V28)', 'Strum : un accord s’égrène vers le haut puis vers le bas, la fin reste, annulable', async () => {
   await v28([[60, 0, 8], [64, 0, 8], [67, 0, 8]]);
-  await page.click('[data-act=mtmenu]'); await setSlider('.mtmenu', 'Écart', 0.5); await page.click('.mtmenu [data-act=strumup]'); await sleep(80);
+  await openMenu('mtmenu'); await setSlider('.mtmenu', 'Écart', 0.5); await page.click('.mtmenu [data-act=strumup]'); await sleep(80);
   expect(JSON.stringify(await S(() => window.v28.notes())) === JSON.stringify([[60, 0, 8, 0.8], [64, 0.5, 7.5, 0.8], [67, 1, 7, 0.8]]), 'vers le haut : ' + JSON.stringify(await S(() => window.v28.notes())));
   expect(!(await page.$('.mtmenu[open]')), 'le menu se ferme après l’outil');
   await page.keyboard.press('Control+z');
-  await page.click('[data-act=mtmenu]'); await page.click('.mtmenu [data-act=strumdown]'); await sleep(80);
+  await openMenu('mtmenu'); await page.click('.mtmenu [data-act=strumdown]'); await sleep(80);
   const n = await S(() => window.v28.notes()); expect(n[0][0] === 67 && n[0][1] === 0 && n[2][0] === 60 && n[2][1] === 1, 'vers le bas (la note haute d’abord) : ' + JSON.stringify(n));
   expect(/égrenés/.test(await page.textContent('#toast')), 'message');
 });
 test('MT02', 'Outils MIDI (V28)', 'Rythme euclidien 3 sur 8 en croches sur un accord tenu : tresillo (0, 6, 12), à l’écoute aussi', async () => {
   await v28([[60, 0, 16], [64, 0, 16]]);
-  await page.click('[data-act=mtmenu]');
+  await openMenu('mtmenu');
   await page.selectOption('.mtmenu [data-role=mtk]', '3'); await page.selectOption('.mtmenu [data-role=mtn]', '8'); await page.selectOption('.mtmenu [data-role=mtdiv]', '2');
   await page.click('.mtmenu [data-act=rhythm]'); await sleep(80);
   const n = await S(() => window.v28.notes()); expect(JSON.stringify([...new Set(n.map(x => x[1]))]) === '[0,6,12]' && n.length === 6, 'tresillo : ' + JSON.stringify(n));
   const o = await onsets(); expect(o.length === 3, 'trois coups entendus : ' + o.map(x => x.toFixed(3))); near(o[1] - o[0], 0.75, 0.005, '2e coup');
-  await page.click('[data-act=mtmenu]'); await page.selectOption('.mtmenu [data-role=mtrot]', '1'); await page.click('.mtmenu [data-act=rhythm]'); await sleep(80);
+  await openMenu('mtmenu'); await page.selectOption('.mtmenu [data-role=mtrot]', '1'); await page.click('.mtmenu [data-act=rhythm]'); await sleep(80);
   expect(/sur 8/.test(await page.textContent('#toast')), 'message du rythme');
 });
 test('MT03', 'Outils MIDI (V28)', 'Variation : quelques notes changent dans la gamme, la 1re de la mesure reste, chaque clic donne une autre version', async () => {
   await S(() => { const p = window.kh.S.project; p.key = 0; p.scale = 'major'; });
   const mel = [[60, 0], [62, 2], [64, 4], [65, 6], [67, 8], [69, 10], [71, 12], [72, 14]];
   await v28(mel);
-  await page.click('[data-act=mtmenu]'); await setSlider('.mtmenu', 'Intensité', 1); await page.click('.mtmenu [data-act=vary]'); await sleep(80);
+  await openMenu('mtmenu'); await setSlider('.mtmenu', 'Intensité', 1); await page.click('.mtmenu [data-act=vary]'); await sleep(80);
   const a = await S(() => window.v28.notes()); expect(a[0][0] === 60, '1re note gardée');
   expect(a.some((n, i) => n[0] !== mel[i][0] || n[3] !== 0.8), 'quelque chose a changé');
   expect(a.every(n => [0, 2, 4, 5, 7, 9, 11].includes(n[0] % 12)), 'tout reste dans la gamme : ' + a.map(n => n[0]));
-  await page.keyboard.press('Control+z'); await page.click('[data-act=mtmenu]'); await page.click('.mtmenu [data-act=vary]'); await sleep(80);
+  await page.keyboard.press('Control+z'); await openMenu('mtmenu'); await page.click('.mtmenu [data-act=vary]'); await sleep(80);
   const b = await S(() => window.v28.notes()); expect(JSON.stringify(a) !== JSON.stringify(b), 'une autre version au clic suivant');
+});
+test('MT05', 'Outils MIDI (V28)', 'Un menu ouvert (Outils MIDI, Groove) reste ouvert quand l’écran se redessine tout seul ; un outil lancé le referme', async () => {
+  await v28([[60, 0], [64, 4]]);
+  await openMenu('mtmenu'); await page.waitForSelector('.mtmenu[open]');
+  await S(() => { window.kh.emit(); }); await sleep(150);
+  expect(!!(await page.$('.mtmenu[open]')), 'Outils MIDI refermé par un redessin');
+  expect(await page.isVisible('.mtmenu [data-act=vary]'), 'outil visible');
+  await page.click('.mtmenu [data-act=strumup]'); await sleep(120); expect(!(await page.$('.mtmenu[open]')), 'refermé après l’outil');
+  await openMenu('gmenu'); await page.waitForSelector('.gmenu[open]'); await S(() => { window.kh.emit(); }); await sleep(150);
+  expect(!!(await page.$('.gmenu[open]')), 'Groove refermé par un redessin'); await page.keyboard.press('Escape');
 });
 test('MT04', 'Outils MIDI (V28)', 'Hasard : force et placement bougent sans sortir du clip ; hauteur à 0 = mêmes notes ; annulable', async () => {
   await v28(Array.from({ length: 8 }, (_, i) => [60 + (i % 2) * 7, i * 2, 1]));
-  await page.click('[data-act=mtmenu]'); await setSlider('.mtmenu', 'Hauteur', 0); await setSlider('.mtmenu', 'Force', 1); await setSlider('.mtmenu', 'Placement', 1);
+  await openMenu('mtmenu'); await setSlider('.mtmenu', 'Hauteur', 0); await setSlider('.mtmenu', 'Force', 1); await setSlider('.mtmenu', 'Placement', 1);
   await page.click('.mtmenu [data-act=randomize]'); await sleep(80);
   const n = await S(() => window.v28.notes());
   expect(n.every(x => x[0] === 60 || x[0] === 67), 'hauteurs inchangées'); expect(new Set(n.map(x => x[3])).size > 2, 'forces variées');
@@ -10753,7 +10769,11 @@ test('RC01', 'Télécommande (V29)', 'Télécommande dans une autre fenêtre : �
     expect((await rp.textContent('header')).includes(await S(() => window.kh.S.project.name)), 'nom du projet');
     { const nv = await rp.$$eval('[data-vol]', e => e.length), nt = await S(() => window.kh.S.project.tracks.length); expect(nv === Math.min(16, nt), `un curseur par piste (16 au plus) : ${nv} pour ${nt}`); }
     await rp.click('[data-act=play]'); await sleep(300); expect(await S(() => window.kh.engine.playing), 'lecture lancée');
-    await rp.waitForSelector('[data-act=play][aria-pressed=true]'); 
+    await rp.waitForSelector('[data-act=play][aria-pressed=true]');
+    // Pendant la lecture l'état arrive 5 fois par seconde : les boutons restent les mêmes (sinon un appui du doigt à cheval sur deux dessins se perd).
+    await sleep(400); await rp.evaluate(() => { window.__m = document.querySelector('[data-mute="0"]'); window.__p0 = document.querySelector('[data-role=pos]').textContent; }); await sleep(900);
+    expect(await rp.evaluate(() => window.__m === document.querySelector('[data-mute="0"]') && window.__m.isConnected), 'boutons remplacés pendant la lecture');
+    expect(await rp.evaluate(() => window.__p0 !== document.querySelector('[data-role=pos]').textContent), 'la position avance sur la télécommande');
     await rp.click('[data-act=stop]'); await sleep(200); expect(!(await S(() => window.kh.engine.playing)), 'arrêt');
     await rp.click('[data-scene="0"]'); await sleep(300); expect(await S(() => window.kh.engine.mode === 'live'), 'scène lancée (vue Live)');
     await rp.waitForSelector('.cell.queued, .cell.playing', { timeout: 3000 });
@@ -11020,7 +11040,11 @@ test('V30L', 'Mises à jour (V30)', 'Trois langues et au doigt : « Alléger le 
     if (only && !only.split(',').some(x => c.id.startsWith(x))) continue;
     const t0 = Date.now(), e0 = errors.length; let err = '';
     try { await reset(); await c.fn(); await page.evaluate(() => { window.kh.engine.stop(); }); await sleep(450); }
-    catch (e) { err = String(e.message || e).split('\n')[0]; if (process.env.KH_STACK) console.log(String(e.stack).split('\n').filter(l => l.includes('run.cjs')).slice(0, 3).join(' / ')); }
+    catch (e) {
+      const lines = String(e.message || e).split('\n'); err = lines[0];
+      // Délai dépassé : dire quoi et où (élément attendu, ce qui le gênait, ligne du cas), pour comprendre un échec de GitHub sans le rejouer.
+      if (/Timeout/.test(err)) err += ' [' + [lines.find(l => /waiting for|locator\(/.test(l)), ...lines.filter(l => /intercepts pointer|not visible|not stable|outside of the viewport|detached/.test(l)).slice(-1), (String(e.stack).split('\n').find(l => l.includes('run.cjs')) || '').replace(/.*run\.cjs:/, 'ligne ')].filter(Boolean).map(l => l.trim()).join(' ; ').slice(0, 400) + ']';
+      if (process.env.KH_STACK) console.log(String(e.stack).split('\n').filter(l => l.includes('run.cjs')).slice(0, 3).join(' / ')); }
     const errs = errors.slice(e0).filter(e => !(ignoreErr && ignoreErr.test(e))); ignoreErr = null;
     if (!err && errs.length) err = 'erreur console : ' + errs[0];
     else if (err && errs.length) err += ' (console : ' + errs.slice(0, 3).join(' | ').slice(0, 400) + ')';   // pour comprendre un échec de GitHub sans le rejouer

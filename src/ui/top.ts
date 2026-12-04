@@ -59,8 +59,18 @@ function wireMenus() {
     // Menu ⋯ d'une piste : liste posée à côté du bouton, au-dessus de la zone des pistes (qui défile et la couperait).
     if (d.open && d.classList?.contains('tmenu')) {
       const list = d.querySelector<HTMLElement>(':scope > .menu-list')!, r = d.querySelector('summary')!.getBoundingClientRect();
-      list.style.left = Math.round(Math.min(r.left, innerWidth - list.offsetWidth - 8)) + 'px';
-      list.style.top = Math.round(r.bottom + 4 + list.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 4 - list.offsetHeight) : r.bottom + 4) + 'px';
+      // Du côté où il y a le plus de place, sans jamais couvrir son bouton ni sortir de l'écran : une longue liste
+      // (Outils MIDI) défile à l'intérieur.
+      list.style.maxHeight = ''; list.style.overflowY = 'auto';
+      const below = innerHeight - r.bottom - 12, above = r.top - 12, need = list.offsetHeight, down = need <= below || below >= above;
+      list.style.maxHeight = Math.max(120, down ? below : above) + 'px';
+      const left = Math.round(Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8)));
+      const top = Math.round(down ? r.bottom + 4 : Math.max(8, r.top - 4 - list.offsetHeight));
+      list.style.left = left + 'px'; list.style.top = top + 'px';
+      // Dans le panneau du bas (fond flouté), « fixed » se compte depuis le panneau et non depuis l'écran : on corrige l'écart mesuré.
+      const got = list.getBoundingClientRect(), dx = Math.round(got.left) - left, dy = Math.round(got.top) - top;
+      if (dx) list.style.left = (left - dx) + 'px';
+      if (dy) list.style.top = (top - dy) + 'px';
       return;
     }
     if (!d.open || !d.matches?.('details.menu, details.more') || matchMedia('(min-width: 761px)').matches) return;
