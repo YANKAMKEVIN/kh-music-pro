@@ -354,7 +354,8 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 14px; }
 .vbar { position: absolute; bottom: 0; width: 7px; border-radius: 3px 3px 0 0; background: var(--grad); pointer-events: none; }
 .strip.master { width: 300px; }
 .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
-.ebar .tools .fld select { max-width: 150px; }
+.ebar .tools .fld select { max-width: 120px; }
+.ebar .tools .fld:first-child select { max-width: 92px; }   /* V28 : grille (1/16…), place pour Outils MIDI, Groove, Mémoriser sur une ligne */
 .synth .pill { height: 30px; }
 .menu-list { min-width: 300px; }
 .menu-list button { white-space: nowrap; }
