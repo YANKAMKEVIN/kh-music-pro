@@ -89,6 +89,19 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const help = $<HTMLDialogElement>('help');
 
 function renderPanel() {
+  // Un menu ouvert dans le panneau (Outils MIDI, Groove, quantification…) reste ouvert quand l'écran se redessine
+  // pour une autre raison (sauvegarde, analyse qui se termine) : il ne doit pas se refermer sous le doigt.
+  const old = $('panel').querySelector<HTMLDetailsElement>('details.tmenu[open]'), act = old?.querySelector<HTMLElement>(':scope > summary')?.dataset.act;
+  const ol = old?.querySelector<HTMLElement>(':scope > .menu-list'), pos = ol ? { left: ol.style.left, top: ol.style.top, y: old!.dataset.y, sc: ol.scrollTop } : null;
+  renderPanelNow();
+  if (!act || !pos) return;
+  const d = $('panel').querySelector<HTMLElement>(`details.tmenu > summary[data-act="${act}"]`)?.parentElement as HTMLDetailsElement | null;
+  if (!d) return;
+  const l = d.querySelector<HTMLElement>(':scope > .menu-list')!;
+  d.classList.add('kept'); l.style.left = pos.left; l.style.top = pos.top; if (pos.y !== undefined) d.dataset.y = pos.y;
+  d.open = true; l.scrollTop = pos.sc;
+}
+function renderPanelNow() {
   $('panel').replaceChildren(S.tab === 'editor' ? renderEditor() : S.tab === 'mixer' ? renderMixer() : renderLive());
   document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => {
     const on = b.dataset.tab === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
