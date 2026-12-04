@@ -237,9 +237,10 @@ process(i,o){const a=i[0],out=o[0],N=out[0].length;for(let k=0;k<N;k++){if(this.
       return { in: input, out, set: (i, _p, set) => { set(f.frequency, i.p.freq); set(f.gain, i.p.gain); set(f.Q, i.p.q); } };
     }
     if (type === 'gain') { input.connect(out); return { in: input, out, set: (i, _p, set) => { set(out.gain, Math.pow(10, i.p.gain / 20)); } }; }
-    const pro = buildProFx(c, type, input, out, { live: this.live, ready: () => this.proReady, need: () => this.needPro() });
+    const env = { live: this.live, ready: () => this.proReady, need: () => this.needPro() };
+    const pro = buildProFx(c, type, input, out, env);
     if (pro) return { ...pro, set: (i, _p, set, auto) => pro.set(i, set, auto) };
-    const studio = buildStudioFx(c, type, input, out);
+    const studio = buildStudioFx(c, type, input, out, env);
     if (studio) return studio;
     const strip = this.buildStripFx(type, input, out);
     if (strip) return strip;

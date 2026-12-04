@@ -7,7 +7,7 @@ import { engine } from '../audio/engine';
 import { autoKeysOf } from '../audio/graph';
 import { t } from '../i18n';
 import { S, commit } from '../store';
-import { FX, Insert, MASTER_ID, PRO_TYPES, STRIP_FX, STUDIO_TYPES, Track, allStrips, isStripFx, isVirtualStrip, masterStrip, stripById } from '../types';
+import { FX, Insert, MASTER_ID, PRO_TYPES, STRIP_FX, STUDIO_TYPES, VOICE_FX, Track, allStrips, isStripFx, isVirtualStrip, masterStrip, stripById } from '../types';
 import { rackBody } from './rack-racks';
 import { modsPanel } from './mods';
 import { h, slider, toast } from './dom';
@@ -202,7 +202,9 @@ function render() {
     // Effets de studio (V21) : égaliseur 8 bandes, compresseurs, porte, limiteur, utilitaire.
     h('optgroup', { label: t('fx.proGroup'), data: { role: 'profx' } }, ...PRO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
     // Couleurs et espaces (V22) : saturation et amplis, réverbération à convolution, échos à bande et ping-pong, ensemble, flanger.
-    h('optgroup', { label: t('fx.studioGroup'), data: { role: 'studiofx' } }, ...STUDIO_TYPES.map(k => h('option', { value: k }, t('fxn.' + k)))),
+    h('optgroup', { label: t('fx.studioGroup'), data: { role: 'studiofx' } }, ...STUDIO_TYPES.filter(k => !VOICE_FX.includes(k)).map(k => h('option', { value: k }, t('fxn.' + k)))),
+    // Voix (V27) : vocodeur, transformateur de voix, dé-esseur.
+    h('optgroup', { label: t('fx.voiceGroup'), data: { role: 'voicefx' } }, ...VOICE_FX.map(k => h('option', { value: k }, t('fxn.' + k)))),
     // Étages de tranche : un de chaque au plus (ceux déjà présents sont grisés).
     h('optgroup', { label: t('fx.stripGroup'), data: { role: 'stripfx' } }, ...STRIP_FX.map(k => h('option', { value: k, disabled: tr.inserts.some(i => i.type === k) }, t('fxn.' + k)))),
     // Racks (V24) : chaînes en parallèle et macros ; pas de rack dans la chaîne d'un rack.

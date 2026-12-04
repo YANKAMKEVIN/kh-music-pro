@@ -45,6 +45,14 @@ function cleanClip(c: unknown): boolean {
   if (!finite(c.offset)) c.offset = 0;
   if (c.notes !== undefined) c.notes = Array.isArray(c.notes) ? c.notes.filter(n => isObj(n) && finite(n.p) && finite(n.s) && finite(n.l) && finite(n.v)) : [];
   if (c.drums !== undefined && !(Array.isArray(c.drums) && c.drums.every(Array.isArray))) delete c.drums;
+  // V27 : algorithme connu, repères et enveloppe lisibles (triés), notes de voix complètes ; sinon oubliés.
+  if (c.algo !== undefined && !['beats', 'tonal', 'complex'].includes(c.algo as string)) delete c.algo;
+  if (c.marks !== undefined) { c.marks = Array.isArray(c.marks) ? (c.marks as unknown[]).filter(m => isObj(m) && finite(m.t) && finite(m.b) && m.t >= 0 && m.b >= 0).sort((a, b) => (a as Raw).t as number - ((b as Raw).t as number)) : []; if (!(c.marks as unknown[]).length) delete c.marks; }
+  if (c.env !== undefined) { c.env = Array.isArray(c.env) ? (c.env as unknown[]).filter(m => isObj(m) && finite(m.s) && finite(m.v)).map(m => ({ s: (m as Raw).s as number, v: Math.max(0, Math.min(1, (m as Raw).v as number)) })).sort((a, b) => a.s - b.s) : []; if (!(c.env as unknown[]).length) delete c.env; }
+  if (c.flex !== undefined) {
+    const f = c.flex, ok = isObj(f) && typeof f.src === 'string' && Array.isArray(f.notes) && (f.notes as unknown[]).every(n => isObj(n) && ['t0', 't1', 'p', 'shift', 'vib', 'len'].every(k => finite(n[k])));
+    if (!ok) delete c.flex;
+  }
   return true;
 }
 

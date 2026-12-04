@@ -77,7 +77,7 @@ export function renderGroups(p: Project, cores = navigator.hardwareConcurrency |
   return bins.map(b => { const roots = new Set(b.tracks.map(t => root(t.id))); return { ...p, mstrip: undefined, tracks: b.tracks, buses: p.buses.filter(x => roots.has(root('bus:' + x.id))) }; });   // la chaîne du général s'applique une fois, à la somme
 }
 /** Le projet a-t-il une porte ou un limiteur (V21) ? Leurs processeurs se chargent avant le rendu. */
-export const needsPro = (p: Project) => allStrips(p).some(t => (t.inserts ?? []).some(i => i.on && (i.type === 'gate' || i.type === 'limiter')));
+export const needsPro = (p: Project) => allStrips(p).some(t => (t.inserts ?? []).some(i => i.on && (i.type === 'gate' || i.type === 'limiter' || i.type === 'voice' || i.type === 'deess')));
 /** Rendu parallèle des gros projets (désactivable pour la QA et les comparaisons). */
 export const renderOpts = { parallel: true };
 /** Plage d'un export (V19) : du pas `from` au pas `to`, queue de son de 2,5 s après la fin ou non, fréquence d'échantillonnage.

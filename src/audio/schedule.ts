@@ -1,32 +1,26 @@
 /** Séquenceur : clips audio étirés au tempo, comping et fondus enchaînés, programmation des pas (lecture et Live). */
-import { COMP_XFADE, bpmAt, clipOn, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
-import { stretchBuffer } from './stretch';
+import { COMP_XFADE, bpmAt, clipEnvAt, clipOn, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
+import { markKey, markedBuffer, warpCacheSize, warpedBy } from './warp';
 import { hitPad, playNote } from './voices';
 import type { Buffers, Mix, TrackNodes } from './graph';
 
 // ---------- Clips audio qui suivent le tempo (V17) ----------
-// Pour chaque tempo rencontré, le son du clip est étiré sans changer de hauteur (WSOLA, stretch.ts) dans le rapport
-// tempo d'origine / tempo joué. Les versions étirées sont gardées en mémoire (les plus anciennes sont oubliées au-delà de 24).
-const warpCache = new Map<string, AudioBuffer>();
-export function warped(buf: AudioBuffer, id: string, ratio: number): AudioBuffer {
-  if (Math.abs(ratio - 1) < 1e-4) return buf;
-  const key = `${id}|${ratio.toFixed(5)}|${buf.length}`;
-  let b = warpCache.get(key);
-  if (!b) {
-    b = stretchBuffer(buf, ratio, 0); warpCache.set(key, b);
-    if (warpCache.size > 24) warpCache.delete(warpCache.keys().next().value!);
-  }
-  return b;
+// Pour chaque tempo rencontré, le son du clip est étiré sans changer de hauteur (stretch.ts, algorithme du clip depuis la V27)
+// dans le rapport tempo d'origine / tempo joué, après avoir été recalé sur ses repères de warp (V27, warp.ts).
+/** Son lu pour un clip qui suit le tempo, au tempo `bpm`. */
+export function warped(buf: AudioBuffer, id: string, c: Clip, bpm: number): AudioBuffer {
+  const src = markedBuffer(buf, id, c);
+  return warpedBy(src, id + '|' + markKey(c), c.srcBpm! / bpm, c.algo);
 }
 /** Prépare d'avance les versions étirées dont le morceau aura besoin (évite un calcul au moment de jouer). */
 export function warmWarp(p: Project, buffers: Buffers) {
   const bpms = new Set([p.bpm, ...(p.tempos ?? []).map(m => m.bpm)]);
   for (const tr of p.tracks) if (tr.type === 'audio') for (const c of tr.clips) {
     const buf = c.warp && c.srcBpm && c.bufferId ? buffers.get(c.bufferId) : undefined;
-    if (buf) for (const b of bpms) warped(buf, c.bufferId!, c.srcBpm! / b);
+    if (buf) for (const b of bpms) warped(buf, c.bufferId!, c, b);
   }
 }
-export const warpCacheSize = () => warpCache.size;
+export { warpCacheSize };
 
 // ---------- Comping et fondus enchaînés (V19) ----------
 /** Morceau de clip audio tel qu'il est joué : une portion de comping, ou le clip entier. `xIn` / `xOut` : fondus enchaînés en secondes. */
@@ -47,7 +41,7 @@ export function audioPieces(p: Project, tr: Track): Piece[] {
       const a = seg.s, b = i + 1 < c.comp!.length ? c.comp![i + 1].s : c.len;
       if (b <= a) return;
       const into = warp ? a * 15 / c.srcBpm! : timeOf(p, c.start + a) - timeOf(p, c.start);
-      out.push({ ...c, id: c.id + '#' + i, start: c.start + a, len: b - a, offset: (c.takes![seg.take] ?? c.offset) + into, fadeIn: a === 0 ? c.fadeIn : 0, fadeOut: b === c.len ? c.fadeOut : 0, xfade: a === 0 ? c.xfade : undefined, xIn: a > 0 ? COMP_XFADE : undefined });
+      out.push({ ...c, id: c.id + '#' + i, start: c.start + a, len: b - a, offset: (c.takes![seg.take] ?? c.offset) + into, fadeIn: a === 0 ? c.fadeIn : 0, fadeOut: b === c.len ? c.fadeOut : 0, env: c.env?.map(x => ({ s: x.s - a, v: x.v })), xfade: a === 0 ? c.xfade : undefined, xIn: a > 0 ? COMP_XFADE : undefined });
     });
   }
   for (const b of out) {
@@ -100,8 +94,14 @@ function fireClip(mix: Mix, p: Project, buffers: Buffers, tr: Track, n: TrackNod
     const endBpm = warp ? (abs === undefined ? p.bpm : bpmAt(p, abs + remain - 1e-6)) : 0;
     const left = warp ? (buf.duration - (c.offset + endRel * 15 / c.srcBpm!)) * c.srcBpm! / endBpm : buf.duration - off - remainSec;
     let out: AudioNode = g, extra = 0;
+    // Enveloppe de volume du clip (V27) : un gain de plus, qui suit les points de l'enveloppe pendant la portion jouée.
+    if (c.env?.length) {
+      const eg = mix.ctx.createGain(); g.connect(eg); out = eg;
+      eg.gain.setValueAtTime(clipEnvAt(c.env, rel), t);
+      for (const pt of c.env) if (pt.s > rel && pt.s < endRel) eg.gain.linearRampToValueAtTime(pt.v, t + (pt.s - rel) * dur);
+    }
     if ((pc.xIn && elapsedSec < pc.xIn) || (pc.xOut && reachesEnd)) {
-      const xg = mix.ctx.createGain(); g.connect(xg); out = xg;
+      const xg = mix.ctx.createGain(); out.connect(xg); out = xg;
       let busyUntil = t;
       if (pc.xIn && elapsedSec < pc.xIn) { const d = pc.xIn - elapsedSec; xg.gain.setValueCurveAtTime(eqPower(true, elapsedSec / pc.xIn), t, d); busyUntil = t + d; }
       if (pc.xOut && reachesEnd) {
@@ -127,7 +127,7 @@ function fireClip(mix: Mix, p: Project, buffers: Buffers, tr: Track, n: TrackNod
     const X = 0.005;
     let tt = t;
     segs.forEach(([r0, r1, B], i) => {
-      const ratio = c.srcBpm! / B, sb = warped(buf, c.bufferId!, ratio), so = c.offset + r0 * 15 / c.srcBpm!, d = (r1 - r0) * 15 / B;
+      const ratio = c.srcBpm! / B, sb = warped(buf, c.bufferId!, c, B), so = c.offset + r0 * 15 / c.srcBpm!, d = (r1 - r0) * 15 / B;
       if (so < buf.duration) {
         const first = i === 0, last = i === segs.length - 1, s2 = first ? src : mix.reg(mix.ctx.createBufferSource()), sg = mix.ctx.createGain();
         s2.buffer = sb;

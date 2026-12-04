@@ -51,8 +51,8 @@ describe('réponses impulsionnelles intégrées', () => {
 });
 
 describe('définitions des effets V22', () => {
-  it('six effets, réglages valides, listes et interrupteurs non automatisables', () => {
-    expect(STUDIO_TYPES).toEqual(['amp', 'convo', 'tape', 'pingpong', 'ensemble', 'flanger']);
+  it('six effets (et les trois effets de voix de la V27), réglages valides, listes et interrupteurs non automatisables', () => {
+    expect(STUDIO_TYPES).toEqual(['amp', 'convo', 'tape', 'pingpong', 'ensemble', 'flanger', 'vocoder', 'voice', 'deess']);
     for (const ty of STUDIO_TYPES) {
       expect(FX[ty]).toBe(STUDIO_FX[ty]);
       const ins = newInsert(ty);
@@ -61,6 +61,7 @@ describe('définitions des effets V22', () => {
     expect(fxAutomatable('amp', 'model')).toBe(false); expect(fxAutomatable('amp', 'cab')).toBe(false); expect(isStudioSwitch('convo', 'ir')).toBe(true);
     expect(fxAutomatable('amp', 'drive')).toBe(true); expect(fxAutomatable('convo', 'decay')).toBe(false); expect(fxAutomatable('convo', 'mix')).toBe(true);
     expect(fxAutomatable('flanger', 'rate')).toBe(true);
+    expect(fxAutomatable('vocoder', 'chord')).toBe(false); expect(fxAutomatable('deess', 'listen')).toBe(false); expect(fxAutomatable('voice', 'pitch')).toBe(true);
   });
 });
 

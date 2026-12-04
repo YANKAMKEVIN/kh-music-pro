@@ -133,7 +133,7 @@ function fromRaw(r: RawBuf): AudioBuffer {
 export function usedBuffers(p: Project): Set<string> {
   const used = new Set<string>();
   for (const t of p.tracks) {
-    for (const c of [...t.clips, ...(t.slots ?? [])]) if (c?.bufferId) used.add(c.bufferId);
+    for (const c of [...t.clips, ...(t.slots ?? [])]) { if (c?.bufferId) used.add(c.bufferId); if (c?.flex) used.add(c.flex.src); }   // V27 : le son d'origine d'une voix retouchée
     for (const pad of t.pads ?? []) if (pad) used.add(pad.bufferId);
     if (t.synth?.bufferId) used.add(t.synth.bufferId);
   }

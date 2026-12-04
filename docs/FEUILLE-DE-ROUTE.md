@@ -80,14 +80,14 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Pianiste virtuel qui suit les accords (V26 : 5 styles, conduite des voix)
 - [x] Variations régénérables, parties modifiables dans le piano roll (V26 : « Autre version », clips ordinaires d'une phrase)
 
-## V27 · Voix et audio fin — L — à faire
+## V27 · Voix et audio fin — L — livrée (0.27.0, 03/12/2026)
 
-- [ ] Notes d'une voix enregistrée affichées et éditables (hauteur, durée, vibrato), type Flex Pitch
-- [ ] Marqueurs de warp à la main, transitoires visibles
-- [ ] Choix de l'algorithme d'étirement (batterie, tonal, complexe)
-- [ ] Consolider une sélection en audio
-- [ ] Enveloppes de clip
-- [ ] Vocoder, transformateur de voix, dé-esseur
+- [x] Notes d'une voix enregistrée affichées et éditables (hauteur, durée, vibrato), type Flex Pitch (V27 : onglet « Notes de la voix », glisser par demi-ton, recaler la justesse, son d'origine gardé)
+- [x] Marqueurs de warp à la main, transitoires visibles (V27 : onglet « Warp », repères glissés ou au clavier, « Caler les attaques »)
+- [x] Choix de l'algorithme d'étirement (batterie, tonal, complexe) (V27 : par clip)
+- [x] Consolider une sélection en audio (V27 : clips audio d'une piste, ou instrument vers une nouvelle piste audio)
+- [x] Enveloppes de clip (V27 : volume, onglet « Enveloppe »)
+- [x] Vocoder, transformateur de voix, dé-esseur (V27 : menu « Voix » des effets)
 
 ## V28 · MIDI créatif — M — à faire
 

@@ -1,4 +1,4 @@
-import { deleteClip, duplicateClip, humanizeNotes, legatoNotes, quantizeNotes, setLoopToClip, splitClip, transposeClip } from '../actions';
+import { consolidate, deleteClip, duplicateClip, humanizeNotes, legatoNotes, quantizeNotes, setLoopToClip, splitClip, transposeClip } from '../actions';
 import { engine } from '../audio/engine';
 import { auName } from '../audio/au';
 import { noteOf } from '../audio/pitch';
@@ -46,7 +46,7 @@ export function clipTools(c: Clip) {
   const name = h('input', { class: 'cname-in', value: c.name, 'aria-label': t('clip.name'), spellcheck: false });
   name.onchange = () => { c.name = name.value.trim() || c.name; commit(); };
   const b = (key: string, ico: string | Node, fn: () => void, cls = '') => h('button', { class: cls, title: t('tip.' + key), data: { act: key }, onclick: fn }, ico, ' ' + t('act.' + key));
-  return h('div', { class: 'tools' }, name, b('dup', '⧉', duplicateClip), b('split', '✂', splitClip), b('loop', '⟲', setLoopToClip), b('del', icon('trash', 15), deleteClip, 'danger'));
+  return h('div', { class: 'tools' }, name, b('dup', '⧉', duplicateClip), b('split', '✂', splitClip), b('loop', '⟲', setLoopToClip), b('consolidate', '▣', () => { void consolidate(); }), b('del', icon('trash', 15), deleteClip, 'danger'));
 }
 // ---------- Sélection de notes ----------
 let selNotes = new Set<Note>(), selOwner = '', clipboard: Note[] = [];

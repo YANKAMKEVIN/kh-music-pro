@@ -3,7 +3,7 @@ import { playGranular, playOrgan, playPhysical, playTine, playWavetable } from '
 import { KITS, type SynthParams, type Track } from '../types';
 import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
-import { warped } from './schedule';
+import { warpedBy } from './warp';
 
 // ---------- Boîte à rythmes (16 sons synthétisés, modulés par le kit) ----------
 
@@ -228,7 +228,7 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
     const z = samplerPlay(p, buf0, midi, mix.bpm);
     if (!z) return;
     const s = mix.reg(c.createBufferSource()); s.playbackRate.value = z.rate;
-    const src0 = z.warp !== 1 ? warped(buf0, p.bufferId!, z.warp) : buf0;
+    const src0 = z.warp !== 1 ? warpedBy(buf0, p.bufferId!, z.warp) : buf0;
     s.buffer = p.smpRev ? reversed(src0) : src0;
     const d = s.buffer.duration;
     startOff = z.a * d; playLen = (z.b - z.a) * d;
