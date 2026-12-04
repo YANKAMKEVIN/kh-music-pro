@@ -5705,14 +5705,14 @@ test('UX13b', 'Interface', 'Icônes dessinées (suite) : pads, quantification, e
 test('UX14a', 'Démarrage', 'Écran d’attente : le logo est dans la page avant le script, puis disparaît ; icônes PNG 192 et 512, version maskable et icône iPhone', async () => {
   const html = await (await page.request.get(BASE)).text();
   expect(/<div id="boot"[^>]*>[\s\S]*?<span><img[^>]+src="\/icon-192.png"[^>]*><\/span>[\s\S]*?<\/div>/.test(html) && html.indexOf('id="boot"') < html.indexOf('/src/main.ts'), 'le logo d’attente doit être dans la page, avant le script');
-  expect(/#boot span \{[^}]*bootbeat/.test(html) && /prefers-reduced-motion: reduce\) \{ #boot span \{ animation: none/.test(html), 'battement du logo, coupé si le système demande moins d’animations');
+  expect(/#boot span \{[^}]*bootbeat/.test(html) && /prefers-reduced-motion: reduce\) \{[^@]*#boot span[^{]*\{ animation: none/.test(html), 'battement du logo, coupé si le système demande moins d’animations');
   expect(!(await page.$('#boot')), 'l’écran d’attente reste affiché après le démarrage');
   // Sans script (page bloquée avant son exécution), le logo est bien ce qu'on voit.
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
   try {
     const pg = await c.newPage(); await pg.goto(BASE);
     const b = await pg.$eval('#boot span', e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { w: r.width, cx: r.left + r.width / 2, cy: r.top + r.height / 2, bg: cs.backgroundColor, loaded: e.querySelector('img')?.naturalWidth }; });
-    expect(b.loaded === 192 && b.w >= 60 && Math.abs(b.cx - 195) < 12 && Math.abs(b.cy - 422) < 12 && b.bg === 'rgb(22, 5, 31)', 'logo d’attente : ' + JSON.stringify(b));
+    expect(b.loaded === 192 && b.w >= 60 && Math.abs(b.cx - 195) < 12 && Math.abs(b.cy - 422) < 40 && b.bg === 'rgb(22, 5, 31)', 'logo d’attente : ' + JSON.stringify(b));
   } finally { await c.close(); }
   const man = await (await page.request.get(new URL('manifest.webmanifest', BASE).href)).json(), sizes = {};
   for (const ic of man.icons.filter(i => i.type === 'image/png')) {
@@ -11208,18 +11208,18 @@ test('V31L', 'Partition (V31)', 'Trois langues et au doigt : signatures, partiti
 
 // ——— V32 : écran d'ouverture animé ———
 const splashCtx = (opts = {}) => browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'fr-FR', splash: true, ...opts });
-test('OV01', 'Écran d’ouverture (V32)', 'Première ouverture : onde, logo et nom s’animent environ 2 s, puis fondu ; l’accueil n’apparaît qu’après, jamais par-dessus', async () => {
+test('OV01', 'Écran d’ouverture (V32)', 'Première ouverture : halo, logo net après flou, reflet et nom en environ 2 s, puis zoom et fondu ; l’accueil n’apparaît qu’après, jamais par-dessus', async () => {
   const c = await splashCtx();
   try {
     const pg = await c.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(BASE); await pg.waitForSelector('.clip', { state: 'attached' });
     const at = await pg.evaluate(() => performance.now());
-    const s1 = await pg.evaluate(() => { const b = document.getElementById('boot'); return { boot: !!b && !b.classList.contains('out'), welcome: !!document.querySelector('#welcome'), hidden: b?.getAttribute('aria-hidden'), letters: b?.querySelectorAll('.bword i:not(.sp)').length, word: b?.querySelector('.bword')?.textContent, wave: !!b?.querySelector('.bwave path') }; });
+    const s1 = await pg.evaluate(() => { const b = document.getElementById('boot'); return { boot: !!b && !b.classList.contains('out'), welcome: !!document.querySelector('#welcome'), hidden: b?.getAttribute('aria-hidden'), word: b?.querySelector('.bword')?.textContent, glow: !!b?.querySelector('.bglow') }; });
     expect(s1.boot && !s1.welcome, 'pendant l’animation : écran d’ouverture seul : ' + JSON.stringify(s1));
-    expect(s1.hidden === 'true' && s1.letters === 10 && s1.word === 'KHMUSICPRO' && s1.wave, 'onde, nom lettre à lettre, caché des lecteurs d’écran : ' + JSON.stringify(s1));
+    expect(s1.hidden === 'true' && s1.word === 'KH Music Pro' && s1.glow, 'halo, logo et nom, caché des lecteurs d’écran : ' + JSON.stringify(s1));
     await pg.waitForTimeout(Math.max(0, 1750 - await pg.evaluate(() => performance.now())));
-    const mid = await pg.evaluate(() => { const b = document.getElementById('boot'), cs = e => getComputedStyle(b.querySelector(e)); return { logo: +cs('span').opacity, letter: +cs('.bword i').opacity, dash: parseFloat(cs('.bwave').strokeDashoffset), still: !b.classList.contains('out') }; });
-    expect(mid.still && mid.logo > 0.9 && mid.letter > 0.8 && mid.dash < 0.05, 'à 1,75 s tout est apparu : ' + JSON.stringify(mid));
+    const mid = await pg.evaluate(() => { const b = document.getElementById('boot'), cs = e => getComputedStyle(b.querySelector(e)); return { logo: +cs('span').opacity, word: +cs('.bword').opacity, blur: cs('span').filter, still: !b.classList.contains('out') }; });
+    expect(mid.still && mid.logo > 0.95 && mid.word > 0.9 && /blur\(0(\.0\d*)?px\)|none/.test(mid.blur), 'à 1,75 s tout est apparu et net : ' + JSON.stringify(mid));
     await pg.waitForSelector('#boot', { state: 'detached', timeout: 3000 });
     const end = await pg.evaluate(() => performance.now());
     const due = Math.max(2000, at) + 440;   // 2 s d'animation (ou l'application prête plus tard, machine lente) + le fondu
@@ -11254,8 +11254,8 @@ test('OV03', 'Écran d’ouverture (V32)', 'Moins d’animations demandé par le
   const c = await splashCtx({ reducedMotion: 'reduce' });
   try {
     const pg = await c.newPage(); await pg.goto(BASE, { waitUntil: 'commit' }); await pg.waitForSelector('#boot span', { state: 'attached' });
-    const st = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const cs = e => getComputedStyle(b.querySelector(e)); return { anim: cs('span').animationName, logo: cs('span').opacity, letter: cs('.bword i').opacity }; });
-    expect(!st || (st.anim === 'none' && st.logo === '1' && st.letter === '1'), 'pas d’animation : ' + JSON.stringify(st));
+    const st = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const cs = e => getComputedStyle(b.querySelector(e)); return { anim: cs('span').animationName, logo: cs('span').opacity, word: cs('.bword').opacity }; });
+    expect(!st || (st.anim === 'none' && st.logo === '1' && st.word === '1'), 'pas d’animation : ' + JSON.stringify(st));
     await pg.waitForSelector('.clip', { state: 'attached' }); const ready = await pg.evaluate(() => performance.now());
     await pg.waitForSelector('#boot', { state: 'detached', timeout: 1500 });
     expect(await pg.evaluate(() => performance.now()) - ready < 900, 'retiré dès que l’application est prête');
@@ -11263,9 +11263,9 @@ test('OV03', 'Écran d’ouverture (V32)', 'Moins d’animations demandé par le
   const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR', splash: true });
   try {
     const pg = await c2.newPage(); await pg.goto(BASE); await pg.waitForTimeout(Math.max(0, 1500 - await pg.evaluate(() => performance.now())));
-    const g = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const r = e => b.querySelector(e).getBoundingClientRect(), l = r('span'), w = r('.bword'), is = [...b.querySelectorAll('.bword i:not(.sp)')].map(e => e.getBoundingClientRect()); return { cx: l.left + l.width / 2, cy: l.top + l.height / 2, w0: is[0].left, w1: is[is.length - 1].right, wy: w.top, lb: l.bottom, sw: document.documentElement.scrollWidth }; });
+    const g = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const r = e => b.querySelector(e).getBoundingClientRect(), l = r('span'), w = r('.bword'), m = r('.bmark'); return { cx: l.left + l.width / 2, my: m.top + m.height / 2, w0: w.left, w1: w.right, wy: w.top, lb: l.bottom, sw: document.documentElement.scrollWidth }; });
     expect(g, 'écran d’ouverture déjà parti à 1,5 s');
-    expect(Math.abs(g.cx - 195) < 3 && Math.abs(g.cy - 422) < 3, 'logo centré : ' + JSON.stringify(g));
+    expect(Math.abs(g.cx - 195) < 3 && Math.abs(g.my - 422) < 3, 'logo et nom centrés : ' + JSON.stringify(g));
     expect(g.w0 > 12 && g.w1 < 378 && g.wy > g.lb + 8 && g.sw <= 390, 'nom sous le logo, dans l’écran : ' + JSON.stringify(g));
     await pg.touchscreen.tap(195, 600); await pg.waitForSelector('#boot', { state: 'detached', timeout: 1200 });
   } finally { await c2.close(); }

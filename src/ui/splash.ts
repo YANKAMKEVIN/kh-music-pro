@@ -1,4 +1,4 @@
-// V32 — Écran d'ouverture. L'animation elle-même est dans index.html (elle joue sans attendre le script) ; ici on
+// V32 — Écran d'ouverture (style Apple). L'animation elle-même est dans index.html (elle joue sans attendre le script) ; ici on
 // décide quand la retirer : à la première ouverture de la session on la laisse finir (2 s en tout), ensuite on ne
 // fait plus attendre. Un toucher ou une touche la passe ; si le système demande moins d'animations, pas d'attente.
 
