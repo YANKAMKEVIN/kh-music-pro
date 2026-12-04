@@ -16,6 +16,25 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.28.0 (03/12/2026)
+
+**MIDI créatif** :
+- **Groove** (menu « ≈ Groove » d'un clip de notes ou de batterie) : donne au clip la mise en place d'un style sans déplacer ses notes.
+  - 9 grooves fournis : swing léger à ternaire, swing aux croches, shuffle, en arrière, en avant, boom bap ; **dosage** de 0 à 130 %.
+  - **« Tirer le groove de ce clip »** mémorise la mise en place et les accents d'un jeu (notes, batterie ou son enregistré) pour les donner à d'autres clips (« Mes grooves »).
+  - **« Appliquer pour de bon »** déplace vraiment les notes.
+- **Capturer** (bouton ⊕ ou Maj+R) : ce que vous venez de jouer au clavier devient un clip, même sans avoir enregistré. Joué pendant la lecture, chaque note garde sa place ; joué à l'arrêt, la phrase part de la tête de lecture. Si la place est prise, une piste au même son est créée juste en dessous.
+- **Outils MIDI** (menu « ✦ Outils MIDI » du piano roll, sur les notes choisies ou tout le clip) :
+  - **strum** : les accords s'égrènent vers le haut ou le bas ;
+  - **rythme euclidien** : un accord tenu rejoué sur 3 coups sur 8, 5 sur 8… (clave, tresillo) ;
+  - **variation** : quelques notes changent dans la gamme, la première de chaque mesure reste ;
+  - **hasard** : hauteur (dans la gamme), force et placement, chacun dosé.
+- **Accord mémorisé** : tenez un accord et touchez « Mémoriser » ; chaque touche le joue ensuite, transposé.
+- **Pas à pas** : le piano roll a une vue séquenceur, une case par double-croche et des lignes dans la gamme (au clic, au doigt, au clavier).
+- **Plusieurs instruments depuis un clavier** : le bouton ● d'une piste l'arme ; toutes les pistes armées jouent ensemble. La fenêtre « Entrée MIDI » (menu ⋯ de la piste) règle le canal et la zone de touches (basse à gauche, piano à droite).
+- **MPE** (Seaboard, Linnstrument, Osmose…) : chaque doigt plie, appuie et glisse sur sa propre note ; l'expression est enregistrée avec la note et rejouée.
+- **Assigner MIDI** fonctionne maintenant pour n'importe quel réglage : mixeur, effets de toutes les tranches (fenêtre des effets), réglages des instruments.
+
 ## Version 0.27.0 (03/12/2026)
 
 **Voix et audio fin** (éditeur d'un clip audio, nouveaux onglets « Son, Warp, Enveloppe, Notes de la voix ») :

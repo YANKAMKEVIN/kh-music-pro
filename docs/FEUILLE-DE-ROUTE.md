@@ -89,15 +89,15 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Enveloppes de clip (V27 : volume, onglet « Enveloppe »)
 - [x] Vocoder, transformateur de voix, dé-esseur (V27 : menu « Voix » des effets)
 
-## V28 · MIDI créatif — M — à faire
+## V28 · MIDI créatif — M — livrée (0.28.0, 03/12/2026)
 
-- [ ] Groove pool, groove tiré d'un clip
-- [ ] Capture MIDI après coup
-- [ ] Outils MIDI qui génèrent ou transforment : strum, rythmes, variations, Chord Trigger, randomizer
-- [ ] Séquenceur pas à pas pour toutes les pistes
-- [ ] MPE
-- [ ] Plusieurs instruments depuis un clavier (canaux, zones, armement multiple)
-- [ ] Assignation MIDI de n'importe quel réglage
+- [x] Groove pool, groove tiré d'un clip (V28 : menu « Groove » d'un clip, 9 grooves fournis, groove tiré de notes, d'une batterie ou d'un son enregistré, dosage, « Appliquer pour de bon »)
+- [x] Capture MIDI après coup (V28 : bouton ⊕ et Maj+R, à l'arrêt ou pendant la lecture, batterie comprise)
+- [x] Outils MIDI qui génèrent ou transforment : strum, rythmes, variations, Chord Trigger, randomizer (V28 : menu « Outils MIDI » du piano roll, accord mémorisé avec « Mémoriser »)
+- [x] Séquenceur pas à pas pour toutes les pistes (V28 : vue « Pas à pas » des pistes d'instrument, la batterie l'avait déjà)
+- [x] MPE (V28 : bend, pression et glisse par note, enregistrés dans la note et rejoués)
+- [x] Plusieurs instruments depuis un clavier (canaux, zones, armement multiple) (V28 : bouton ● d'armement, fenêtre « Entrée MIDI »)
+- [x] Assignation MIDI de n'importe quel réglage (V28 : mixeur, effets de toutes les tranches, réglages des instruments)
 
 ## V29 · Connexions — M — à faire
 

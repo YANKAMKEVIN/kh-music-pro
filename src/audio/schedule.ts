@@ -1,7 +1,8 @@
 /** Séquenceur : clips audio étirés au tempo, comping et fondus enchaînés, programmation des pas (lecture et Live). */
 import { COMP_XFADE, bpmAt, clipEnvAt, clipOn, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
 import { markKey, markedBuffer, warpCacheSize, warpedBy } from './warp';
-import { hitPad, playNote } from './voices';
+import { hitPad, noteExpr, playNote } from './voices';
+import { clipGroove, grooveAt } from '../model/groove';
 import type { Buffers, Mix, TrackNodes } from './graph';
 
 // ---------- Clips audio qui suivent le tempo (V17) ----------
@@ -58,6 +59,8 @@ function eqPower(up: boolean, ph0: number): Float32Array {
   for (let i = 0; i < n; i++) { const ph = (ph0 + (1 - ph0) * i / (n - 1)) * Math.PI / 2; c[i] = up ? Math.sin(ph) : Math.cos(ph); }
   return c;
 }
+
+const NO_GROOVE = { dt: 0, vm: 1 };
 
 /** Décalage de swing : les double-croches impaires sont retardées. */
 export const swingT = (p: Project, s: number, t: number) => t + (s % 2 ? p.swing * durAt(p, s) * 0.5 : 0);
@@ -145,15 +148,22 @@ function fireClip(mix: Mix, p: Project, buffers: Buffers, tr: Track, n: TrackNod
   const local = (rel + c.offset) % c.patLen!;
   if (tr.type === 'drums') {
     // Les cases qui tombent dans ce pas : une seule à la double-croche, plusieurs avec une grille plus fine.
-    const res = c.res ?? 1, i0 = Math.ceil(local * res - 1e-6), i1 = Math.ceil((local + 1) * res - 1e-6);
-    c.drums!.forEach((row, r) => { for (let i = i0; i < i1 && i < row.length; i++) if (row[i]) hitPad(mix, buffers, tr, n.input, r, t + (i / res - local) * dur, row[i]); });
+    const res = c.res ?? 1, i0 = Math.ceil(local * res - 1e-6), i1 = Math.ceil((local + 1) * res - 1e-6), gr = clipGroove(p, c);
+    c.drums!.forEach((row, r) => { for (let i = i0; i < i1 && i < row.length; i++) if (row[i]) {
+      // Groove (V28) : chaque coup avance ou recule et appuie plus ou moins, sans que la case bouge.
+      const g = gr ? grooveAt(gr.g, i / res, gr.amt) : NO_GROOVE;
+      hitPad(mix, buffers, tr, n.input, r, t + (i / res - local + g.dt) * dur, Math.min(1, row[i] * g.vm));
+    } });
   } else if (tr.synth) {
     // Une note démarre dans ce pas, éventuellement avec un décalage (triolet, triple-croche, placement libre).
     // Coupure et résonance automatisées (suite) : lues au départ de la note, dans l'arrangement seulement.
     const sp = mix.autoOn && abs !== undefined ? synthAt(tr, abs) : tr.synth;
+    const gr = clipGroove(p, c);
     for (const nt of c.notes!) {
       const f = nt.s - local;
-      if (f >= 0 && f < 1) playNote(mix, n.input, sp, nt.p, t + f * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98), nt.v, buffers);
+      if (f < 0 || f >= 1) continue;
+      const g = gr ? grooveAt(gr.g, nt.s, gr.amt) : NO_GROOVE;
+      playNote(mix, n.input, sp, nt.p, t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98), Math.min(1, nt.v * g.vm), buffers, nt.x && noteExpr(mix, nt.x, t + (f + g.dt) * dur, dur, nt.l));
     }
     if (c.ctl && mix.liveCtl !== tr.id) mix.schedCtl(n, c, local, t, dur, remain, startAudio);
   }

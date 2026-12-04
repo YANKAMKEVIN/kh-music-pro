@@ -196,3 +196,4 @@ export function tapTempo() {
   S.project.bpm = Math.max(40, Math.min(240, Math.round(60000 / avg)));
   commit();
 }
+export * from './actions/midi';

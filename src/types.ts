@@ -29,7 +29,16 @@ export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' 
 export type SmpMode = 'classic' | 'oneshot' | 'slice';
 
 /** p = hauteur MIDI, s = début (en pas), l = durée (en pas), v = vélocité 0..1. s et l peuvent être fractionnaires (triolets, triples-croches). */
-export interface Note { p: number; s: number; l: number; v: number }
+export interface Note {
+  p: number; s: number; l: number; v: number;
+  /** Expression par note (V28, MPE) : courbes depuis le début de la note (en pas) ; `pb` en demi-tons, `pr` (pression) et `sl` (glisse, CC74) de 0 à 1. */
+  x?: NoteExpr;
+}
+export interface NoteExpr { pb?: Pt[]; pr?: Pt[]; sl?: Pt[] }
+/** Groove (V28) : pour chaque double-croche d'un motif, décalage en pas (`d`, négatif = en avance) et facteur de force (`v`). */
+export interface Groove { id: string; name: string; pts: { d: number; v: number }[] }
+/** Entrée MIDI d'une piste (V28) : canal écouté (0 = tous), plage de touches, et armement (plusieurs pistes jouent ensemble). */
+export interface MidiIn { ch: number; lo: number; hi: number; arm: boolean }
 
 export interface Clip {
   id: string;
@@ -67,6 +76,8 @@ export interface Clip {
   xfade?: number;
   /** Contrôles joués (V19), par clip d'instrument : pitch bend, molette de modulation, aftertouch. Positions en pas, dans le motif, comme les notes. */
   ctl?: Partial<Record<CtlKind, Pt[]>>;
+  /** Groove suivi à l'écoute (V28) : identifiant (usine ou projet) et dosage 0..1,3 ; les notes ne bougent pas. */
+  groove?: { id: string; amt: number };
   /** Vue Session (V23) : réglages de lancement d'un clip de la grille. */
   launch?: ClipLaunch;
 }
@@ -183,6 +194,8 @@ export interface Track {
   /** Courbes d'automation : les six réglages de la piste (AutoParam) et, depuis la V17, les réglages de ses effets (insKey). */
   auto?: Partial<Record<AutoParam, Pt[]>> & Record<string, Pt[] | undefined>;
   autoShow?: string;
+  /** Entrée MIDI (V28) : canal, zone de touches, armement ; absent = joue seulement quand la piste est choisie. */
+  midiIn?: MidiIn;
   /** Gel (V17) : `frozen` = piste transformée en audio (coupée, gardée pour la dégeler) ; `frozenFrom` = la piste audio qui la remplace. */
   frozen?: boolean;
   frozenFrom?: string;
@@ -230,6 +243,7 @@ export interface Project {
   liveLen: number;                           // mode Live (suite) : longueur d'un clip enregistré à la volée, en mesures
   exp: ExportOpts;                           // réglages d'export (V19)
   scenes?: Scene[];                          // vue Session (V23) : scènes de la grille ; absent = grille créée depuis l'arrangement
+  grooves?: Groove[];                        // grooves tirés d'un clip (V28), en plus de ceux d'usine
   chords?: ChordEv[];                        // piste d'accords (V26) : grille du morceau, triée par position ; absente = pas de grille
   tracks: Track[];
 }

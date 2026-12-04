@@ -57,7 +57,7 @@ describe('clavier d\'ordinateur', () => {
 describe('notes jouées', () => {
   it('une touche enfoncée puis relâchée joue et arrête la note sur la piste choisie', () => {
     input.noteOn(60, 0.5);
-    expect(on).toHaveBeenCalledWith(synth(), 60, 0.5);
+    expect(on).toHaveBeenCalledWith(synth(), 60, 0.5, false);
     input.noteOn(60, 0.5);   // déjà tenue : pas de seconde attaque
     expect(on).toHaveBeenCalledTimes(1);
     input.noteOff(60);
@@ -91,7 +91,7 @@ describe('notes jouées', () => {
 describe('clavier maître MIDI', () => {
   it('note on / note off (et note on de vélocité 0) sur n\'importe quel canal', () => {
     input.onMidi([0x93, 60, 127]);
-    expect(on).toHaveBeenCalledWith(synth(), 60, 1);
+    expect(on).toHaveBeenCalledWith(synth(), 60, 1, false);
     input.onMidi([0x93, 60, 0]);
     expect(off).toHaveBeenCalledWith(synth(), 60);
     input.onMidi([0x90, 62, 64]); input.onMidi([0x80, 62, 0]);

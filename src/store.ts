@@ -21,6 +21,8 @@ export const S = {
   quant: { str: 1, swing: 0, hum: 0.5 }, // V19 : force et swing de la quantification, force de l'humanisation (réglages de séance)
   ctlShow: false, ctlKind: 'pb' as 'pb' | 'mod' | 'at', // V19 : ligne des contrôles joués sous le piano roll, et contrôle affiché
   px: 11,     // pixels par pas dans l'arrangement
+  stepView: false, // V28 : vue pas à pas du piano roll (séquenceur de notes)
+  mt: { strum: 0.25, dir: 'up' as 'up' | 'down', k: 5, n: 8, div: 2, rot: 0, vary: 0.4, rp: 2, rv: 0.2, rt: 0, seed: 1 }, // V28 : réglages des outils MIDI
   epx: 28,    // pixels par pas dans le piano roll (zoom à la molette)
   snap: 4,    // grille magnétique, en pas
   file: { path: '', name: '' }, // version bureau : fichier .khm lié au projet ouvert ('' = aucun)

@@ -1,3 +1,5 @@
+import { fxTarget } from '../input';
+import { mapSlider } from './learn';
 // Fenêtre Effets — effets de studio V22 : saturation et amplis (modèle, égaliseur d'ampli, baffle), réverbération à convolution
 // (espace intégré ou réponse impulsionnelle chargée), échos à bande et ping-pong, chorus d'ensemble, flanger.
 import { engine } from '../audio/engine';
@@ -32,13 +34,13 @@ export function studioFmt(type: string, k: string, v: number): string {
   if (k === 'decay') return '× ' + v.toFixed(2);
   return v.toFixed(2);
 }
-function studioSlider(ins: Insert, k: string) {
+function studioSlider(ins: Insert, k: string, stripId = '') {
   const [, min, max, step, def] = FX[ins.type].find(x => x[0] === k)!, log = min > 0 && max / min >= 20, set = (v: number) => { ins.p[k] = v; };
   const label = t('fxp.' + k);
   const sl = log
     ? slider(label, 0, 1, 0.001, fxToNorm(ins.type, k, ins.p[k]), x => set(fxFromNorm(ins.type, k, x)), x => studioFmt(ins.type, k, fxFromNorm(ins.type, k, x)), '', false, fxToNorm(ins.type, k, def))
     : slider(label, min, max, step, ins.p[k], set, v => studioFmt(ins.type, k, v), '', false, def);
-  sl.dataset.k = k; return sl;
+  sl.dataset.k = k; return stripId ? mapSlider(sl, fxTarget(stripId, ins.id, k, min, max, step)) : sl;
 }
 /** Liste à choix (modèle d'ampli, espace de la réverbération). */
 function choice(ins: Insert, k: string, names: readonly string[]) {
@@ -77,7 +79,7 @@ export function studioBody(_tr: Track, ins: Insert): HTMLElement {
     else if (isStudioSwitch(ins.type, k)) {
       const on = ins.p[k] >= 0.5;
       kids.push(h('div', { class: 'srow fxsw' }, h('button', { class: 'mini' + (on ? ' on solo' : ''), role: 'switch', 'aria-checked': String(on), data: { k }, 'aria-label': t('fxp.' + k), title: t('fxp.' + k), onclick: () => { ins.p[k] = on ? 0 : 1; engine.sync(); commit(); } }, t('fxp.' + k))));
-    } else kids.push(studioSlider(ins, k));
+    } else kids.push(studioSlider(ins, k, _tr.id));
   }
   if (ins.type === 'convo') kids.push(irRow(ins));
   return h('div', { class: 'fxbody studio', data: { studio: ins.type } }, ...kids);
