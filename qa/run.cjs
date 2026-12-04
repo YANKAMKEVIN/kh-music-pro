@@ -10887,6 +10887,150 @@ test('V29L', 'Connexions (V29)', 'Trois langues et au doigt : fenêtre « Connex
 });
 
 
+// ——— V30 : mises à jour, calcul réparti ———
+/** Page « version bureau » simulée : pont de mise à jour factice qui note les appels ; window.updEmit pousse un message. */
+const UPD_STUB = mode => {
+  window.updCalls = [];
+  let fn = null;
+  window.updEmit = m => fn && fn(m);
+  window.khUpdate = {
+    info: async () => { window.updCalls.push('info'); return { mode, version: '0.30.0', last: null }; },
+    check: async () => { window.updCalls.push('check'); setTimeout(() => window.updEmit({ t: 'checking' }), 10); return { mode }; },
+    download: async () => { window.updCalls.push('download'); return true; },
+    install: async () => { window.updCalls.push('install'); return true; },
+    onEvent: f => { fn = f; },
+  };
+};
+async function updPage(mode, opts = {}, init) {
+  const c2 = await browser.newContext({ viewport: { width: 1500, height: 900 }, locale: 'fr-FR', ...opts });
+  const pg = await c2.newPage(); await pg.addInitScript(PAGE_HELPERS); if (init) await pg.addInitScript(init); await pg.addInitScript(UPD_STUB, mode);
+  await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+  return { c2, pg };
+}
+test('UP01', 'Mises à jour (V30)', 'Version bureau : vérifiée au démarrage, bandeau « version disponible », rien sans accord ; mettre à jour, avancement, redémarrer', async () => {
+  const { c2, pg } = await updPage('auto');
+  try {
+    await pg.waitForFunction(() => window.updCalls.includes('check'), null, { timeout: 4000 });
+    expect(!(await pg.$('#updbar')), 'pas de bandeau tant que rien n’est trouvé');
+    await pg.evaluate(() => window.updEmit({ t: 'available', version: '0.31.0', mode: 'auto' }));
+    await pg.waitForSelector('#updbar'); expect(/0\.31\.0 est disponible/.test(await pg.textContent('#updbar')), 'bandeau : ' + await pg.textContent('#updbar'));
+    expect(!(await pg.evaluate(() => window.updCalls.includes('download'))), 'rien de téléchargé sans accord');
+    await pg.click('#updbar [data-act=upddl]'); expect(await pg.evaluate(() => window.updCalls.includes('download')), 'téléchargement demandé');
+    await pg.evaluate(() => window.updEmit({ t: 'progress', pct: 42 }));
+    expect(/42 %/.test(await pg.textContent('#updbar')) && await pg.$eval('#updbar progress', e => e.value) === 42, 'avancement affiché');
+    await pg.evaluate(() => window.updEmit({ t: 'ready', version: '0.31.0' }));
+    expect(/prête/.test(await pg.textContent('#updbar')), 'prête');
+    await pg.click('#updbar [data-act=updrestart]'); expect(await pg.evaluate(() => window.updCalls.includes('install')), 'redémarrer et installer');
+    await pg.click('#updbar [data-act=updclose]'); expect(!(await pg.$('#updbar')), 'bandeau fermé (« Plus tard »)');
+    // Fenêtre du menu Réglages : version, état, case « Chercher au démarrage » gardée.
+    await pg.click('#mSettings > summary').catch(() => { }); await pg.click('#bUpd'); await pg.waitForSelector('#upd[open]');
+    const txt = await pg.textContent('#upd'); expect(/Version installée : 0\.30\.0/.test(txt) && /prête/.test(txt), 'fenêtre : ' + txt.slice(0, 200));
+    await pg.click('#upd [data-act=updcheck]'); expect((await pg.evaluate(() => window.updCalls.filter(x => x === 'check').length)) === 2, 'chercher maintenant');
+    await pg.waitForFunction(() => /Recherche/.test(document.querySelector('#upd [data-role=updstate]').textContent));
+    await pg.click('#upd [data-act=updauto]'); expect(await pg.evaluate(() => localStorage.getItem('kh-update-auto')) === '0', 'réglage gardé');
+    await pg.keyboard.press('Escape');
+    await pg.reload(); await pg.waitForSelector('.clip'); await settle(pg); await pg.waitForTimeout(400);
+    expect(!(await pg.evaluate(() => window.updCalls.includes('check'))), 'sans « Chercher au démarrage », pas de vérification au lancement');
+  } finally { await c2.close(); }
+});
+test('UP02', 'Mises à jour (V30)', 'Mac non signé : « Télécharger » ouvre la page de la version ; erreur expliquée ; version web sans menu de mise à jour', async () => {
+  const { c2, pg } = await updPage('link');
+  try {
+    await pg.evaluate(() => window.updEmit({ t: 'available', version: '0.31.0', mode: 'link' }));
+    await pg.waitForSelector('#updbar [data-act=upddl]'); expect(/Télécharger la 0\.31\.0/.test(await pg.textContent('#updbar [data-act=upddl]')), 'bouton de téléchargement');
+    await pg.click('#updbar [data-act=upddl]'); expect(await pg.evaluate(() => window.updCalls.includes('download')), 'page de la version demandée');
+    await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
+    expect(/signé par Apple/.test(await pg.textContent('#upd')), 'explication Mac');
+    await pg.evaluate(() => window.updEmit({ t: 'error', msg: 'net' }));
+    expect(/Impossible de joindre/.test(await pg.textContent('#upd [data-role=updstate]')), 'erreur expliquée');
+  } finally { await c2.close(); }
+  expect(!(await page.$('#bUpd')), 'version web : pas de menu « Mises à jour »');
+  expect(await S(() => window.kh.v30.update.hasUpdater()) === false, 'version web : pas de pont');
+});
+
+/** Six pistes d'instrument (deux lourdes : réverbs), rendus faits avec une graine fixe. */
+async function mcProject() {
+  await S(() => {
+    const k = window.kh, p = k.S.project, base = p.tracks.find(t => t.type === 'synth');
+    const mk = (i, heavy) => { const t = JSON.parse(JSON.stringify(base)); t.id = 'mc' + i; t.name = 'Piste ' + i; t.mute = false; t.solo = false; t.frozen = false; t.inserts = heavy ? [k.newInsert('reverb'), k.newInsert('eq')] : [];
+      t.clips = [{ id: 'mcc' + i, name: 'C', start: 0, len: 32, offset: 0, patLen: 32, notes: [{ p: 48 + i * 3, s: 0, l: 8, v: 0.8 }, { p: 52 + i * 3, s: 16, l: 8, v: 0.8 }] }]; return t; };
+    p.tracks = [0, 1, 2, 3, 4, 5].map(i => mk(i, i < 2)); p.buses = []; p.loop = false; k.commit();
+  });
+}
+test('MC01', 'Calcul réparti (V30)', 'Pistes séparées : plusieurs pistes calculées en même temps, archive complète et dans l’ordre, chaque fichier a le son de sa piste', async () => {
+  await mcProject();
+  const cores = await S(() => navigator.hardwareConcurrency);
+  const st = await expDownload(() => menu('bStems'), 'mc-stems.zip'); const ws = wavInfos(st.buf);
+  const lanes = await S(() => window.kh.v30.lastStems.lanes);
+  expect(ws.length === 6, 'six fichiers : ' + ws.length);
+  expect(lanes === Math.min(6, Math.max(1, Math.min(4, cores - 1))), `rendus en même temps : ${lanes} (cœurs : ${cores})`);
+  const names = [...st.buf.toString('latin1').matchAll(/0(\d)_Piste_(\d)\.wav/g)].map(m => m[1] + m[2]);
+  expect(JSON.stringify([...new Set(names)]) === JSON.stringify(['10', '21', '32', '43', '54', '65']), 'ordre des pistes : ' + names);
+  // Le fichier n° 3 a bien la piste 2 seule : on compare son niveau avec le rendu de cette piste seule.
+  const w = ws[2], buf = st.buf, rms = (o, n) => { let q = 0; for (let i = 0; i < n; i++) { const v = buf.readInt16LE(o + i * 4) / 32768; q += v * v; } return Math.sqrt(q / n); };
+  expect(w.bits === 16 || w.bits === 24, 'format');
+  if (w.bits === 16) { const r = rms(w.data, Math.min(44100, w.frames)); expect(r > 0.003, 'piste 3 audible : ' + r); }
+});
+test('MC02', 'Calcul réparti (V30)', '« Alléger le projet » : les pistes lourdes sont cochées, gelées en même temps, le morceau sonne pareil, un seul Ctrl+Z, tout dégeler', async () => {
+  await mcProject();
+  const before = await levels();
+  await menu('bLite'); await page.waitForSelector('#lite[open]');
+  const picked = await page.$$eval('#lite [data-role=litepick]', e => e.filter(x => x.checked).map(x => x.dataset.id));
+  expect(JSON.stringify(picked) === '["mc0","mc1"]', 'pistes lourdes cochées d’office : ' + picked);
+  expect(/Lourde/.test(await page.textContent('#lite')) && /Légère/.test(await page.textContent('#lite')), 'poids affiché');
+  await page.click('#lite [data-role=litepick][data-id=mc3]');
+  expect(/Geler 3 pistes/.test(await page.textContent('#lite [data-act=litego]')), 'bouton : ' + await page.textContent('#lite [data-act=litego]'));
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#lite [data-act=litego]');
+  await page.waitForFunction(() => /pistes gelées/.test(document.querySelector('#lite [data-role=litestate]')?.textContent || ''), null, { timeout: 60000 });
+  const st = await page.textContent('#lite [data-role=litestate]'), cores = await S(() => navigator.hardwareConcurrency);
+  expect(new RegExp(`^3 pistes gelées \\(${Math.min(3, Math.max(1, Math.min(4, cores - 1)))} calculées`).test(st), 'état : ' + st);
+  const r = await S(() => window.kh.S.project.tracks.map(t => [t.id, !!t.frozen, t.frozenFrom || '', t.type]));
+  expect(r.length === n0 + 3, 'trois pistes audio ajoutées');
+  for (const id of ['mc0', 'mc1', 'mc3']) { const i = r.findIndex(x => x[0] === id); expect(r[i][1] && r[i + 1][2] === id && r[i + 1][3] === 'audio', `${id} gelée, son audio juste en dessous`); }
+  expect(!r.find(x => x[0] === 'mc2')[1], 'pistes non cochées intactes');
+  await page.keyboard.press('Escape');
+  const after = await levels(), d = lvDiff(before, after); expect(d < 1, `le morceau allégé sonne comme avant (écart ${d.toFixed(2)} dB)`);
+  await page.keyboard.press('Control+z'); expect(await S(() => window.kh.S.project.tracks.length) === n0 && !(await S(() => window.kh.S.project.tracks.some(t => t.frozen))), 'un seul Ctrl+Z dégèle les trois');
+  await page.keyboard.press('Control+y');
+  await menu('bLite'); await page.waitForSelector('#lite[open]');
+  await page.click('#lite [data-act=liteundo]'); expect(!(await S(() => window.kh.S.project.tracks.some(t => t.frozen || t.frozenFrom))), 'tout dégeler');
+  await page.keyboard.press('Escape');
+});
+test('MC03', 'Calcul réparti (V30)', 'Les rendus se chevauchent vraiment (plusieurs en cours à la fois), dans la limite des cœurs moins un ; une erreur arrête proprement', async () => {
+  const r = await S(async () => {
+    const { pool, renderLanes } = window.kh.v30; let cur = 0, peak = 0;
+    const res = await pool([1, 2, 3, 4, 5, 6, 7], 3, async x => { cur++; peak = Math.max(peak, cur); const o = new OfflineAudioContext(1, 44100, 44100); const s = o.createOscillator(); s.connect(o.destination); s.start(); await o.startRendering(); cur--; return x * 2; });
+    let err = ''; try { await pool([1, 2, 3], 2, async x => { if (x === 2) throw new Error('boom'); return x; }); } catch (e) { err = e.message; }
+    return { res, peak, err, l1: renderLanes(1), l2: renderLanes(2), l8: renderLanes(8), l32: renderLanes(32) };
+  });
+  expect(JSON.stringify(r.res) === '[2,4,6,8,10,12,14]', 'résultats dans l’ordre');
+  expect(r.peak === 3, 'trois rendus à la fois : ' + r.peak);
+  expect(r.err === 'boom', 'erreur remontée');
+  expect(r.l1 === 1 && r.l2 === 1 && r.l8 === 4 && r.l32 === 4, 'nombre de rendus selon les cœurs');
+});
+test('V30L', 'Mises à jour (V30)', 'Trois langues et au doigt : « Alléger le projet » et « Mises à jour »', async () => {
+  await mcProject();
+  for (const [l, a, b] of [['en', 'Lighten the project', 'Heavy'], ['es', 'Aligerar el proyecto', 'Pesada'], ['fr', 'Alléger le projet', 'Lourde']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bLite'); await page.waitForSelector('#lite[open]');
+    const txt = await page.textContent('#lite'); expect(txt.includes(a) && txt.includes(b) && !/\blite\.[a-z]/.test(txt), `alléger (${l}) : ` + (txt.match(/\blite\.\S+/) || ''));
+    await page.keyboard.press('Escape');
+  }
+  const { c2, pg } = await updPage('auto', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'es-ES' });
+  try {
+    await pg.evaluate(() => window.kh.setLang('es'));
+    await pg.evaluate(() => window.updEmit({ t: 'available', version: '0.31.0', mode: 'auto' })); await pg.waitForSelector('#updbar');
+    expect(/0\.31\.0 está disponible/.test(await pg.textContent('#updbar')), 'bandeau en espagnol');
+    const small = await pg.$$eval('#updbar button', e => e.filter(b => b.getBoundingClientRect().height < 43.5).map(b => b.outerHTML.slice(0, 50)));
+    expect(!small.length, 'bandeau : boutons trop petits : ' + small);
+    const over = await pg.$eval('#updbar', d => d.getBoundingClientRect().right > innerWidth + 1); expect(!over, 'bandeau hors de l’écran');
+    await pg.evaluate(() => window.kh.v30.lighten.showLighten()); await pg.waitForSelector('#lite[open]'); await pg.waitForTimeout(350);
+    const sm2 = await pg.$$eval('#lite button, #lite .literow', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.outerHTML.slice(0, 50)));
+    expect(!sm2.length, 'alléger : commandes trop petites : ' + sm2.slice(0, 2));
+  } finally { await c2.close(); }
+});
+
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });

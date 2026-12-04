@@ -8,3 +8,4 @@ qa/shots/v15-phone.png
 qa/shots/v15.1-sounds-desktop.png
 qa/shots/v15.1-sounds-phone.png
 __pycache__/
+electron/signed.json

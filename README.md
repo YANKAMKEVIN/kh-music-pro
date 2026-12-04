@@ -16,6 +16,15 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.30.0 (03/12/2026)
+
+**Moteur et plateformes** :
+- **Alléger le projet** (menu ⚙ Réglages) : cochez les pistes d'instrument à geler (les plus lourdes, celles qui ont des réverbs ou des plugins, sont cochées d'office). Elles sont rendues en audio **toutes en même temps, sur plusieurs cœurs** de l'ordinateur ; la lecture devient plus légère. Un seul Ctrl+Z annule, « Tout dégeler » revient en arrière.
+- **Pistes séparées** : plusieurs pistes calculées en même temps (jusqu'à 4), l'export est plus rapide.
+- **Mises à jour** (version bureau, menu ⚙ Réglages) : l'application vous dit quand une nouvelle version sort (au démarrage, si vous le laissez faire, ou à la demande). Rien ne se télécharge sans votre accord ; sur Windows et Linux elle s'installe au redémarrage. Sur Mac, tant que l'installateur n'est pas signé par Apple, le bouton ouvre la page de la nouvelle version.
+- **Signature des installateurs** : prête à l'emploi dès que les certificats existent (voir `docs/SIGNATURE.md`).
+- **Pas encore** : plugins VST3 sous Windows (voir la feuille de route).
+
 ## Version 0.29.0 (03/12/2026)
 
 **Connexions** :
