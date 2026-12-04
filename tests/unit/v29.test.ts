@@ -55,7 +55,9 @@ describe('horloge MIDI', () => {
   it('éteinte : rien ; allumée : 6 impulsions par double-croche, réparties', () => {
     O.clockStep(ctx, 10, 0.125); expect(sent).toHaveLength(0);
     O.clockOut.send = true; O.clockOut.port = 'DGX-670';
-    O.clockStep(ctx, 10.2, 0.12);
+    // Horloge figée : sur une machine lente, quelques ms passent entre deux envois et l'écart mesuré n'est plus celui du calcul.
+    const now = vi.spyOn(performance, 'now').mockReturnValue(5000);
+    O.clockStep(ctx, 10.2, 0.12); now.mockRestore();
     expect(sent.length).toBe(6); expect(sent.every(s => s.d[0] === 0xf8 && s.port === 'DGX-670')).toBe(true);
     expect(sent[5].ts! - sent[0].ts!).toBeCloseTo(100, 0);
   });
