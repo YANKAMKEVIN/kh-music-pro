@@ -16,6 +16,20 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.29.0 (03/12/2026)
+
+**Connexions** :
+- **Instrument externe** (fenêtre « Entrée et sortie MIDI » du menu ⋯ d'une piste d'instrument) : la piste joue un synthé ou un clavier comme le DGX-670 par sa prise MIDI.
+  - On choisit la **sortie**, le **canal**, le **son** (1 à 128) et la **banque** ; le son est renvoyé à chaque départ.
+  - Les notes partent à l'heure exacte du morceau ; à l'arrêt, tout est coupé. « Son interne aussi » double avec le son de l'application. Un **retard** (en ms) recale un appareil lent.
+  - Jouer au clavier sur la piste joue l'instrument externe en direct (pitch bend et pédale compris).
+- **Connexions** (menu ⚙ Réglages) :
+  - **Horloge MIDI** : « Donner le tempo » fait suivre une boîte à rythmes ou un séquenceur (départ, arrêt, position) ; « Suivre une horloge reçue » cale le tempo et la lecture sur un autre appareil.
+  - **Surfaces de contrôle** : Launchpad, Launchkey, APC mini et Push sont reconnus. Leurs pads lancent les cases de la vue Live et s'allument (clip présent, en attente, en lecture) ; les boutons de scène lancent les scènes. Un appareil inconnu peut recevoir un profil à la main.
+  - **Télécommande** : dans la version bureau, une tablette ou un téléphone sur le même Wi‑Fi ouvre l'adresse affichée et tape le code. On y retrouve lecture, arrêt, enregistrement, tempo, les scènes, la grille des clips, le volume et le muet de chaque piste. Dans le navigateur, la télécommande s'ouvre dans une autre fenêtre.
+- **Vidéo** (bouton « 🎬 Vidéo ») : une vidéo s'affiche dans une fenêtre flottante et suit la tête de lecture. On règle son départ dans le morceau, on agrandit ou masque la fenêtre, et **« Extraire le son »** pose sa bande son sur une nouvelle piste audio, au bon endroit.
+- **Pas encore** : Ableton Link (voir la feuille de route).
+
 ## Version 0.28.0 (03/12/2026)
 
 **MIDI créatif** :

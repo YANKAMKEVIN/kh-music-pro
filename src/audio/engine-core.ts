@@ -49,6 +49,10 @@ export class EngineCore {
   onStop: () => void = () => { };
   /** Appelé pour chaque pas programmé de l'arrangement (arpégiateur). */
   onStep: (s: number, t: number) => void = () => { };
+  /** Appareils reliés (V29) : chaque pas programmé (arrangement et Live, pour l'horloge MIDI), le départ et l'arrêt. */
+  onTick: (t: number, dur: number) => void = () => { };
+  onStart: (t: number, step: number) => void = () => { };
+  onHalt: () => void = () => { };
 
   protected playFrom = 0;
   protected nextStep = 0;
@@ -124,6 +128,7 @@ export class EngineCore {
     this.pre = preroll;
     this.seg = true; this.marks = [];
     if (preroll > 0) { const n = Math.max(1, Math.round(BAR / BEAT)), beat = preroll / n; for (let i = 0; i < n; i++) this.click(this.t0 - preroll + i * beat, i === 0); }   // un clic par temps de la mesure (3 en 3/4, 2 en 6/8)
+    this.onStart(this.t0, this.mode === 'live' ? 0 : this.nextStep);
     this.timer = window.setInterval(() => this.tick(), 25);
     this.tick();
   }
@@ -143,7 +148,7 @@ export class EngineCore {
     for (const v of this.voices.values()) v.release(this.ctx.currentTime);
     this.voices.clear();
     if (!this.playing) { this.pos = 0; return; }
-    this.playing = false; clearInterval(this.timer);
+    this.playing = false; clearInterval(this.timer); this.onHalt();
     this.mix.stopAll(); this.voices.clear(); this.mix.clearAuto(S.project);
     this.mix.liveCtl = '';
     if (this.mode === 'live') {
@@ -226,6 +231,7 @@ export class EngineCore {
           const l = this.liveSrc.get(tid) ?? []; l.push(src); this.liveSrc.set(tid, l.slice(-4));
         });
         if (p.metronome && rel % BEAT === 0) this.click(t, rel % BAR === 0);
+        this.onTick(t, stepDur(p.bpm));
         this.marks.push({ t, s }); this.nextStep++; this.nextTime += stepDur(p.bpm);
       }
       return;
@@ -246,6 +252,7 @@ export class EngineCore {
       this.mix.applyAuto(p, this.nextStep, this.nextTime); this.mix.applyMods(p, this.nextStep, this.nextTime); this.onStep(this.nextStep, this.nextTime);
       scheduleStep(this.mix, p, buffers, this.nextStep, swingT(p, this.nextStep, this.nextTime), this.seg, limit);
       if (p.metronome && this.nextStep % BEAT === 0) this.click(this.nextTime, this.nextStep % BAR === 0);
+      this.onTick(this.nextTime, durAt(p, this.nextStep));
       this.marks.push({ t: this.nextTime, s: this.nextStep });
       this.nextTime += durAt(p, this.nextStep); this.nextStep++; this.seg = false; // le tempo peut changer d'un pas à l'autre
     }

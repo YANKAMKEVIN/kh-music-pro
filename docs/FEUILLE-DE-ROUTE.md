@@ -99,14 +99,14 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Plusieurs instruments depuis un clavier (canaux, zones, armement multiple) (V28 : bouton ● d'armement, fenêtre « Entrée MIDI »)
 - [x] Assignation MIDI de n'importe quel réglage (V28 : mixeur, effets de toutes les tranches, réglages des instruments)
 
-## V29 · Connexions — M — à faire
+## V29 · Connexions — M — livrée (0.29.0, 03/12/2026), sauf Ableton Link
 
-- [ ] Sortie MIDI vers un synthé ou le DGX-670, instrument externe
-- [ ] Horloge MIDI maître et esclave
-- [ ] Ableton Link (version bureau)
-- [ ] Profils de surfaces de contrôle (Launchpad, Launchkey, Push, APC)
-- [ ] Télécommande depuis une tablette
-- [ ] Piste vidéo
+- [x] Sortie MIDI vers un synthé ou le DGX-670, instrument externe (V29 : section « Instrument externe » de la fenêtre MIDI d'une piste ; port, canal, son et banque, son interne en option, réglage du retard)
+- [x] Horloge MIDI maître et esclave (V29 : fenêtre « Connexions », donner le tempo ou suivre une horloge reçue, départ, arrêt et position)
+- [ ] Ableton Link (version bureau) — reporté : il faut un module natif (bibliothèque Link en C++) compilé pour chaque système, impossible à construire et à vérifier ici sans un second appareil Link sur le même réseau ; l'horloge MIDI couvre la synchronisation en attendant
+- [x] Profils de surfaces de contrôle (Launchpad, Launchkey, Push, APC) (V29 : reconnus par leur nom ou choisis à la main ; pads = cases de la vue Live, voyants allumés)
+- [x] Télécommande depuis une tablette (V29 : version bureau, page servie sur le réseau local avec un code ; dans le navigateur, une autre fenêtre)
+- [x] Piste vidéo (V29 : bouton « 🎬 Vidéo », fenêtre flottante calée sur la tête de lecture, départ réglable, extraire le son)
 
 ## V30 · Moteur et plateformes — L — à faire
 

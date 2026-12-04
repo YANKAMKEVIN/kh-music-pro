@@ -1,4 +1,5 @@
 /** Séquenceur : clips audio étirés au tempo, comping et fondus enchaînés, programmation des pas (lecture et Live). */
+import { extNote } from './midiout';
 import { COMP_XFADE, bpmAt, clipEnvAt, clipOn, durAt, stepDur as sd, synthAt, timeOf, type Clip, type Project, type Track } from '../types';
 import { markKey, markedBuffer, warpCacheSize, warpedBy } from './warp';
 import { hitPad, noteExpr, playNote } from './voices';
@@ -163,6 +164,11 @@ function fireClip(mix: Mix, p: Project, buffers: Buffers, tr: Track, n: TrackNod
       const f = nt.s - local;
       if (f < 0 || f >= 1) continue;
       const g = gr ? grooveAt(gr.g, nt.s, gr.amt) : NO_GROOVE;
+      // Instrument externe (V29) : la note part vers le port MIDI (jamais pendant un rendu) ; le son interne seulement si demandé.
+      if (tr.ext) {
+        if (mix.live) extNote(mix.ctx, tr.ext, nt.p, Math.min(1, nt.v * g.vm), t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98));
+        if (!tr.ext.local) continue;
+      }
       playNote(mix, n.input, sp, nt.p, t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98), Math.min(1, nt.v * g.vm), buffers, nt.x && noteExpr(mix, nt.x, t + (f + g.dt) * dur, dur, nt.l));
     }
     if (c.ctl && mix.liveCtl !== tr.id) mix.schedCtl(n, c, local, t, dur, remain, startAudio);

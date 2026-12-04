@@ -21,6 +21,7 @@ export const S = {
   quant: { str: 1, swing: 0, hum: 0.5 }, // V19 : force et swing de la quantification, force de l'humanisation (réglages de séance)
   ctlShow: false, ctlKind: 'pb' as 'pb' | 'mod' | 'at', // V19 : ligne des contrôles joués sous le piano roll, et contrôle affiché
   px: 11,     // pixels par pas dans l'arrangement
+  videoShow: true, // V29 : fenêtre de la vidéo du projet affichée
   stepView: false, // V28 : vue pas à pas du piano roll (séquenceur de notes)
   mt: { strum: 0.25, dir: 'up' as 'up' | 'down', k: 5, n: 8, div: 2, rot: 0, vary: 0.4, rp: 2, rv: 0.2, rt: 0, seed: 1 }, // V28 : réglages des outils MIDI
   epx: 28,    // pixels par pas dans le piano roll (zoom à la molette)
@@ -148,6 +149,11 @@ export function usedBuffers(p: Project): Set<string> {
   }
   return used;
 }
+
+/** Vidéo du projet (V29) : le fichier est gardé tel quel dans l'appareil, à côté des sons. */
+export const saveVideoBlob = (id: string, b: Blob) => idbSet('vid:' + id, b).then(saveOk, e => { saveFailed(e); throw e; });
+export const loadVideoBlob = (id: string) => idbGet<Blob | undefined>('vid:' + id).catch(() => undefined);
+export const dropVideoBlob = (id: string) => idbDel('vid:' + id).catch(() => undefined);
 
 export function addBuffer(id: string, b: AudioBuffer) {
   buffers.set(id, b);

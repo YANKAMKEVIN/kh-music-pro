@@ -1,5 +1,7 @@
 import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
 import { showLoops } from './loops';
+import { showConnections } from './connections';
+import { pickVideo } from '../actions/video';
 import { captureMidi } from '../actions/midi';
 import { showBand } from './band';
 import { engine } from '../audio/engine';
@@ -55,8 +57,18 @@ function wireMenus() {
     // Menu ⋯ d'une piste : liste posée à côté du bouton, au-dessus de la zone des pistes (qui défile et la couperait).
     if (d.open && d.classList?.contains('tmenu')) {
       const list = d.querySelector<HTMLElement>(':scope > .menu-list')!, r = d.querySelector('summary')!.getBoundingClientRect();
-      list.style.left = Math.round(Math.min(r.left, innerWidth - list.offsetWidth - 8)) + 'px';
-      list.style.top = Math.round(r.bottom + 4 + list.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - 4 - list.offsetHeight) : r.bottom + 4) + 'px';
+      // Du côté où il y a le plus de place, sans jamais couvrir son bouton ni sortir de l'écran : une longue liste
+      // (Outils MIDI) défile à l'intérieur.
+      list.style.maxHeight = ''; list.style.overflowY = 'auto';
+      const below = innerHeight - r.bottom - 12, above = r.top - 12, need = list.offsetHeight, down = need <= below || below >= above;
+      list.style.maxHeight = Math.max(120, down ? below : above) + 'px';
+      const left = Math.round(Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8)));
+      const top = Math.round(down ? r.bottom + 4 : Math.max(8, r.top - 4 - list.offsetHeight));
+      list.style.left = left + 'px'; list.style.top = top + 'px';
+      // Dans le panneau du bas (fond flouté), « fixed » se compte depuis le panneau et non depuis l'écran : on corrige l'écart mesuré.
+      const got = list.getBoundingClientRect(), dx = Math.round(got.left) - left, dy = Math.round(got.top) - top;
+      if (dx) list.style.left = (left - dx) + 'px';
+      if (dy) list.style.top = (top - dy) + 'px';
       return;
     }
     if (!d.open || !d.matches?.('details.menu, details.more') || matchMedia('(min-width: 761px)').matches) return;
@@ -128,6 +140,7 @@ export function buildTop(onLang: () => void) {
     item('bExpOpts', [icon('gear', 15), ' ' + t('exp.menu')], showExportOptions));
   const settings = drop('mSettings', [icon('gear', 17)], t('top.settings'),
     item('bMidi', [icon('midi', 15), ' ' + t('top.midiTip')], midiConnect), item('bAudio', [icon('wrench', 15), ' ' + t('aud.title')], showAudio),
+    item('bConn', [icon('midi', 15), ' ' + t('cx.menu')], () => showConnections()),
     h('label', { class: 'mini-in mrow' }, t('top.lang'), langSel));
   // Tout ce qui sort du morceau : export, réglages, aide. Toujours ouvert sur ordinateur ; menu ☰ sur téléphone.
   const more = h('details', { class: 'more', id: 'more' });
@@ -165,7 +178,8 @@ export function buildTop(onLang: () => void) {
   // Barre d'arrangement (V18), juste au-dessus des pistes : ajout de pistes (comme la maquette), grille, zoom, tempo, repères, notes.
   $('abar').setAttribute('aria-label', t('abar.label'));
   $('abar').replaceChildren(
-    h('div', { class: 'grp addtr', role: 'group', 'aria-label': t('abar.addTracks') }, addBtn('drums'), addBtn('synth'), addBtn('audio'), b('bLoops', 'pill', '➰ ' + t('loops.btn'), t('loops.btnTip'), showLoops), b('bBand', 'pill', '🎸 ' + t('band.btn'), t('band.btnTip'), () => showBand())),
+    h('div', { class: 'grp addtr', role: 'group', 'aria-label': t('abar.addTracks') }, addBtn('drums'), addBtn('synth'), addBtn('audio'), b('bLoops', 'pill', '➰ ' + t('loops.btn'), t('loops.btnTip'), showLoops), b('bBand', 'pill', '🎸 ' + t('band.btn'), t('band.btnTip'), () => showBand()),
+      b('bVideo', 'pill', '🎬 ' + t('vid.btn'), t('vid.btnTip'), () => { if (S.project.video && !S.videoShow) { S.videoShow = true; emit(); } else pickVideo(); })),
     h('label', { class: 'mini-in', title: t('top.gridTip') }, t('top.grid'), snap),
     b('bZoomOut', 'icon', '−', t('top.zoomOut'), () => zoom(1 / 1.3)), b('bZoomIn', 'icon', '＋', t('top.zoomIn'), () => zoom(1.3)),
     b('bTempoAdd', 'pill', '♩＋', t('tempo.add'), addTempo),

@@ -3,6 +3,7 @@ const { app, BrowserWindow, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const files = require('./files.cjs');
+const remote = require('./remote.cjs');
 
 // Double-clic sur un .khm dans le Finder (ou glisser sur l'icône du Dock), y compris pour lancer l'application.
 app.on('open-file', (e, p) => { e.preventDefault(); files.openFromSystem(p); });
@@ -44,6 +45,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(allowed.has(permission)));
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
   files.setup();
+  // Télécommande (V29) : serveur éteint tant que l'utilisateur ne l'allume pas dans « Connexions ».
+  remote.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0], path.join(__dirname, '..', 'dist'));
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

@@ -1,12 +1,13 @@
 // V28 — MIDI créatif : grooves, outils MIDI, capture après coup, entrée MIDI des pistes, accord mémorisé.
 import { engine } from '../audio/engine';
+import { extAllOff, extProgram } from '../audio/midiout';
 import { t } from '../i18n';
 import { capLog, heldKeys, kb } from '../input';
 import { phraseNotes } from '../model/capture';
 import { GROOVES, commitGroove, commitGrooveDrums, grooveById, grooveFromHits, hitsOfDrums, hitsOfNotes } from '../model/groove';
 import { randomize, rhythm, strum, vary } from '../model/miditools';
 import { buffers, commit, findClip, findTrack, S } from '../store';
-import { BAR, emptyDrums, newPatternClip, newTrack, NPADS, srcStep, uid, type Clip, type MidiIn, type Note, type Track } from '../types';
+import { BAR, emptyDrums, newPatternClip, newTrack, NPADS, srcStep, uid, type Clip, type ExtOut, type MidiIn, type Note, type Track } from '../types';
 import { toast } from '../ui/dom';
 import { transients } from './voice';
 
@@ -124,4 +125,18 @@ export function memorizeChord(): boolean {
   if (keys.length < 2) { toast(t('cm.hold'), 'error'); return false; }
   kb.mem = keys.map(k => k - keys[0]); kb.chord = 0;
   toast(t('cm.saved', keys.length)); return true;
+}
+
+// ---------- Instrument externe (V29) ----------
+/** Relie la piste à un instrument externe (port et canal), règle son son, ou la rend à son instrument interne (`null`). */
+export function setExt(trackId: string, patch: Partial<ExtOut> | null) {
+  const tr = findTrack(trackId); if (!tr || tr.type !== 'synth') return;
+  if (!patch) { if (tr.ext) { extAllOff([tr.ext]); delete tr.ext; commit(); } return; }
+  const e: ExtOut = { port: '', ch: 1, ...tr.ext, ...patch };
+  e.ch = Math.max(1, Math.min(16, Math.round(e.ch)));
+  for (const k of ['prog', 'msb', 'lsb'] as const) { const v = e[k]; if (v === undefined || !Number.isFinite(v)) delete e[k]; else e[k] = Math.max(0, Math.min(127, Math.round(v))); }
+  if (!e.local) delete e.local;
+  if (tr.ext && (tr.ext.port !== e.port || tr.ext.ch !== e.ch)) extAllOff([tr.ext]);
+  tr.ext = e; commit();
+  if (patch.prog !== undefined || patch.msb !== undefined || patch.lsb !== undefined || patch.port !== undefined) extProgram(e);
 }

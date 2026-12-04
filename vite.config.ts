@@ -33,5 +33,7 @@ const csp = (): Plugin => ({
 // route, elles font recharger la page par Vite au milieu d'une séparation ou d'une transcription (cas SEP23-SEP24).
 export default defineConfig({
   base: './', plugins: [csp()],
+  // Deux pages : l'application, et la télécommande (V29) servie aussi par la version bureau sur le réseau local.
+  build: { rollupOptions: { input: { main: 'index.html', remote: 'remote.html' } } },
   optimizeDeps: { include: ['onnxruntime-web/webgpu', '@tensorflow/tfjs-core', '@tensorflow/tfjs-converter', '@tensorflow/tfjs-backend-wasm', '@tensorflow/tfjs-backend-cpu'] },
 });

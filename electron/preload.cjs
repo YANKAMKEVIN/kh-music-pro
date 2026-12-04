@@ -29,3 +29,16 @@ contextBridge.exposeInMainWorld('khFiles', {
   /** Indique au Mac si le document a des changements non enregistrés (point dans le bouton de fermeture). */
   edited: on => ipcRenderer.send('kh:edited', !!on),
 });
+
+// Télécommande (V29) : la page allume ou éteint le serveur du réseau local, lui donne son état et reçoit les ordres.
+let onCmd = null;
+ipcRenderer.on('kh:remote-cmd', (_e, c) => { if (onCmd) onCmd(c); });
+let onClients = null;
+ipcRenderer.on('kh:remote-clients', (_e, n) => { if (onClients) onClients(Number(n) || 0); });
+contextBridge.exposeInMainWorld('khRemote', {
+  start: () => ipcRenderer.invoke('kh:remote-start'),
+  stop: () => ipcRenderer.invoke('kh:remote-stop'),
+  state: json => ipcRenderer.send('kh:remote-state', str(json).slice(0, 200000)),
+  onCmd: fn => { onCmd = typeof fn === 'function' ? fn : null; },
+  onClients: fn => { onClients = typeof fn === 'function' ? fn : null; },
+});
