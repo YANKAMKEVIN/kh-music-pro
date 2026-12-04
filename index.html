@@ -8,19 +8,36 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <!-- Écran d'attente : le logo, visible dès la première image, retiré par l'application à son premier affichage. -->
+  <!-- Écran d'ouverture : le logo, visible dès la première image, s'anime (onde tracée, logo, nom) puis l'application le retire
+       (src/ui/splash.ts). Tout est ici, sans script : il joue pendant que l'application se charge. -->
   <style>
     html { background: #060914; }
-    #boot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #060914; }
-    #boot span { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; font: 800 32px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #050816;
-      background: #16051f; box-shadow: 0 0 40px rgba(34, 211, 238, .45); animation: bootbeat 1.6s ease-in-out infinite; }
+    #boot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 50%, #120a2a 0%, #060914 62%); transition: opacity .42s ease, transform .42s ease; }
+    #boot.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+    #boot .bwave { position: absolute; left: 0; top: 50%; width: 100%; height: min(34vh, 240px); transform: translateY(-50%); fill: none; stroke: url(#bgrad); stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(167, 139, 250, .7));
+      stroke-dasharray: 1; stroke-dashoffset: 1; animation: bootdraw .95s cubic-bezier(.3, .1, .2, 1) .05s forwards, bootdim .7s ease 1s forwards; }
+    #boot span { position: relative; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 26px; font: 800 32px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #050816;
+      background: #16051f; box-shadow: 0 0 40px rgba(34, 211, 238, .45); opacity: 0; animation: bootin .62s cubic-bezier(.2, 1.5, .4, 1) .38s forwards, bootbeat 1.6s ease-in-out 1.7s infinite; }
+    #boot span::after { content: ''; position: absolute; inset: -2px; border-radius: 28px; border: 2px solid rgba(244, 114, 182, .8); opacity: 0; animation: bootring .9s ease-out .7s forwards; }
     #boot img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+    #boot .bword { position: absolute; top: calc(50% + 74px); left: 0; right: 0; display: flex; justify-content: center; gap: .34em; font: 700 15px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: 0; }
+    #boot .bword i { font-style: normal; opacity: 0; transform: translateY(12px); animation: bootword .5s cubic-bezier(.2, .9, .3, 1) calc(.85s + var(--i) * 45ms) forwards; }
+    #boot .bword .sp { width: .5em; }
+    @keyframes bootdraw { to { stroke-dashoffset: 0; } }
+    @keyframes bootdim { to { opacity: .28; } }
+    @keyframes bootin { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+    @keyframes bootring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
+    @keyframes bootword { to { opacity: 1; transform: none; } }
     @keyframes bootbeat { 50% { transform: scale(1.06); box-shadow: 0 0 64px rgba(167, 139, 250, .7); } }
-    @media (prefers-reduced-motion: reduce) { #boot span { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #boot span { animation: none; opacity: 1; } #boot span::after { animation: none; } #boot .bwave { animation: none; stroke-dashoffset: 0; opacity: .28; } #boot .bword i { animation: none; opacity: 1; transform: none; } #boot, #boot.out { transition: opacity .2s linear; transform: none; } }
   </style>
 </head>
 <body>
-  <div id="boot" aria-hidden="true"><span><img src="/icon-192.png" alt="" width="84" height="84" /></span></div>
+  <div id="boot" aria-hidden="true">
+    <svg class="bwave" viewBox="0 0 1200 200" preserveAspectRatio="none"><defs><linearGradient id="bgrad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#22d3ee" /><stop offset=".55" stop-color="#a78bfa" /><stop offset="1" stop-color="#f472b6" /></linearGradient></defs><path pathLength="1" vector-effect="non-scaling-stroke" d="M0 100 Q12 94 24 100 Q36 106 48 100 Q60 94 72 100 Q84 107 96 100 Q108 93 120 100 Q132 107 144 100 Q156 92 168 100 Q180 109 192 100 Q204 90 216 100 Q228 112 240 100 Q252 86 264 100 Q276 117 288 100 Q300 80 312 100 Q324 125 336 100 Q348 70 360 100 Q372 135 384 100 Q396 58 408 100 Q420 148 432 100 Q444 45 456 100 Q468 162 480 100 Q492 31 504 100 Q516 174 528 100 Q540 21 552 100 Q564 182 576 100 Q588 16 600 100 Q612 184 624 100 Q636 18 648 100 Q660 179 672 100 Q684 26 696 100 Q708 169 720 100 Q732 38 744 100 Q756 155 768 100 Q780 52 792 100 Q804 142 816 100 Q828 65 840 100 Q852 130 864 100 Q876 75 888 100 Q900 120 912 100 Q924 83 936 100 Q948 114 960 100 Q972 88 984 100 Q996 110 1008 100 Q1020 91 1032 100 Q1044 108 1056 100 Q1068 93 1080 100 Q1092 107 1104 100 Q1116 93 1128 100 Q1140 106 1152 100 Q1164 94 1176 100 Q1188 106 1200 100" /></svg>
+    <span><img src="/icon-192.png" alt="" width="96" height="96" /></span>
+    <b class="bword"><i style="--i:0;color:rgb(34,211,238)">K</i><i style="--i:1;color:rgb(56,199,240)">H</i><i class="sp"></i><i style="--i:2;color:rgb(100,175,244)">M</i><i style="--i:3;color:rgb(122,163,246)">U</i><i style="--i:4;color:rgb(144,151,248)">S</i><i style="--i:5;color:rgb(166,140,250)">I</i><i style="--i:6;color:rgb(182,134,237)">C</i><i class="sp"></i><i style="--i:7;color:rgb(213,124,209)">P</i><i style="--i:8;color:rgb(228,119,196)">R</i><i style="--i:9;color:rgb(244,114,182)">O</i></b>
+  </div>
   <header id="top"></header>
   <nav id="abar"></nav>
   <main>

@@ -1393,3 +1393,12 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 8 cas de QA : SI01-SI03 (bouton, repère, barres et position, métronome, rechargement, boucle, export par mesures, MIDI aller-retour), PR01-PR02 (partition gravée, choix des pistes, MusicXML valide, vrai PDF, projet sans notes), AL01-AL02 (copie, retour, seul le contenu choisi joue, un Ctrl+Z, renommer, vide, supprimer, rechargement, son d'une version dormante gardé), V31L (trois langues, au doigt). Campagne complète : 769 cas verts.
 - **Non vérifié** : ouverture du MusicXML dans MuseScore, Sibelius ou Dorico (seulement la structure et le rendu OpenSheetMusicDisplay), impression réelle du PDF.
 - **Pas fait** : Dolby Atmos et surround.
+
+## 35. V32 — Écran d'ouverture animé (version 0.32.0, 04/12/2026)
+
+- Demande du propriétaire (04/12/2026) : un écran d'ouverture de 1 à 3 secondes en « motion design ».
+- **Tout est dans `index.html`** (balises et styles en ligne, aucun script : la règle de contenu de la version construite interdit les scripts en ligne, et l'animation doit jouer pendant le chargement) : `#boot` contient l'onde (`.bwave`, tracé SVG dessiné par `stroke-dashoffset`), le logo (`span > img`, toujours centré) et le nom (`.bword`, une lettre par `<i>`, couleurs du dégradé). Durées : onde 0,05 → 1 s, logo 0,38 → 1 s, anneau 0,7 s, lettres à partir de 0,85 s ; ensuite le logo bat doucement tant que l'application n'est pas prête.
+- **`src/ui/splash.ts`** décide du retrait : `splashWait(elapsed, seen, reduced)` (fonction pure, testée) laisse finir les 2 s à la première ouverture de la session (`sessionStorage kh-splash`), 0 sinon ; `endSplash()` ajoute `.out` (fondu 0,42 s) puis retire l'élément, et rend une promesse tenue au début du fondu. Un toucher ou une touche (même avant que l'application soit prête) passe l'écran sans atteindre l'application dessous.
+- **Fenêtres d'accueil** (`showWelcome`, avis de reprise) : ouvertes après la promesse, sinon une fenêtre modale passerait devant l'écran d'ouverture.
+- QA : OV01-OV03 (déroulé et durée, accueil après, passer au toucher et au clavier, pas d'attente au rechargement, moins d'animations, téléphone). La campagne pose `kh-splash` dans `PAGE_HELPERS` pour ne pas attendre 2 s à chaque page ; `closeWelcome` attend la fin de l'écran d'ouverture. Tests : `tests/unit/splash.test.ts`.
+- **Non vérifié** : le rendu sur un vrai téléphone et dans la version bureau installée (seulement Chromium ici).
