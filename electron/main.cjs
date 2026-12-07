@@ -5,6 +5,7 @@ const path = require('path');
 const files = require('./files.cjs');
 const remote = require('./remote.cjs');
 const updater = require('./updater.cjs');
+const menu = require('./menu.cjs');
 
 // Double-clic sur un .khm dans le Finder (ou glisser sur l'icône du Dock), y compris pour lancer l'application.
 app.on('open-file', (e, p) => { e.preventDefault(); files.openFromSystem(p); });
@@ -26,7 +27,7 @@ const MAC_ICON = path.join(__dirname, 'icon-mac.png');
 
 function createWindow() {
   const win = new BrowserWindow({
-    icon: ICON, width: 1500, height: 920, minWidth: 900, minHeight: 600, backgroundColor: '#060914', title: 'KH Music Pro', autoHideMenuBar: true,
+    icon: ICON, width: 1500, height: 920, minWidth: 900, minHeight: 600, backgroundColor: '#060914', title: 'KH Music Pro', autoHideMenuBar: false,
     webPreferences: NATIVE
       ? { contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, preload: path.join(__dirname, 'native-preload.cjs'), additionalArguments: ['--kh-native=' + MODULE] }
       : { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
@@ -50,6 +51,8 @@ app.whenReady().then(() => {
   remote.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0], path.join(__dirname, '..', 'dist'));
   // Mise à jour (V30) : vérifiée par la page (au démarrage si l'utilisateur le veut), jamais téléchargée sans son accord.
   updater.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0]);
+  // Barre de menus (V33) : construite par la page dans sa langue, dès son chargement.
+  menu.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0]);
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

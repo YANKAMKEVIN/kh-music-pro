@@ -160,7 +160,7 @@ const near = (a, b, tol, msg) => expect(Math.abs(a - b) <= tol, `${msg} (attendu
 
 async function reset() {
   // Module natif simulé (cas NAT et AU) : on le retire, moteur natif arrêté, choix oublié.
-  await page.evaluate(async () => { const k = window.kh; if (k.engine.native) await k.engine.stopNative(); delete window.khNative; try { localStorage.removeItem('kh-native'); } catch { } });
+  await page.evaluate(async () => { const k = window.kh; if (k.engine.native) await k.engine.stopNative(); delete window.khNative; delete window.khMenu; try { localStorage.removeItem('kh-native'); } catch { } });
   // Pont des fichiers simulé (cas DF) : retiré, menu reconstruit sans les commandes de la version bureau.
   await page.evaluate(() => { if (window.khFiles) { delete window.khFiles; window.kh.S.file = { path: '', name: '' }; window.kh.setLang('fr'); } });
   await page.evaluate(() => {
@@ -11271,6 +11271,170 @@ test('OV03', 'Écran d’ouverture (V32)', 'Moins d’animations demandé par le
     expect(g.w0 > 12 && g.w1 < 378 && g.wy > g.lb + 8 && g.sw <= 390, 'nom sous le logo, dans l’écran : ' + JSON.stringify(g));
     await pg.touchscreen.tap(195, 600); await pg.waitForSelector('#boot', { state: 'detached', timeout: 1200 });
   } finally { await c2.close(); }
+});
+
+
+// ——— V33 : barre de menus du système (Mac : en haut de l'écran) ———
+/** Pont de la version bureau simulé (electron/preload.cjs) : garde les menus reçus et les commandes d'édition du système. */
+async function fakeMenu(platform = 'darwin') {
+  await page.evaluate(platform => {
+    window.khMenu = { platform, sets: [], natives: [], fn: null, set(j) { this.sets.push(JSON.parse(j)); }, onCommand(fn) { this.fn = fn; }, native(op) { this.natives.push(op); } };
+    window.kh.v33.installAppMenu();
+    window.mn = {
+      last: () => window.khMenu.sets.at(-1),
+      labels: () => window.khMenu.sets.at(-1).menus.map(m => m.label),
+      item: id => { const walk = xs => { for (const x of xs) { if (x.id === id) return x; const y = x.sub && walk(x.sub); if (y) return y; } }; return walk(window.khMenu.sets.at(-1).menus.flatMap(m => m.items)); },
+      /** Choix dans la barre de menus, comme si on cliquait (key : par un raccourci du clavier). */
+      pick: (id, key = false) => window.khMenu.fn(id, key),
+    };
+  }, platform);
+  await page.waitForFunction(() => window.khMenu.sets.length > 0);
+}
+const menuSettle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+const dropMenu = () => S(() => { delete window.khMenu; delete window.mn; });
+// (un échec dans fakeMenu laisse le pont en place : la remise à zéro du cas suivant le retire aussi)
+test('MN01', 'Barre de menus (V33)', 'Version bureau Mac : la page envoie ses menus (KH Music Pro, Fichier, Édition, Piste, Transport, Présentation, Outils, Fenêtre, Aide) et les renvoie traduits quand on change de langue', async () => {
+  await fakeMenu();
+  try {
+    expect(JSON.stringify(await S(() => mn.labels())) === JSON.stringify(['KH Music Pro', 'Fichier', 'Édition', 'Piste', 'Transport', 'Présentation', 'Outils', 'Fenêtre', 'Aide']), 'menus : ' + await S(() => mn.labels()));
+    const fr = await S(() => ({ save: mn.item('file.save'), sets: window.khMenu.sets.length }));
+    expect(fr.save.label === 'Enregistrer' && fr.save.accel === 'CmdOrCtrl+S', 'Enregistrer ⌘S : ' + JSON.stringify(fr.save));
+    await S(() => window.kh.setLang('en')); await menuSettle();
+    expect((await S(() => mn.labels())).slice(1).join() === 'File,Edit,Track,Transport,View,Tools,Window,Help', 'anglais : ' + await S(() => mn.labels()));
+    await S(() => window.kh.setLang('es')); await menuSettle();
+    expect((await S(() => mn.item('file.save').label)) === 'Guardar', 'espagnol');
+    // Rien n'a changé : rien n'est renvoyé (pas de reconstruction inutile des menus à chaque image).
+    await S(() => window.kh.setLang('fr')); await menuSettle(); const n = await S(() => window.khMenu.sets.length);
+    await S(() => window.kh.emit()); await menuSettle();
+    expect(await S(() => window.khMenu.sets.length) === n, 'menus renvoyés sans changement');
+    // Windows et Linux : pas de menu « KH Music Pro », Quitter dans Fichier.
+    await fakeMenu('win32');
+    const w = await S(() => ({ first: mn.labels()[0], quit: window.khMenu.sets.at(-1).menus[0].items.some(x => x.role === 'quit'), dock: window.khMenu.sets.at(-1).dock.length }));
+    expect(w.first === 'Fichier' && w.quit && !w.dock, 'Windows : ' + JSON.stringify(w));
+  } finally { await dropMenu(); }
+});
+test('MN02', 'Barre de menus (V33)', 'Fichier : Nouveau projet ouvre la fenêtre des projets ; Enregistrer et Enregistrer sous écrivent le fichier ; Projets récents liste les fichiers et en rouvre un', async () => {
+  const files = await S(() => { const f = window.kh.__f = window.qa.fakeFiles(); f.disk['/m/Ancien.khm'] = JSON.stringify(window.kh.S.project); f.recents = ['/m/Ancien.khm']; return true; });
+  expect(files, 'pont des fichiers');
+  await fakeMenu();
+  try {
+    await page.waitForFunction(() => mn.item('recent.0')?.label === 'Ancien');
+    await S(() => mn.pick('file.new')); await page.waitForSelector('#lib[open]'); await page.keyboard.press('Escape');
+    await page.waitForSelector('#lib[open]', { state: 'detached' });
+    await S(() => { window.kh.__f.next.saveAs = '/m/Nouveau.khm'; mn.pick('file.saveAs'); });
+    await page.waitForFunction(() => window.kh.__f.calls.includes('saveAs') && '/m/Nouveau.khm' in window.kh.__f.disk);
+    await page.waitForFunction(() => mn.item('recent.0')?.label === 'Nouveau' && mn.item('recent.1')?.label === 'Ancien');
+    await S(() => mn.pick('file.save')); await page.waitForFunction(() => window.kh.__f.calls.includes('save'));
+    await S(() => mn.pick('recent.1')); await page.waitForFunction(() => window.kh.__f.calls.includes('openRecent'));
+    expect(await S(() => mn.pick('recent.9') === undefined), 'rang absent');
+    await S(() => mn.pick('file.recentClear')); await page.waitForFunction(() => mn.item('recent.0') === undefined);
+    const none = await S(() => window.khMenu.sets.at(-1).menus[1].items.find(x => x.label === 'Projets récents').sub[0]);
+    expect(none.label === 'Aucun projet récent' && none.enabled === false, 'liste vide : ' + JSON.stringify(none));
+  } finally { await dropMenu(); }
+});
+test('MN03', 'Barre de menus (V33)', 'Édition : Annuler et Rétablir grisés sans historique, puis actifs ; Copier, Coller, Couper, Dupliquer, Scinder et Supprimer agissent sur le clip choisi', async () => {
+  await fakeMenu();
+  try {
+    await S(() => { window.kh.resetHistory(); window.kh.emit(); }); await menuSettle();
+    expect(await S(() => !mn.item('edit.undo').enabled && !mn.item('edit.redo').enabled), 'Annuler grisé au départ');
+    const n0 = await S(() => window.kh.S.project.tracks[1].clips.length);
+    await S(() => { const k = window.kh, tr = k.S.project.tracks[1]; k.S.selTrack = tr.id; k.S.selClip = tr.clips[0].id; k.emit(); }); await menuSettle();
+    expect(await S(() => mn.item('edit.copy').enabled && mn.item('edit.split').enabled && !mn.item('edit.paste').enabled), 'clip choisi : Copier actif, Coller grisé');
+    await S(() => mn.pick('edit.copy')); await menuSettle();
+    expect(await S(() => mn.item('edit.paste').enabled), 'Coller actif après Copier');
+    await S(() => mn.pick('edit.paste')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 1, 'collé');
+    await menuSettle(); expect(await S(() => mn.item('edit.undo').enabled), 'Annuler actif');
+    await S(() => mn.pick('edit.undo')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0, 'annulé');
+    await menuSettle(); expect(await S(() => mn.item('edit.redo').enabled), 'Rétablir actif');
+    await S(() => mn.pick('edit.redo')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 1, 'rétabli');
+    await S(() => mn.pick('edit.duplicate')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 2, 'dupliqué');
+    await S(() => { const k = window.kh, c = k.S.project.tracks[1].clips[0]; k.S.selClip = c.id; k.S.selMore.clear(); k.engine.pos = c.start + 4; k.engine.seek(c.start + 4); });
+    await S(() => mn.pick('edit.split')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 3, 'scindé à la tête de lecture');
+    await S(() => mn.pick('edit.cut')); expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 2, 'coupé');
+    await S(() => { const k = window.kh; k.S.selClip = k.S.project.tracks[1].clips[0].id; mn.pick('edit.delete'); });
+    expect(await S(() => window.kh.S.project.tracks[1].clips.length) === n0 + 1, 'supprimé');
+  } finally { await dropMenu(); }
+});
+test('MN04', 'Barre de menus (V33)', 'Dans un champ de texte (nom du projet) : Annuler, Copier, Coller, Tout sélectionner agissent sur le texte (commande du système), jamais sur le morceau', async () => {
+  await fakeMenu();
+  try {
+    await S(() => { window.kh.commit(); }); const before = await S(() => JSON.stringify(window.kh.S.project));
+    await page.focus('#pname'); await menuSettle();
+    expect(await S(() => mn.item('edit.selectAll').enabled && mn.item('edit.paste').enabled && mn.item('edit.undo').enabled), 'actifs dans le champ');
+    await S(() => { for (const id of ['edit.selectAll', 'edit.copy', 'edit.cut', 'edit.paste', 'edit.undo', 'edit.redo']) mn.pick(id); });
+    expect((await S(() => window.khMenu.natives.join())) === 'selectAll,copy,cut,paste,undo,redo', 'commandes du système : ' + await S(() => window.khMenu.natives.join()));
+    expect(await S(() => JSON.stringify(window.kh.S.project)) === before, 'le morceau a changé');
+    await page.evaluate(() => document.activeElement.blur()); await menuSettle();
+    expect(await S(() => !mn.item('edit.selectAll').enabled), 'Tout sélectionner grisé hors champ');
+  } finally { await dropMenu(); }
+});
+test('MN05', 'Barre de menus (V33)', 'Transport : Lecture devient Pause pendant la lecture ; Arrêt, Retour au début ; Boucle et Métronome cochés comme les boutons ; Espace, R, L, M seulement affichés', async () => {
+  await fakeMenu();
+  try {
+    const sp = await S(() => ({ play: mn.item('tr.play'), loop: mn.item('tr.loop') }));
+    expect(sp.play.label === 'Lecture' && sp.play.accel === 'Space' && sp.play.shown, 'Lecture (Espace) : ' + JSON.stringify(sp.play));
+    await S(() => mn.pick('tr.play')); await page.waitForFunction(() => window.kh.engine.playing); await page.waitForFunction(() => mn.item('tr.play').label === 'Pause');
+    await S(() => mn.pick('tr.stop')); await page.waitForFunction(() => !window.kh.engine.playing && mn.item('tr.play').label === 'Lecture');
+    const loop0 = await S(() => window.kh.S.project.loop);
+    await S(() => mn.pick('tr.loop')); await menuSettle();
+    expect(await S(() => window.kh.S.project.loop) === !loop0 && (await S(() => mn.item('tr.loop').checked)) === !loop0, 'Boucle');
+    expect((await page.getAttribute('#bLoop', 'aria-pressed')) === String(!loop0), 'le bouton ⟲ suit');
+    const m0 = await S(() => window.kh.S.project.metronome);
+    await S(() => mn.pick('tr.metro')); await menuSettle(); expect(await S(() => mn.item('tr.metro').checked) === !m0, 'Métronome');
+    await S(() => { window.kh.engine.seek(32); mn.pick('tr.start'); }); expect(await S(() => window.kh.engine.currentStep()) < 0.5, 'retour au début');
+  } finally { await dropMenu(); }
+});
+test('MN06', 'Barre de menus (V33)', 'Piste : nouvelles pistes, Muet et Solo cochés sur la piste choisie, Grouper, Dupliquer et Supprimer ; grisés sans piste choisie', async () => {
+  await fakeMenu();
+  try {
+    const n0 = await S(() => window.kh.S.project.tracks.length);
+    await S(() => { mn.pick('track.synth'); mn.pick('track.audio'); mn.pick('track.drums'); });
+    const types = await S(() => window.kh.S.project.tracks.slice(-3).map(t => t.type).join());
+    expect(types === 'synth,audio,drums', 'nouvelles pistes : ' + types);
+    await S(() => mn.pick('track.mute')); await menuSettle();
+    expect(await S(() => window.kh.S.project.tracks.at(-1).mute && mn.item('track.mute').checked), 'Muet coché');
+    await S(() => mn.pick('track.solo')); await menuSettle(); expect(await S(() => mn.item('track.solo').checked), 'Solo coché');
+    await S(() => mn.pick('track.duplicate')); expect(await S(() => window.kh.S.project.tracks.length) === n0 + 4, 'dupliquée');
+    await S(() => mn.pick('track.delete')); expect(await S(() => window.kh.S.project.tracks.length) === n0 + 3, 'supprimée');
+    const b0 = await S(() => window.kh.S.project.buses.length);
+    await S(() => { const k = window.kh; k.S.selTrack = k.S.project.tracks[0].id; mn.pick('track.group'); });
+    expect(await S(() => window.kh.S.project.buses.length) === b0 + 1 && await S(() => !!window.kh.S.project.tracks[0].out), 'groupe créé');
+    await S(() => { window.kh.S.selTrack = ''; window.kh.emit(); }); await menuSettle();
+    expect(await S(() => !mn.item('track.mute').enabled && !mn.item('track.group').enabled && !mn.item('track.freeze').enabled), 'grisés sans piste');
+  } finally { await dropMenu(); }
+});
+test('MN07', 'Barre de menus (V33)', 'Présentation, Outils, Aide : onglets Éditeur, Mixeur, Live (coché), zoom, Boucles, Musiciens, Connexions, Raccourcis clavier ; Réglages ouvre le menu ⚙', async () => {
+  await fakeMenu();
+  try {
+    await S(() => mn.pick('view.mixer')); await menuSettle();
+    expect(await S(() => window.kh.S.tab === 'mixer' && mn.item('view.mixer').checked && !mn.item('view.editor').checked), 'Mixeur');
+    await S(() => mn.pick('view.live')); expect(await S(() => window.kh.S.tab) === 'live', 'Live');
+    await S(() => mn.pick('view.editor'));
+    const px = await S(() => window.kh.S.px); await S(() => mn.pick('view.zoomIn')); expect(await S(() => window.kh.S.px) > px, 'zoom avant');
+    for (const [id, sel] of [['tools.loops', '#loops[open]'], ['tools.band', '#band[open]'], ['tools.connections', '#conn[open]'], ['help.shortcuts', '#help[open]'], ['tools.audio', '#audio[open]']]) {
+      await page.evaluate(id => mn.pick(id), id); await page.waitForSelector(sel, { timeout: 4000 }); await page.keyboard.press('Escape'); await page.waitForSelector(sel, { state: 'detached', timeout: 4000 });
+    }
+    await S(() => mn.pick('app.settings')); await page.waitForSelector('#mSettings[open]');
+    expect(await page.evaluate(() => !!document.activeElement.closest('#mSettings')), 'focus dans les réglages');
+    await page.keyboard.press('Escape');
+  } finally { await dropMenu(); }
+});
+test('MN08', 'Barre de menus (V33)', 'Raccourci joué une seule fois : ⌘Z géré par la page puis relayé par le menu n’annule qu’un pas ; commande inconnue refusée sans effet', async () => {
+  await fakeMenu();
+  try {
+    await S(() => { const k = window.kh; k.S.project.bpm = 101; k.commit(); k.S.project.bpm = 102; k.commit(); });
+    await page.keyboard.press('Control+z'); await S(() => mn.pick('edit.undo', true));
+    expect(await S(() => window.kh.S.project.bpm) === 101, 'un seul pas annulé : ' + await S(() => window.kh.S.project.bpm));
+    await sleep(300); await S(() => mn.pick('edit.undo', true));
+    expect(await S(() => window.kh.S.project.bpm) !== 101, 'un ⌘Z suivant, venu du menu seul, annule bien');
+    const before = await S(() => JSON.stringify(window.kh.S.project));
+    expect(await S(() => window.kh.v33.run('track.format') === false && window.kh.v33.run('recent.x') === false), 'inconnue acceptée');
+    expect(await S(() => JSON.stringify(window.kh.S.project)) === before, 'effet d’une commande inconnue');
+  } finally { await dropMenu(); }
+});
+test('MN09', 'Barre de menus (V33)', 'Dans le navigateur (sans version bureau) : rien n’est envoyé, la page garde ses boutons ; la description reste complète pour la version bureau', async () => {
+  const r = await S(() => { window.kh.v33.push(); const s = window.kh.v33.spec(); return { bridge: 'khMenu' in window, menus: s.menus.length, top: !!document.getElementById('bSave') }; });
+  expect(!r.bridge && r.menus >= 8 && r.top, JSON.stringify(r));
 });
 
 

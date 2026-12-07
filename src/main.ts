@@ -80,6 +80,8 @@ import { showMidiIn } from './ui/midiin';
 import { capLog, mpe, mpeExpr, targetsFor, heldKeys } from './input';
 import { fine } from './ui/editor/audio-fine';
 import { endSplash } from './ui/splash';
+import * as V33M from './model/appmenu';
+import { currentSpec, installAppMenu, keyHandled, menuState, pushMenu, runCommand } from './ui/appmenu';
 import { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize } from './audio/warp';
 import { pitchCurve, findNotes, analyzeVoice, renderFlex } from './audio/flex';
 import { onsets } from './audio/stretch';
@@ -128,10 +130,10 @@ function keepFocus(draw: () => void) {
   el?.focus({ preventScroll: true });
 }
 
-function renderAll() { keepFocus(() => { setBar(barSteps(S.project.sig || 4, S.project.den), beatSteps(S.project.sig || 4, S.project.den)); engine.sync(); refreshRack(); renderArr(); renderPanel(); renderTop(); }); refreshSurfaces(); pushState(); renderVideo(); }
+function renderAll() { keepFocus(() => { setBar(barSteps(S.project.sig || 4, S.project.den), beatSteps(S.project.sig || 4, S.project.den)); engine.sync(); refreshRack(); renderArr(); renderPanel(); renderTop(); }); refreshSurfaces(); pushState(); renderVideo(); pushMenu(); }
 onChange(renderAll);
 onSelect(() => {
-  refreshSelection();
+  refreshSelection(); pushMenu();
   if (S.tab === 'editor') keepFocus(renderPanel);
   else document.querySelectorAll<HTMLElement>('.strip[data-id]').forEach(e => e.classList.toggle('sel', e.dataset.id === S.selTrack));
 });
@@ -139,7 +141,7 @@ engine.onLive = () => { refreshLive(); refreshSurfaces(); pushState(); };
 engine.onBanks = st => st === 'failed' ? toast(t('toast.bankFailed'), 'error') : toast(t(st === 'loading' ? 'toast.bankLoading' : 'toast.bankReady'));
 midi.onChange = renderTop;
 
-document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab as typeof S.tab; renderPanel(); });
+document.querySelectorAll<HTMLElement>('#tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab as typeof S.tab; renderPanel(); pushMenu(); });
 $('split').onpointerdown = e => {
   e.preventDefault();
   const main = document.querySelector('main') as HTMLElement;
@@ -153,8 +155,8 @@ const down = new Map<string, number>();
 /** Le focus vient-il de la touche Tab (navigation au clavier) plutôt que d'un clic ou d'un doigt ? */
 let focusByTab = false;
 addEventListener('keydown', e => { if (e.key === 'Tab') focusByTab = true; }, true);
-installConnections(); installSurfaces(); installRemote(); void installUpdates();
-{ const a = engine.onStart, b = engine.onHalt; engine.onStart = (t, s) => { a(t, s); setTimeout(pushState, 0); }; engine.onHalt = () => { b(); setTimeout(pushState, 0); }; }   // V29 : sortie MIDI, horloge, surfaces de contrôle
+installConnections(); installSurfaces(); installRemote(); void installUpdates(); installAppMenu();
+{ const a = engine.onStart, b = engine.onHalt; engine.onStart = (t, s) => { a(t, s); setTimeout(pushState, 0); pushMenu(); }; engine.onHalt = () => { b(); setTimeout(pushState, 0); pushMenu(); }; }   // V29 : sortie MIDI, horloge, surfaces de contrôle
 installLearnPicker();   // V28 : en mode « Assigner MIDI », un clic désigne n'importe quel réglage
 addEventListener('pointerdown', () => { focusByTab = false; }, true);
 addEventListener('keydown', e => {
@@ -165,9 +167,9 @@ addEventListener('keydown', e => {
   if (el.tagName !== 'INPUT' && notesKey(e)) { e.preventDefault(); return; }
   if (mod) {
     const fn = ({ z: e.shiftKey ? redo : undo, y: redo, d: duplicateClip, e: splitClip, s: e.shiftKey ? saveFileAs : saveFile, o: openProjectFile, g: groupSelected } as Record<string, () => void>)[k];
-    if (fn) { e.preventDefault(); fn(); }
-    else if (k === 'c' && !getSelection()?.toString()) { if (copyClip()) e.preventDefault(); }
-    else if (k === 'v') { if (pasteClip()) e.preventDefault(); }
+    if (fn) { e.preventDefault(); keyHandled(); fn(); }
+    else if (k === 'c' && !getSelection()?.toString()) { if (copyClip()) { e.preventDefault(); keyHandled(); pushMenu(); } }
+    else if (k === 'v') { if (pasteClip()) { e.preventDefault(); keyHandled(); } }
     return;
   }
   if (e.altKey) return;
@@ -293,7 +295,7 @@ function crashNotice() {
 })();
 
 // Point d'accès pour les tests automatisés (QA) et le débogage.
-Object.assign(window, { kh: { analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, session: { ensureSession, writePerformance, followTarget, sliceClip, savePerformance, setLaunch, editScene, slotToArr, arrToSlot, moveSlotTo, newSlotClip, openSlot, openScene, togglePerfRec }, v31: { score: V31S, scoreModel: V31SM, meter: V31M, alts: V31A, showAlts }, v30: { update: V30U, lighten: V30L, freezeTracks, pool, renderLanes, lastStems }, v29: { out: V29O, connect: V29C, surfaces: V29S, remote: V29R, video: V29V, videoUi: V29VU, showConnections }, v28: { midi: V28A, groove: V28G, tools: V28T, capture: V28C, ui: V28U, showMidiIn, capLog, mpe, mpeExpr, targetsFor, heldKeys }, v27: { voice: V27A, fine, warp: { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize }, flex: { pitchCurve, findNotes, analyzeVoice, renderFlex }, onsets, clipEnvAt }, v26: { parseChord, parseProgression, detectChords, chordLabel, setChord, chordAtStep, genPart, playBand, playMusician, setBarText, writeProgression, recognizeChords, chordsFromBars, showBand, bandTrack }, v25: { loops: { LOOPS, loopShift, loopClip, loopTrack, addLoop, previewLoop, stopLoopPreview, showLoops }, sounds: { traits, presetTags, similarSounds }, wt: { wtSample, wtHarmonics, PH_MODES, organWave } }, v24: { racks: { newRack, rackChains, macroValue, stripById, padStripId, chainStripId, RACK_PRESETS, loadRack, savedRacks }, mods: { newMod, applyMod, modValue, lfoAt, envAt, modTargets }, slices: { equalSlices, detectSlices }, samplerPlay }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
+Object.assign(window, { kh: { v33: { model: V33M, spec: currentSpec, state: menuState, run: runCommand, push: pushMenu, installAppMenu }, analysis: { steadyGrid, bp: bpLast, bpTranscribe, AN, loadSource, loadFile, reset: resetAnalysis, runAnalyzer, addPart, fits, fidelity, showAnalyze, analyzers, registerAnalyzer, toNotes }, recSpan, clock, projectInfo, showWelcome, loopPart, beatsToLaunch, meters: { CLIP_AT, clipped, peakHold }, mixSect: sectOpen, stripActive, beatLight, zoomAt, exportJob, jobPct, cancelExport, S, engine, buffers, addBuffer, commit, emit, renderOffline, encodeWav, renderOpts, renderGroups, exportMidi, importMidi, zip, stretchBuffer, tuneBuffer, kb, learn, showLibrary, createFromTemplate, MIX_PRESETS, setRes, newBus, showRack, newInsert, chain: { stripToChain, chainToStrip, canRevert, stripGet, stripSet }, groups: { groupTrack, moveToGroup, leaveGroup, ungroup, toggleFold, setColor, groupRows }, master: { masterStrip, runMastering, openMastering }, session: { ensureSession, writePerformance, followTarget, sliceClip, savePerformance, setLaunch, editScene, slotToArr, arrToSlot, moveSlotTo, newSlotClip, openSlot, openScene, togglePerfRec }, v31: { score: V31S, scoreModel: V31SM, meter: V31M, alts: V31A, showAlts }, v30: { update: V30U, lighten: V30L, freezeTracks, pool, renderLanes, lastStems }, v29: { out: V29O, connect: V29C, surfaces: V29S, remote: V29R, video: V29V, videoUi: V29VU, showConnections }, v28: { midi: V28A, groove: V28G, tools: V28T, capture: V28C, ui: V28U, showMidiIn, capLog, mpe, mpeExpr, targetsFor, heldKeys }, v27: { voice: V27A, fine, warp: { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize }, flex: { pitchCurve, findNotes, analyzeVoice, renderFlex }, onsets, clipEnvAt }, v26: { parseChord, parseProgression, detectChords, chordLabel, setChord, chordAtStep, genPart, playBand, playMusician, setBarText, writeProgression, recognizeChords, chordsFromBars, showBand, bandTrack }, v25: { loops: { LOOPS, loopShift, loopClip, loopTrack, addLoop, previewLoop, stopLoopPreview, showLoops }, sounds: { traits, presetTags, similarSounds }, wt: { wtSample, wtHarmonics, PH_MODES, organWave } }, v24: { racks: { newRack, rackChains, macroValue, stripById, padStripId, chainStripId, RACK_PRESETS, loadRack, savedRacks }, mods: { newMod, applyMod, modValue, lfoAt, envAt, modTargets }, slices: { equalSlices, detectSlices }, samplerPlay }, liveWams, lastRender, timeOf, bpmAt, bar: () => BAR, PRESETS, makeSynth, detectPitch, startTour, lufs, templateProject, noteOn, noteOff, padHit, onMidi, setLang: (l: 'fr' | 'en' | 'es') => { setLang(l); rebuild(); }, demoProject, resetHistory, listenSystemOpen, measureLoad, store: { saveHealth, versioning, listVersions, restoreVersion, snapshot, saveNow, crash }, showVersions, banks: { BANKS, forgetBank, SUSTAIN_BANKS, loadBank, sampleFor, expressiveSample, bankReady, noteLoudness, touchSoftness, touchCutoff }, createAu, createAuInstrument, auBridge, ioBridge, setNativeEngine, initNative, nativeStartup, setKeyboardLayout: (m: Record<string, string> | null) => { setKeyboardLayout(m && new Map(Object.entries(m))); rebuild(); } } });
 
 // Application installable et utilisable hors-ligne (version construite uniquement).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', async () => {
