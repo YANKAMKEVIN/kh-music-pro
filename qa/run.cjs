@@ -426,7 +426,9 @@ test('D07', 'Pads', 'Jouer les pads au clavier (1–8 et rangée du milieu)', as
 });
 test('D08', 'Pads', 'Charger son propre sample sur un pad, puis revenir au son d\'origine', async () => {
   await page.click('[data-view=pads]'); await pick('.pad[data-pad="2"] [data-act=padload]', TONE);
-  const p = await proj(); expect(p.tracks[0].pads[2] && p.tracks[0].pads[2].name === 'qa-tone', 'sample non chargé');
+  // Le son est décodé en arrière-plan : sur une machine chargée, cela peut prendre plus que la demi-seconde de `pick`.
+  await page.waitForFunction(() => window.kh.S.project.tracks[0].pads?.[2]?.name === 'qa-tone', null, { timeout: 8000 }).catch(() => { });
+  const p = await proj(); expect(p.tracks[0].pads[2] && p.tracks[0].pads[2].name === 'qa-tone', 'sample non chargé : ' + JSON.stringify(p.tracks[0].pads?.[2] ?? null));
   expect(await page.$eval('.pad[data-pad="2"]', e => e.classList.contains('custom')), 'pad non marqué');
   const rms = await S(async () => { const p = JSON.parse(JSON.stringify(window.kh.S.project)); p.tracks = [p.tracks[0]]; const c = p.tracks[0].clips[0]; p.tracks[0].clips = [c]; c.len = 16; c.drums = c.drums.map((r, i) => r.map((_, s) => +(i === 2 && s === 0))); return (await window.qa.stats(p)).rms; });
   expect(rms > 0.02, `sample inaudible au rendu (${rms})`);
