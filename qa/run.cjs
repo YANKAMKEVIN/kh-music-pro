@@ -7947,14 +7947,61 @@ test('SEP14', 'Analyse', 'Ajouter les quatre pistes : quatre pistes audio d\'un 
   await stOpen(); await stLoad({ dur: 6 }); await stRun();
   const n0 = await S(() => window.kh.S.project.tracks.length);
   await page.click('#stAddAll');
+  await until(async () => !(await page.evaluate(() => document.getElementById('analyze')?.open)), 'ajout terminé');
   const names = await S(() => window.kh.S.project.tracks.slice(-4).map(t => t.type + ':' + t.name));
   expect(JSON.stringify(names) === JSON.stringify(['audio:Voix', 'audio:Batterie', 'audio:Basse', 'audio:Autres instruments']), 'pistes ' + names.join(', '));
   expect((await page.textContent('#toast')).includes('4 pistes ajoutées'), 'message');
-  await page.keyboard.press('Escape');
+  expect(!(await page.evaluate(() => document.getElementById('analyze')?.open)), 'la fenêtre se ferme sur le morceau');
   const st = await S(() => { const p = JSON.parse(JSON.stringify(window.kh.S.project)); p.tracks = p.tracks.slice(-4); return window.qa.stats(p); });
   expect(st.rms > 0.02 && !st.bad, `les pistes ajoutées ne s'entendent pas au rendu (${JSON.stringify(st)})`);
   await page.keyboard.press('Control+z');
   expect(await S(() => window.kh.S.project.tracks.length) === n0, 'un Ctrl+Z retire les quatre pistes');
+});
+test('SEP33', 'Analyse', 'Ajouter des pistes séparées se voit : le message passe au-dessus de la fenêtre, « ✓ Dans le morceau » sur la piste ajoutée, « Ajout en cours… » puis fermeture pour toutes les pistes ; en anglais et en espagnol aussi', async () => {
+  await stOpen(); await stLoad({ dur: 4, name: 'chanson.mp3' }); await stRun();
+  await page.click('[data-stem="bass"] [data-role=add]');
+  expect((await page.textContent('[data-stem="bass"] [data-role=add]')).includes('Dans le morceau'), 'état de la piste ajoutée');
+  expect((await page.textContent('[data-stem="vocals"] [data-role=add]')).includes('Ajouter au morceau'), 'les autres restent à ajouter');
+  // le message doit être réellement visible, pas caché sous la fenêtre (elle passe au-dessus de tout)
+  // (le message laisse passer les clics, donc on vérifie qu'il est dans la couche du dessus, montré après la fenêtre)
+  await page.waitForTimeout(400); // fin de l'apparition en fondu (le message monte de 30 px)
+  const top = await page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(), cs = getComputedStyle(el); return { modal: !!document.querySelector('dialog:modal'), top: el.matches(':popover-open'), w: r.width, inView: r.bottom <= innerHeight && r.top >= 0, disp: cs.display, text: el.textContent }; });
+  expect(top.modal && top.top && top.w > 0 && top.inView && top.disp !== 'none' && top.text.includes('Basse'), 'message caché par la fenêtre ' + JSON.stringify(top));
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  // l'état « Ajout en cours… » est posé avant le gros travail (une image au moins)
+  const busy = await page.evaluate(() => new Promise(r => { const b = document.getElementById('stAddAll'); b.click(); r({ txt: b.textContent, dis: b.disabled }); }));
+  expect(busy.txt.includes('Ajout en cours') && busy.dis, 'bouton occupé ' + JSON.stringify(busy));
+  await until(async () => !(await page.evaluate(() => document.getElementById('analyze')?.open)), 'fenêtre fermée après l\'ajout');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0 + 4, 'quatre pistes ajoutées');
+  const vis = await page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(); return el.classList.contains('show') && r.width > 0 && getComputedStyle(el).display !== 'none' && el.textContent.includes('4 pistes'); });
+  expect(vis, 'message visible une fois la fenêtre fermée');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  for (const [l, busyTxt, inSong] of [['en', 'Adding…', '✓ In the song'], ['es', 'Añadiendo…', '✓ En la canción']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await stOpen();
+    await page.click('[data-stem="vocals"] [data-role=add]');
+    expect((await page.textContent('[data-stem="vocals"] [data-role=add]')).includes(inSong), `piste ajoutée en ${l}`);
+    const b = await page.evaluate(() => new Promise(r => { const b = document.getElementById('stAddAll'); b.click(); r(b.textContent); }));
+    expect(b.includes(busyTxt), `bouton occupé en ${l} : ${b}`);
+    await until(async () => !(await page.evaluate(() => document.getElementById('analyze')?.open)), `fermeture en ${l}`);
+    await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+test('MO01', 'Interface', 'Un message émis depuis une fenêtre ouverte (versions du projet) s\'affiche par-dessus elle, dans l\'écran ; une fois la fenêtre fermée, les messages suivants s\'affichent normalement', async () => {
+  await S(() => window.kh.showVersions()); await page.waitForSelector('#lib[open] [data-act=versnap]');
+  await page.click('#lib [data-act=versnap]');
+  await page.waitForTimeout(400);
+  const a = await page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(); return { modal: !!document.querySelector('dialog:modal'), top: el.matches(':popover-open'), show: el.classList.contains('show'), w: r.width, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, op: getComputedStyle(el).opacity, text: el.textContent }; });
+  expect(a.modal && a.top && a.show && a.w > 0 && a.inView && +a.op > 0.8 && a.text.length > 0, 'message caché par la fenêtre ' + JSON.stringify(a));
+  await page.keyboard.press('Escape');
+  await until(async () => !(await page.evaluate(() => document.querySelector('dialog:modal'))), 'fenêtre fermée');
+  await page.waitForTimeout(2700); // l'ancien message est reparti
+  // ajouter une boucle : le message part pendant que la fenêtre se ferme, il doit rester visible ensuite
+  await page.click('#bLoops'); await page.click('#loops li[data-loop="bs_house"] [data-act=loop-add]');
+  await until(async () => !(await page.evaluate(() => document.querySelector('dialog:modal'))), 'fenêtre des boucles fermée');
+  await page.waitForTimeout(400);
+  const b = await page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(); return { show: el.classList.contains('show'), w: r.width, inView: r.top >= 0 && r.bottom <= innerHeight, disp: getComputedStyle(el).display, op: getComputedStyle(el).opacity, text: el.textContent }; });
+  expect(b.show && b.w > 0 && b.inView && b.disp !== 'none' && +b.op > 0.8 && b.text !== 'Version gardée', 'message après fermeture ' + JSON.stringify(b));
 });
 test('SEP15', 'Analyse', 'Les autres analyses lisent la piste séparée : ctx.input(\'vocals\') rend la voix après séparation, le son entier avant', async () => {
   await stOpen(); await stLoad({ dur: 3 });

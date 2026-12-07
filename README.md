@@ -16,6 +16,12 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.33.2 (08/12/2026)
+
+- **Du son à la séquence › Ajouter toutes les pistes** : le bouton affiche « Ajout en cours… » pendant le travail, puis la fenêtre se ferme sur le morceau où les pistes viennent d'arriver. Avant, la fenêtre restait ouverte devant les pistes et on croyait que rien ne s'était passé.
+- Chaque piste séparée déjà ajoutée affiche « ✓ Dans le morceau ».
+- Les messages de confirmation s'affichent au-dessus des fenêtres ouvertes. Avant, ils passaient dessous et restaient invisibles.
+
 ## Version 0.33.1 (07/12/2026)
 
 Correctifs de la version bureau :
