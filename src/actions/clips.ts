@@ -112,6 +112,8 @@ export function chopClip(mode: number) {
 }
 // Copier / coller de clips dans l'arrangement
 let clipCopy: { clip: Clip; type: TrackType } | null = null;
+/** Un clip a-t-il été copié (Coller possible) ? */
+export const hasClipCopy = () => !!clipCopy;
 export function copyClip(): boolean {
   const f = findClip(S.selClip);
   if (!f) return false;

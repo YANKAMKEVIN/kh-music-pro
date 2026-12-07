@@ -49,8 +49,16 @@ const path = require('path');
     const returnFocus = await win.$eval('[data-act=sound-browser]', b => document.activeElement === b);
     await win.click('#bPlay'); await win.waitForTimeout(600);
     const playing = await win.evaluate(() => window.kh.engine.playing && window.kh.engine.currentStep() > 1);
-    console.log(JSON.stringify({ ...r, soundBrowser, returnFocus, playing, errors }));
-    const ok = r.expressive.wurli > 0.001 && r.expressive.bass > 0.001 && r.expressive.percussion > 0.005 && r.expressive.piano > 0.001 && r.expressive.drums > 0.005 && r.csp && r.wamFailed === 0 && r.title.endsWith('KH Music Pro') && r.tracks === 5 && r.rms > 0.02 && r.sampled > 0.005 && r.node === 'undefined' && soundBrowser && returnFocus && playing && !errors.length;
+    await win.click('#bStop');
+    // Barre de menus (V33) : construite par la page dans sa langue ; un choix du menu Transport lance bien la lecture.
+    await win.waitForTimeout(300);
+    const bar = await app.evaluate(({ Menu }) => { const m = Menu.getApplicationMenu(); return m ? { labels: m.items.map(i => i.label), play: !!m.getMenuItemById('tr.play'), save: m.getMenuItemById('file.save')?.accelerator } : null; });
+    await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('tr.play').click());
+    await win.waitForTimeout(500);
+    const menuPlay = await win.evaluate(() => window.kh.engine.playing);
+    const menuOk = !!bar && bar.labels.includes('Transport') && bar.labels.length >= 8 && bar.play && bar.save === 'CmdOrCtrl+S' && menuPlay;
+    console.log(JSON.stringify({ ...r, soundBrowser, returnFocus, playing, bar, menuPlay, errors }));
+    const ok = r.expressive.wurli > 0.001 && r.expressive.bass > 0.001 && r.expressive.percussion > 0.005 && r.expressive.piano > 0.001 && r.expressive.drums > 0.005 && r.csp && r.wamFailed === 0 && r.title.endsWith('KH Music Pro') && r.tracks === 5 && r.rms > 0.02 && r.sampled > 0.005 && r.node === 'undefined' && soundBrowser && returnFocus && playing && menuOk && !errors.length;
     console.log(ok ? 'Version bureau : OK' : 'Version bureau : ÉCHEC');
     process.exitCode = ok ? 0 : 1;
   } finally { await app.close(); }

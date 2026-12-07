@@ -121,3 +121,10 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Partition des pistes d'instrument, export PDF et MusicXML (V31 : fenêtre « Partition… », choix des pistes, grand-portée pour le piano, PDF A4 et MusicXML 4.0 ; notes arrondies à la double-croche)
 - [x] Alternatives de piste (V31 : « Versions de la piste… », copie ou version vide, renommer, supprimer, badge dans l'en-tête, un Ctrl+Z par geste)
 - [ ] Dolby Atmos et surround (priorité faible) — reporté : le navigateur ne sort que la stéréo de façon fiable et le rendu Atmos demande les outils de Dolby (renderer, format ADM BWF) ; rien ici ne permet de l'écouter ni de le vérifier
+
+---
+
+## Demandes du propriétaire hors de cette liste
+
+- [x] Écran d'ouverture animé, dans l'esprit d'Apple — fait en 0.32.0 (V32)
+- [x] Vrais menus du système dans la version bureau (barre de menus du Mac, menu du Dock, barre de la fenêtre sous Windows et Linux), en trois langues — fait en 0.33.0 (V33)

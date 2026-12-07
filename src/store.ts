@@ -35,8 +35,10 @@ export function fileOf(pid: string): { path: string; name: string } {
   try { const v = JSON.parse(localStorage.getItem('kh-file:' + pid) || 'null'); if (v && typeof v.path === 'string') return { path: v.path, name: String(v.name || '') }; } catch { /* ignore */ }
   return { path: '', name: '' };
 }
+/** Fichier enregistré ou ouvert (V33 : la barre de menus relit alors ses projets récents). */
+export const fileLinked: (() => void)[] = [];
 export function linkFile(f: { path: string; name: string }) {
-  S.file = { path: f.path, name: f.name };
+  S.file = { path: f.path, name: f.name }; fileLinked.forEach(fn => fn());
   document.title = (f.path ? f.name : S.project.name) + ' — KH Music Pro';
   try { localStorage.setItem('kh-file:' + S.pid, JSON.stringify(S.file)); } catch { /* stockage désactivé */ }
 }
@@ -93,6 +95,9 @@ export function amend(fn: () => void) {
 /** Abandonne les modifications en cours non validées (glissé annulé par le système) : retour au dernier état enregistré dans l'historique. */
 export function revert() { if (hi >= 0 && JSON.stringify(S.project) !== hist[hi]) { S.project = JSON.parse(hist[hi]); emit(); } }
 export const redo = () => travel(1);
+/** Barre de menus (V33) : Annuler et Rétablir grisés quand il n'y a rien à annuler ou à rétablir. */
+export const canUndo = () => hi > 0;
+export const canRedo = () => hi >= 0 && hi < hist.length - 1;
 
 export const findTrack = (id: string): Track | undefined => S.project.tracks.find(t => t.id === id);
 /** Clip par son identifiant : dans l'arrangement, ou dans la grille de la vue Session (V23, `slot` = numéro de scène). */

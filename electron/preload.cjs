@@ -53,3 +53,13 @@ contextBridge.exposeInMainWorld('khUpdate', {
   install: () => ipcRenderer.invoke('kh:update-install'),
   onEvent: fn => { onUpdate = typeof fn === 'function' ? fn : null; },
 });
+
+// Barre de menus du système (V33) : la page envoie la description des menus, reçoit la commande choisie.
+let onMenu = null;
+ipcRenderer.on('kh:menu-cmd', (_e, id, key) => { if (onMenu) onMenu(str(id), !!key); });
+contextBridge.exposeInMainWorld('khMenu', {
+  platform: process.platform,
+  set: json => ipcRenderer.send('kh:menu-set', str(json).slice(0, 200000)),
+  onCommand: fn => { onMenu = typeof fn === 'function' ? fn : null; },
+  native: op => ipcRenderer.send('kh:menu-native', str(op)),
+});
