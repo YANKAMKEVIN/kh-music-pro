@@ -17,6 +17,7 @@ const path = require('path');
     // « Commencer » le referme en gardant le morceau d'exemple, comme le fait la campagne web (closeWelcome).
     // L'accueil s'ouvre un instant après les clips : on l'attend (au plus 10 s) au lieu de regarder une seule fois,
     // sinon il s'ouvre après coup et intercepte les clics suivants (échec de la CI de main du 28/11).
+    await win.waitForSelector('#boot', { state: 'detached', timeout: 10000 });   // écran d'ouverture (V32) : 2 s, puis l'accueil
     if (await win.waitForSelector('#welcome[open]', { timeout: 10000 }).catch(() => null)) { await win.click('#bWelGo'); await win.waitForSelector('#welcome', { state: 'detached' }); }
     const r = await win.evaluate(async () => {
       const k = window.kh, b = await k.renderOffline(k.S.project), d = b.getChannelData(0); let e = 0;

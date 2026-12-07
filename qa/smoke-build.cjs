@@ -29,6 +29,8 @@ async function open(ctx) {
   page.on('pageerror', e => errors.push(String(e.message || e)));
   await page.goto(URL, { waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('#top')?.children.length && window.kh?.S?.project?.tracks?.length, null, { timeout: 15000 });
+  // Écran d'ouverture (V32) : il joue ses 2 s puis se retire tout seul, avant tout geste.
+  await page.waitForSelector('#boot', { state: 'detached', timeout: 8000 });
   await sleep(800);
   return { page, errors };
 }

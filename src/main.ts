@@ -79,6 +79,7 @@ import * as V28U from './ui/editor/miditools';
 import { showMidiIn } from './ui/midiin';
 import { capLog, mpe, mpeExpr, targetsFor, heldKeys } from './input';
 import { fine } from './ui/editor/audio-fine';
+import { endSplash } from './ui/splash';
 import { markedBuffer, beatOfTime, timeOfBeat, cleanMarks, warpCacheSize } from './audio/warp';
 import { pitchCurve, findNotes, analyzeVoice, renderFlex } from './audio/flex';
 import { onsets } from './audio/stretch';
@@ -274,7 +275,7 @@ function crashNotice() {
   // Téléphone (audit D3) : le morceau s'ouvre avec quatre mesures visibles au lieu d'une et demie.
   if (matchMedia('(max-width: 760px)').matches) S.px = clamp((innerWidth - 156 - 12) / (4 * barSteps(S.project.sig || 4, S.project.den)), 3, 44);
   rebuild();
-  document.getElementById('boot')?.remove();   // l'écran d'attente d'index.html laisse la place à l'application
+  const splash = endSplash();   // l'écran d'ouverture d'index.html finit son animation puis laisse la place à l'application
   engine.prepare().then(() => emit()); // instruments réels du projet rouvert
   // Version bureau macOS : moteur audio natif, activé par défaut (sauf s'il a été désactivé dans les Réglages audio).
   initNative();
@@ -283,9 +284,12 @@ function crashNotice() {
   requestAnimationFrame(frame);
   // Version d'ouverture : on peut toujours revenir au morceau tel qu'il était au démarrage.
   snapshot(crash.found ? 'crash' : 'open').catch(() => { });
-  let welcome = false;
-  try { if (!localStorage.getItem('kh-welcome')) { welcome = true; showWelcome(); localStorage.setItem('kh-welcome', '1'); } } catch { /* stockage désactivé */ }
-  if (crash.found && !welcome) crashNotice();
+  // Les fenêtres d'accueil attendent la fin de l'écran d'ouverture (elles passeraient devant lui).
+  splash.then(() => {
+    let welcome = false;
+    try { if (!localStorage.getItem('kh-welcome')) { welcome = true; showWelcome(); localStorage.setItem('kh-welcome', '1'); } } catch { /* stockage désactivé */ }
+    if (crash.found && !welcome && !document.querySelector('dialog[open]')) crashNotice();
+  });
 })();
 
 // Point d'accès pour les tests automatisés (QA) et le débogage.

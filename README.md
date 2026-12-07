@@ -16,6 +16,10 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.32.0 (04/12/2026)
+
+**Écran d'ouverture animé**, dans l'esprit d'Apple : sur fond noir, un halo de couleur s'épanouit, le logo passe du flou au net, un reflet le balaie, puis « KH Music Pro » apparaît dessous ; l'application se dévoile ensuite en zoom léger et fondu (2 secondes en tout). Un toucher ou une touche le passe ; rechargée dans la même session, l'application s'ouvre sans attendre ; si le système demande moins d'animations, le logo reste fixe. La fenêtre d'accueil n'arrive qu'après.
+
 ## Version 0.31.0 (03/12/2026)
 
 **Écriture et formats** :

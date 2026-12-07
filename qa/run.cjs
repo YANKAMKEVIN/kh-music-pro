@@ -30,6 +30,7 @@ const MIC = (() => { const sr = 44100, n = sr * 2, b = Buffer.alloc(44 + n * 2);
 
 // Outils injectés dans la page (analyse audio par rendu hors-ligne).
 const PAGE_HELPERS = () => {
+  try { sessionStorage.setItem('kh-splash', '1'); } catch { }   // écran d'ouverture déjà vu : la campagne n'attend pas 2 s à chaque page (les cas OV le rejouent)
   window.__PURE = "tr.synth = { ...tr.synth, engine: 'sub', wave: 'sine', mix2: 0, cutoff: 12000, envAmt: 0, reso: 0, a: 0.005, d: 0.1, s: 1, r: 0.05, pitchEnv: 0, octave: 0, touch: 0 };";
   window.qa = {
     async stats(proj) {
@@ -152,7 +153,7 @@ async function openPage(ready) {
  */
 async function settle(pg) { await pg.evaluate(async () => { await document.fonts.ready; await window.kh.engine.prepare(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }); }
 /** Premier lancement d'un profil neuf : l'accueil s'ouvre ; on le referme par « Commencer ». */
-async function closeWelcome(pg) { if (await pg.$('#welcome')) { await pg.click('#bWelGo'); await pg.waitForSelector('#welcome', { state: 'detached' }); } }
+async function closeWelcome(pg) { await pg.waitForSelector('#boot', { state: 'detached' }); if (await pg.$('#welcome')) { await pg.click('#bWelGo'); await pg.waitForSelector('#welcome', { state: 'detached' }); } }
 let page, browser, dialogText, refuseConfirm = false, ignoreErr = null, errors = [];
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const near = (a, b, tol, msg) => expect(Math.abs(a - b) <= tol, `${msg} (attendu ≈ ${b}, obtenu ${typeof a === 'number' ? +a.toFixed(4) : a})`);
@@ -5705,15 +5706,15 @@ test('UX13b', 'Interface', 'Icônes dessinées (suite) : pads, quantification, e
 
 test('UX14a', 'Démarrage', 'Écran d’attente : le logo est dans la page avant le script, puis disparaît ; icônes PNG 192 et 512, version maskable et icône iPhone', async () => {
   const html = await (await page.request.get(BASE)).text();
-  expect(/<div id="boot"[^>]*><span><img[^>]+src="\/icon-192.png"[^>]*><\/span><\/div>/.test(html) && html.indexOf('id="boot"') < html.indexOf('/src/main.ts'), 'le logo d’attente doit être dans la page, avant le script');
-  expect(/#boot span \{[^}]*animation: bootbeat/.test(html) && /prefers-reduced-motion: reduce\) \{ #boot span \{ animation: none/.test(html), 'battement du logo, coupé si le système demande moins d’animations');
+  expect(/<div id="boot"[^>]*>[\s\S]*?<span><img[^>]+src="\/icon-192.png"[^>]*><\/span>[\s\S]*?<\/div>/.test(html) && html.indexOf('id="boot"') < html.indexOf('/src/main.ts'), 'le logo d’attente doit être dans la page, avant le script');
+  expect(/#boot span \{[^}]*bootbeat/.test(html) && /prefers-reduced-motion: reduce\) \{[^@]*#boot span[^{]*\{ animation: none/.test(html), 'battement du logo, coupé si le système demande moins d’animations');
   expect(!(await page.$('#boot')), 'l’écran d’attente reste affiché après le démarrage');
   // Sans script (page bloquée avant son exécution), le logo est bien ce qu'on voit.
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
   try {
     const pg = await c.newPage(); await pg.goto(BASE);
     const b = await pg.$eval('#boot span', e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { w: r.width, cx: r.left + r.width / 2, cy: r.top + r.height / 2, bg: cs.backgroundColor, loaded: e.querySelector('img')?.naturalWidth }; });
-    expect(b.loaded === 192 && b.w >= 60 && Math.abs(b.cx - 195) < 12 && Math.abs(b.cy - 422) < 12 && b.bg === 'rgb(22, 5, 31)', 'logo d’attente : ' + JSON.stringify(b));
+    expect(b.loaded === 192 && b.w >= 60 && Math.abs(b.cx - 195) < 12 && Math.abs(b.cy - 422) < 40 && b.bg === 'rgb(22, 5, 31)', 'logo d’attente : ' + JSON.stringify(b));
   } finally { await c.close(); }
   const man = await (await page.request.get(new URL('manifest.webmanifest', BASE).href)).json(), sizes = {};
   for (const ic of man.icons.filter(i => i.type === 'image/png')) {
@@ -11207,9 +11208,79 @@ test('V31L', 'Partition (V31)', 'Trois langues et au doigt : signatures, partiti
 });
 
 
+// ——— V32 : écran d'ouverture animé ———
+const splashCtx = (opts = {}) => browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'fr-FR', splash: true, ...opts });
+test('OV01', 'Écran d’ouverture (V32)', 'Première ouverture : halo, logo net après flou, reflet et nom en environ 2 s, puis zoom et fondu ; l’accueil n’apparaît qu’après, jamais par-dessus', async () => {
+  const c = await splashCtx();
+  try {
+    const pg = await c.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(BASE); await pg.waitForSelector('.clip', { state: 'attached' });
+    const at = await pg.evaluate(() => performance.now());
+    const s1 = await pg.evaluate(() => { const b = document.getElementById('boot'); return { boot: !!b && !b.classList.contains('out'), welcome: !!document.querySelector('#welcome'), hidden: b?.getAttribute('aria-hidden'), word: b?.querySelector('.bword')?.textContent, glow: !!b?.querySelector('.bglow') }; });
+    expect(s1.boot && !s1.welcome, 'pendant l’animation : écran d’ouverture seul : ' + JSON.stringify(s1));
+    expect(s1.hidden === 'true' && s1.word === 'KH Music Pro' && s1.glow, 'halo, logo et nom, caché des lecteurs d’écran : ' + JSON.stringify(s1));
+    await pg.waitForTimeout(Math.max(0, 1750 - await pg.evaluate(() => performance.now())));
+    const mid = await pg.evaluate(() => { const b = document.getElementById('boot'), cs = e => getComputedStyle(b.querySelector(e)); return { logo: +cs('span').opacity, word: +cs('.bword').opacity, blur: cs('span').filter, still: !b.classList.contains('out') }; });
+    expect(mid.still && mid.logo > 0.95 && mid.word > 0.9 && /blur\(0(\.0\d*)?px\)|none/.test(mid.blur), 'à 1,75 s tout est apparu et net : ' + JSON.stringify(mid));
+    await pg.waitForSelector('#boot', { state: 'detached', timeout: 3000 });
+    const end = await pg.evaluate(() => performance.now());
+    const due = Math.max(2000, at) + 440;   // 2 s d'animation (ou l'application prête plus tard, machine lente) + le fondu
+    expect(end > 2300 && end < due + 800, 'durée totale (2 s + fondu) : ' + Math.round(end) + ' ms, application prête à ' + Math.round(at));
+    await pg.waitForSelector('#welcome[open]', { timeout: 1500 });
+    expect(!errs.length, 'erreur : ' + errs[0]);
+  } finally { await c.close(); }
+});
+test('OV02', 'Écran d’ouverture (V32)', 'Un toucher ou une touche le passe tout de suite, sans agir sur l’application dessous ; rechargé dans la même session, il ne fait plus attendre', async () => {
+  const c = await splashCtx();
+  try {
+    const pg = await c.newPage(); await pg.goto(BASE); await pg.waitForSelector('.clip', { state: 'attached' });
+    const playing0 = await pg.evaluate(() => window.kh.engine.playing);
+    await pg.mouse.click(640, 30);   // là où se trouve le bouton lecture, sous l'écran d'ouverture
+    await pg.waitForSelector('#boot', { state: 'detached', timeout: 1200 });
+    const t = await pg.evaluate(() => performance.now());
+    expect(t < 2000, 'passé au toucher avant la fin de l’animation : ' + Math.round(t) + ' ms');
+    expect(!playing0 && !(await pg.evaluate(() => window.kh.engine.playing)), 'le toucher a lancé la lecture dessous');
+    await pg.reload(); await pg.waitForSelector('#boot', { state: 'detached', timeout: 5000 });
+    const ready = await pg.evaluate(() => performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd), gone = await pg.evaluate(() => performance.now());
+    expect(gone < 1900, 'rechargement dans la session : pas d’attente (' + Math.round(gone) + ' ms, page prête à ' + Math.round(ready) + ')');
+    // Au clavier, dans une nouvelle session.
+    const pg2 = await (await splashCtx()).newPage();
+    try {
+      await pg2.goto(BASE); await pg2.waitForSelector('.clip', { state: 'attached' }); await pg2.keyboard.press('Enter');
+      await pg2.waitForSelector('#boot', { state: 'detached', timeout: 1200 }); expect(await pg2.evaluate(() => performance.now()) < 2000, 'passé au clavier');
+      expect(!(await pg2.evaluate(() => window.kh.engine.playing)), 'la touche n’a rien lancé');
+    } finally { await pg2.context().close(); }
+  } finally { await c.close(); }
+});
+test('OV03', 'Écran d’ouverture (V32)', 'Moins d’animations demandé par le système : logo et nom fixes, pas d’attente ; téléphone : tout tient à l’écran, logo centré', async () => {
+  const c = await splashCtx({ reducedMotion: 'reduce' });
+  try {
+    const pg = await c.newPage(); await pg.goto(BASE, { waitUntil: 'commit' }); await pg.waitForSelector('#boot span', { state: 'attached' });
+    const st = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const cs = e => getComputedStyle(b.querySelector(e)); return { anim: cs('span').animationName, logo: cs('span').opacity, word: cs('.bword').opacity }; });
+    expect(!st || (st.anim === 'none' && st.logo === '1' && st.word === '1'), 'pas d’animation : ' + JSON.stringify(st));
+    await pg.waitForSelector('.clip', { state: 'attached' }); const ready = await pg.evaluate(() => performance.now());
+    await pg.waitForSelector('#boot', { state: 'detached', timeout: 1500 });
+    expect(await pg.evaluate(() => performance.now()) - ready < 900, 'retiré dès que l’application est prête');
+  } finally { await c.close(); }
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR', splash: true });
+  try {
+    const pg = await c2.newPage(); await pg.goto(BASE); await pg.waitForTimeout(Math.max(0, 1500 - await pg.evaluate(() => performance.now())));
+    const g = await pg.evaluate(() => { const b = document.getElementById('boot'); if (!b) return null; const r = e => b.querySelector(e).getBoundingClientRect(), l = r('span'), w = r('.bword'), m = r('.bmark'); return { cx: l.left + l.width / 2, my: m.top + m.height / 2, w0: w.left, w1: w.right, wy: w.top, lb: l.bottom, sw: document.documentElement.scrollWidth }; });
+    expect(g, 'écran d’ouverture déjà parti à 1,5 s');
+    expect(Math.abs(g.cx - 195) < 3 && Math.abs(g.my - 422) < 3, 'logo et nom centrés : ' + JSON.stringify(g));
+    expect(g.w0 > 12 && g.w1 < 378 && g.wy > g.lb + 8 && g.sw <= 390, 'nom sous le logo, dans l’écran : ' + JSON.stringify(g));
+    await pg.touchscreen.tap(195, 600); await pg.waitForSelector('#boot', { state: 'detached', timeout: 1200 });
+  } finally { await c2.close(); }
+});
+
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });
+  // Écran d'ouverture (V32) déjà vu dans toutes les fenêtres de la campagne : elle n'attend pas 2 s à chaque page et la
+  // fenêtre d'accueil arrive tout de suite. Les cas OV demandent une vraie première ouverture (`splash: true`).
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o = {}) => { const { splash, ...opts } = o; const c = await newContext(opts); if (!splash) await c.addInitScript(() => { try { sessionStorage.setItem('kh-splash', '1'); } catch { } }); return c; };
   ctx = await browser.newContext({ viewport: { width: 1500, height: 900 }, acceptDownloads: true, locale: 'fr-FR' });
   await openPage();
 
