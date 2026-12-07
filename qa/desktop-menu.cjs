@@ -42,7 +42,9 @@ const os = require('os');
 
     // Barre complète : chaque commande de la page existe dans le vrai menu.
     await check('barre', 'Toutes les commandes sont dans la barre, en français', async () => {
-      const labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => i.label));
+      // La barre passe en français un instant après le changement de langue (système anglais sur le Mac de GitHub).
+      let labels = [];
+      for (let i = 0; i < 30; i++) { labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => i.label)); if (labels.includes('Fichier')) break; await win.waitForTimeout(100); }
       const want = (process.platform === 'darwin' ? ['KH Music Pro'] : []).concat(['Fichier', 'Édition', 'Piste', 'Transport', 'Présentation', 'Outils', 'Fenêtre', 'Aide']);
       expect(labels.join() === want.join(), 'menus : ' + labels);
       const ids = await S(() => window.kh.v33.model.COMMANDS.filter(c => !['app.updates', 'file.saveAs', 'file.recentClear'].includes(c)));
