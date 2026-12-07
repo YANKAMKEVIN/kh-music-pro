@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KH Music Pro : à qui vendre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: étude de marché nette, conclusion d'abord, comme un desk graphique.
+   IDEA: la page se comporte comme la vue « arrangement » d'une station audio : chaque cible est une piste.
+   PICTURE: une timeline de pistes colorées (cibles) avec leurs clips de lancement sur 6 mois.
+   COLOUR and TYPE: rouge vinyle #d7263d en champ dominant, blanc, encre #18121e, accent sarcelle #0a9396. Archivo + Inter.
+   LAYOUT: bandeau rouge avec verdict et chiffres, arrangement dessous, puis cibles, concurrents, prix, canaux, plan. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141017);--ink:light-dark(#18121e,#f3eef4);--mute:light-dark(#5d5464,#b4a9b8);--line:light-dark(#e7e1ea,#2d2533);--red:#d7263d;--redd:light-dark(#b81d31,#e0475b);--teal:#0a9396;--card:light-dark(#faf7fb,#1c1720);--lane:light-dark(#f3eff5,#221c27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.6vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);font-weight:700;margin-bottom:10px}
+h3{font-size:19px;font-weight:700}
+p{max-width:68ch}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--red);color:#fff}
+.hero p{color:#ffe9ec;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:26px}
+.kpi{border-top:2px solid rgba(255,255,255,.5);padding-top:10px}
+.kpi b{display:block;font:800 clamp(26px,3vw,36px)/1 Archivo,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:#ffe9ec}
+.arr{background:var(--lane);border-radius:14px;padding:16px;margin-top:-34px;box-shadow:0 10px 30px rgba(24,18,30,.12)}
+.fig{position:relative;min-height:330px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);margin:8px 0 0}
+.nav{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;padding:18px 0 0}
+.nav a{color:var(--redd);text-decoration:none;font-weight:600}
+.nav a:hover{text-decoration:underline}
+.segs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px;margin-top:18px}
+.seg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;border-left:6px solid var(--c)}
+.seg .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--c);margin-bottom:6px}
+.seg dl{display:grid;grid-template-columns:7.5em 1fr;gap:4px 10px;margin:12px 0 0;font-size:15px}
+.seg dt{color:var(--mute)}.seg dd{margin:0}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:14px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{white-space:nowrap}
+tr.us td{background:color-mix(in srgb,var(--teal) 12%,transparent);font-weight:600}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:16px}
+.tier{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--card)}
+.tier.hot{border:2px solid var(--teal)}
+.tier .p{font:800 32px/1 Archivo,sans-serif;margin:8px 0 4px;white-space:nowrap}
+.tier .p small{font:500 15px Inter,sans-serif;color:var(--mute)}
+.tier ul{padding-left:18px;margin:10px 0 0;font-size:15px}
+.steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:0}
+.steps li{display:grid;grid-template-columns:9em 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.steps .t{font:700 17px Archivo,sans-serif;color:var(--redd)}
+.risk{background:var(--card);border-left:6px solid var(--teal);padding:14px 18px;border-radius:8px;margin-top:14px}
+.src{font-size:14px;color:var(--mute)}.src a{color:inherit}
+.note{font-size:13px;color:var(--mute)}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:20px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.steps li{grid-template-columns:1fr;gap:4px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.arr{margin-top:-20px;padding:10px}}
+@media(prefers-reduced-motion:no-preference){.clip{animation:grow .9s ease-out both}@keyframes grow{from{transform:scaleX(0)}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band hero"><div class="wrap">
+  <h1>Vends d'abord aux beatmakers débutants et aux musiciens qui apprennent, à 6,99 € par mois</h1>
+  <p>KH Music Pro est le seul outil qui marche partout, coûte moins de la moitié de BandLab Pro et transforme une chanson en parties jouables. Les écoles et l'Afrique francophone viennent ensuite, dès le 4e mois.</p>
+  <div class="kpis">
+    <div class="kpi"><b>3,6 Md$</b><span>marché mondial des stations audio en 2026, +6,7 %/an</span></div>
+    <div class="kpi"><b>4,6 Md$</b><span>éducation musicale en ligne en 2026, +14,9 %/an</span></div>
+    <div class="kpi"><b>70 M+</b><span>musiciens sur Moises, qui sépare les pistes d'une chanson</span></div>
+    <div class="kpi"><b>4,22 → 3,42</b><span>note de BandLab après son nouveau mur payant (nov. 2026)</span></div>
+  </div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="arr">
+    <div class="fig" id="fig"><svg id="sv" role="img" aria-label="Plan de lancement sur six mois, une piste par cible"></svg></div>
+    <p class="cap">Le plan vu comme un arrangement : une piste par cible, un clip par action, de janvier à juin 2027, après la préparation de décembre.</p>
+  </div>
+  <nav class="nav scroll"><a href="#cibles">Cibles</a><a href="#concurrents">Concurrents</a><a href="#prix">Prix</a><a href="#canaux">Canaux</a><a href="#plan">Plan</a><a href="#risques">Risques</a><a href="#sources">Sources</a></nav>
+</div></section>
+
+<section class="band" id="cibles" style="padding-top:8px"><div class="wrap">
+  <h2>Cinq cibles, deux à attaquer tout de suite</h2>
+  <p>Classées par facilité de vente et par avantage de KH Music Pro. Les tailles viennent des sources en bas de page ; les priorités sont ma recommandation.</p>
+  <div class="segs" id="segs"></div>
+</div></section>
+
+<section class="band" id="concurrents" style="background:var(--card)"><div class="wrap">
+  <h2>Les concurrents coûtent 13 à 15 $ par mois, ou 99 à 749 $ d'un coup</h2>
+  <p>Aucun ne combine navigateur, Windows, Mac, Linux et téléphone avec un seul compte. Aucun ne reconstitue une chanson en parties calées sur le tempo directement dans la station audio.</p>
+  <table class="stack">
+    <thead><tr><th>Produit</th><th>Modèle</th><th>Prix</th><th>Plateformes</th><th>Faille à exploiter</th></tr></thead>
+    <tbody id="comp"></tbody>
+  </table>
+  <p class="note">Prix publics en dollars US relevés début décembre 2026, hors promotions sauf mention.</p>
+</div></section>
+
+<section class="band" id="prix"><div class="wrap">
+  <h2>Prix recommandé : gratuit pour accrocher, 6,99 € pour reconstituer sans limite</h2>
+  <p>Moins de la moitié de BandLab Pro (14,99 $), au niveau de l'offre étudiante d'Apple, et une licence à vie pour les acheteurs de FL Studio qui détestent l'abonnement.</p>
+  <div class="tiers" id="tiers"></div>
+  <p class="note">Ce sont mes propositions, à valider avec un test de prix sur la liste d'attente.</p>
+</div></section>
+
+<section class="band" id="canaux" style="background:var(--card)"><div class="wrap">
+  <h2>Où trouver ces clients</h2>
+  <table class="stack">
+    <thead><tr><th>Canal</th><th>Cible</th><th>Ce qu'on y fait</th><th>Coût</th></tr></thead>
+    <tbody id="chan"></tbody>
+  </table>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>Plan de lancement en six mois</h2>
+  <ol class="steps" id="steps"></ol>
+  <h3 style="margin-top:28px">Objectifs à fin juin 2027</h3>
+  <p>20 000 comptes gratuits, 4 % de conversion, soit environ 800 abonnés Pro et 5 600 € de revenu mensuel, plus 5 écoles pilotes. Ce sont des objectifs, pas des prévisions mesurées.</p>
+</div></section>
+
+<section class="band" id="risques" style="padding-top:0"><div class="wrap">
+  <h2>Trois risques à régler avant le lancement</h2>
+  <div class="risk"><b>Droits d'auteur.</b> Reconstituer une chanson du commerce est acceptable pour s'entraîner chez soi, pas pour publier ou revendre les parties. Garder la reconstitution privée par défaut et l'écrire dans les conditions d'utilisation.</div>
+  <div class="risk"><b>Commissions des stores.</b> Apple et Google prennent 15 à 30 % des abonnements dans l'app. Vendre en priorité sur le site web, et garder le prix mobile un peu plus haut.</div>
+  <div class="risk"><b>Paiement en Afrique.</b> Le mobile money récurrent reste limité. Proposer des passes de 1, 3 ou 12 mois payés en une fois par CinetPay ou PayDunya.</div>
+</div></section>
+
+<footer class="band" id="sources" style="background:var(--card)"><div class="wrap src">
+  <h3 style="color:var(--ink);margin-bottom:8px">Sources</h3>
+  <p>Marché des stations audio : <a href="https://www.imarcgroup.com/digital-audio-workstation-market">IMARC</a>. Éducation musicale en ligne : <a href="https://mordorintelligence.com/industry-reports/online-music-education-market">Mordor Intelligence</a>. BandLab : <a href="https://blog.bandlab.com/bandlab-membership/">blog BandLab</a>, <a href="https://mwm.ai/articles/app-updates/bandlab-music-maker-beats-v11-36-0-locks-audio-effects-behind-15-paywall-november-2026">MWM, mur payant v11.36</a>. FL Studio : <a href="https://www.image-line.com/fl-studio/editions">Image-Line</a>, <a href="https://www.gmapswidget.com/fl-studio-cost-explained-6-editions-pricing-and-upgrade-options/">détail des prix</a>. Ableton : <a href="https://www.ableton.com/shop/live/">boutique Ableton</a>. Logic et Creator Studio : <a href="https://shade.inc/blog/apple-logic-pro-pricing-2026-cost-subscription-creator-studio-alternatives">Shade</a>. Soundtrap : <a href="https://www.capterra.com/p/209734/Soundtrap/pricing/">Capterra</a>, <a href="https://edu.soundtrap.com/which-soundtrap-plan-should-you-choose/">offres éducation</a>. Moises : <a href="https://www.moises.ai">moises.ai</a>. Mobile money : <a href="https://kolonell.com/fr/blog/choisir-agregateur-paiement-mobile-money-afrique-francophone-2026">Kolonell</a>.</p>
+</div></footer>
+
+<script>{
+const esc=s=>String(s);
+const segs=[
+ {c:'#d7263d',p:'Priorité 1',n:'Beatmakers débutants',size:'BandLab revendique plus de 100 M de créateurs ; FL Studio démarre à 99 $',why:'Pas d’installation, marche sur le PC de la famille et sur le téléphone, prix bas',price:'Gratuit puis Pro 6,99 €/mois',ch:'TikTok, YouTube Shorts, Discord, concours de beats'},
+ {c:'#0a9396',p:'Priorité 1',n:'Musiciens qui apprennent des morceaux',size:'Plus de 70 M de musiciens sur Moises, qui ne fait que séparer les pistes',why:'Ton avantage unique : les parties deviennent jouables et éditables, calées sur le tempo',price:'Pro 6,99 €/mois, ou à vie 149 €',ch:'Créateurs de reprises guitare/piano, recherche Google « jouer [morceau] »'},
+ {c:'#7b2cbf',p:'Priorité 2, dès le mois 4',n:'Écoles de musique et profs',size:'Éducation musicale en ligne : 4,6 Md$ en 2026, +14,9 %/an',why:'Tourne dans le navigateur, sur Chromebook et PC Windows, sans Mac',price:'3 €/élève/an, 30 sièges minimum',ch:'Profs ambassadeurs, conservatoires, salons éducatifs'},
+ {c:'#ee9b00',p:'Priorité 2, dès le mois 4',n:'Afrique francophone et Amérique latine',size:'Ableton et Mac hors de prix localement ; le mobile money domine',why:'Marche sur un Android d’entrée de gamme, prix local',price:'1 500 FCFA/mois en passes, prix localisés en BRL et MXN',ch:'WhatsApp, beatmakers afrobeats et amapiano, studios locaux'},
+ {c:'#3a86ff',p:'Priorité 3',n:'Créateurs de contenu',size:'Gros volume mais faible fidélité',why:'Remix ou prod rapide sur téléphone pour une vidéo',price:'Gratuit, puis Pro',ch:'Modèles prêts à l’emploi, export vidéo vertical'}
+];
+document.getElementById('segs').innerHTML=segs.map(s=>`<article class="seg" style="--c:${s.c}"><span class="tag">${s.p}</span><h3>${s.n}</h3><dl><dt>Taille</dt><dd>${s.size}</dd><dt>Pourquoi payer</dt><dd>${s.why}</dd><dt>Prix</dt><dd>${s.price}</dd><dt>Canal</dt><dd>${s.ch}</dd></dl></article>`).join('');
+
+const comp=[
+ ['BandLab','Gratuit + abonnement','Pro 14,99 $/mois ou 149,99 $/an','Navigateur, iOS, Android','Réglages d’effets payants depuis nov. 2026, utilisateurs en colère'],
+ ['FL Studio','Achat unique, mises à jour à vie','99 à 499 $ ; Mobile ≈ 14,99 $','Windows, Mac ; app mobile séparée','Deux produits distincts, pas de navigateur'],
+ ['Ableton Live 12','Achat unique ou location-achat','Intro 99 $, Standard 349 $, Suite 749 $','Windows, Mac','Cher et complexe pour un débutant'],
+ ['Logic Pro','Achat Mac ou abonnement Creator Studio','199,99 $ ; iPad 12,99 $/mois ; étudiants 2,99 $/mois','Mac, iPad','Apple uniquement'],
+ ['GarageBand','Gratuit','0 $','Mac, iPhone, iPad','Apple uniquement, limité'],
+ ['Soundtrap','Abonnement ; offre éducation par classe, école, académie','9,99 à 17,99 $/mois','Navigateur','Pas de reconstitution de chanson'],
+ ['Moises','Gratuit + abonnement','Prix derrière connexion','Web, mobile','Sépare les pistes mais n’est pas une station audio'],
+ ['KH Music Pro (proposé)','Gratuit + Pro + à vie','6,99 €/mois, 59 €/an, 149 € à vie','Navigateur, Windows, Mac, Linux, téléphone','']
+];
+document.getElementById('comp').innerHTML=comp.map((r,i)=>`<tr${i===comp.length-1?' class="us"':''}>${r.map((c,j)=>`<td${j===2?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('');
+
+const tiers=[
+ {n:'Gratuit',p:'0 €',u:['3 projets','3 reconstitutions de chanson par mois','Export MP3']},
+ {n:'Pro',p:'6,99 €',s:'/mois',hot:1,u:['59 €/an, soit 2 mois offerts','Reconstitution illimitée','Export WAV et pistes séparées','Tous les effets réglables, pour se démarquer de BandLab']},
+ {n:'Pro à vie',p:'149 €',u:['Pour les acheteurs de FL Studio','Paiement unique, mises à jour comprises 3 ans']},
+ {n:'Écoles',p:'3 €',s:'/élève/an',u:['30 sièges minimum','Gestion de classe, Google Classroom','Pilote gratuit d’un trimestre']},
+ {n:'Prix local',p:'1 500 FCFA',s:'/mois',u:['Passes de 1, 3 ou 12 mois','Mobile money via CinetPay ou PayDunya (2 à 3,5 % de frais)']}
+];
+document.getElementById('tiers').innerHTML=tiers.map(t=>`<div class="tier${t.hot?' hot':''}"><h3>${t.n}</h3><div class="p">${t.p}${t.s?` <small>${t.s}</small>`:''}</div><ul>${t.u.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+const chan=[
+ ['TikTok et YouTube Shorts','Beatmakers, créateurs','3 vidéos par semaine : « je transforme ce morceau en parties jouables en 30 secondes »','Temps'],
+ ['Micro-créateurs (5 000 à 50 000 abonnés)','Beatmakers, apprenants','20 créateurs payés en licences à vie et en commission de 30 % la 1re année','Licences + commission'],
+ ['Discord KH Music Pro','Tous','Concours de beats mensuel, retours sur les prods, bêta-testeurs','Temps'],
+ ['Reddit et forums','Beatmakers','r/WeAreTheMusicMakers, r/makinghiphop, alternatives à BandLab après le mur payant','Temps'],
+ ['Recherche Google','Apprenants','Pages « apprendre à jouer [morceau] » qui renvoient vers l’outil','Temps'],
+ ['Profs et conservatoires','Écoles','Pilote gratuit d’un trimestre, puis licence par élève','Démo + suivi'],
+ ['WhatsApp et studios locaux','Afrique francophone','Ambassadeurs à Abidjan, Douala, Dakar ; prix local','Faible']
+];
+document.getElementById('chan').innerHTML=chan.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const steps=[
+ ['Décembre','Page d’accueil et liste d’attente avec test de prix. Préparer 30 vidéos courtes. Mettre en avant « tous tes réglages restent libres » face à BandLab.'],
+ ['Janvier','Bêta publique gratuite, serveur Discord, premiers 20 micro-créateurs.'],
+ ['Février','Lancement de l’offre Pro et de la licence à vie. Product Hunt et Reddit. Premier concours de beats.'],
+ ['Mars','Pages Google « apprendre [morceau] ». Mesurer la conversion gratuit vers Pro, ajuster le prix.'],
+ ['Avril','Pilote dans 5 écoles ou conservatoires. Passes mobile money en Côte d’Ivoire, au Cameroun et au Sénégal.'],
+ ['Mai et juin','Prix localisés au Brésil et au Mexique. Offre écoles pour la rentrée de septembre.']
+];
+document.getElementById('steps').innerHTML=steps.map(s=>`<li><span class="t">${s[0]}</span><span>${s[1]}</span></li>`).join('');
+
+const lanes=[
+ {n:'Beatmakers',c:'#d7263d',k:[[0,1,'Bêta'],[1,6,'Pro, licence à vie, concours']]},
+ {n:'Apprenants',c:'#0a9396',k:[[0,1,'Bêta'],[1,2,'Lancement'],[2,6,'Pages Google']]},
+ {n:'Écoles',c:'#7b2cbf',k:[[3,5,'5 pilotes'],[5,6,'Offre rentrée']]},
+ {n:'Afrique, LatAm',c:'#ee9b00',k:[[3,4,'Mobile money'],[4,6,'Prix locaux']]},
+ {n:'Créateurs',c:'#3a86ff',k:[[1,6,'Modèles et export vidéo']]}
+];
+const months=['Janv.','Févr.','Mars','Avr.','Mai','Juin'];
+const sv=document.getElementById('sv');
+const draw=()=>{const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const narrow=W<520;const L=narrow?92:130,T=30,lh=(H-T-6)/lanes.length,u=(W-L-6)/6;
+ let o='';
+ months.forEach((m,i)=>{const x=L+i*u;o+=`<line x1="${x}" y1="${T-6}" x2="${x}" y2="${H}" stroke="currentColor" stroke-opacity=".12"/>`;o+=`<text x="${x+6}" y="${T-12}" font-size="13" fill="currentColor" fill-opacity=".65">${narrow?m.slice(0,3):m}</text>`;});
+ lanes.forEach((l,i)=>{const y=T+i*lh;o+=`<text x="0" y="${y+lh/2+5}" font-size="${narrow?12:14}" font-weight="600" fill="currentColor">${l.n}</text>`;
+  l.k.forEach(k=>{const x=L+k[0]*u+2,w=(k[1]-k[0])*u-4,h=lh-14;o+=`<g class="clip" style="transform-origin:${x}px 0"><rect x="${x}" y="${y+7}" width="${w}" height="${h}" rx="7" fill="${l.c}"/><rect x="${x}" y="${y+7}" width="${w}" height="${Math.min(10,h/3)}" rx="7" fill="#fff" fill-opacity=".18"/>`;
+   const amp=h*.22,cy=y+7+h*.62;let p='';const steps=Math.max(4,Math.floor(w/7));for(let j=0;j<steps;j++){const xx=x+6+j*((w-12)/steps);const a=amp*(.35+.65*Math.abs(Math.sin(j*1.7+i*2.3+k[0]*3)));p+=`M${xx.toFixed(1)} ${(cy-a).toFixed(1)}V${(cy+a).toFixed(1)}`;}
+   o+=`<path d="${p}" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>`;
+   if(w>70)o+=`<text x="${x+9}" y="${y+7+16}" font-size="${narrow?11:13}" font-weight="600" fill="#fff">${k[2]}</text>`;o+='</g>';});});
+ sv.innerHTML=o;sv.style.color=getComputedStyle(document.body).color;};
+const ro=new ResizeObserver(draw);ro.observe(sv);draw();
+}</script>
+</body>
+</html>
