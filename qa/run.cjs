@@ -6468,6 +6468,25 @@ test('AN03', 'Analyse', 'Une analyse qui échoue affiche un message ; une analys
   expect(!(await page.textContent('#toast')).includes('annulé'), 'une annulation ne doit pas s\'afficher comme une panne');
   await page.keyboard.press('Escape');
 });
+test('AN03b', 'Analyse', 'Fenêtre fermée pendant un calcul : il continue, un indicateur « 🎧 nom · % » le suit en bas de l’écran et rouvre la fenêtre ; à la fin, un message « terminé » avec « Voir »', async () => {
+  await S(() => window.kh.analysis.registerAnalyzer({ id: 'qa-bg', order: 0, title: () => 'Séparation test', help: () => '', run: (ctx, prog, sig) => new Promise((ok, ko) => { let f = 0; const iv = setInterval(() => { prog(f = Math.min(1, f + 0.05)); if (f >= 1) { clearInterval(iv); ok(); } }, 100); sig.addEventListener('abort', () => { clearInterval(iv); ko(new Error('annulé')); }); }) }));
+  await menu('bAnalyze'); await anTone([[220, 0, 1]], 1);
+  await page.click('[data-an="qa-bg"] [data-role="run"]'); await page.waitForSelector('[data-an="qa-bg"] .xprog');
+  expect(!(await page.$('#anChip')), 'indicateur visible fenêtre ouverte');
+  await page.click('#analyze form button');   // « Fermer »
+  await page.waitForSelector('#anChip', { timeout: 2000 });
+  const c1 = await page.textContent('#anChip'); await sleep(400); const c2 = await page.textContent('#anChip');
+  expect(/Séparation test · \d+ %/.test(c1) && c1 !== c2, 'indicateur qui avance : ' + c1 + ' → ' + c2);
+  expect(await page.$eval('#anChip', b => b.offsetHeight >= 44), 'indicateur trop petit pour le doigt');
+  // On continue à travailler : la lecture marche pendant le calcul.
+  await page.keyboard.press('Space'); await sleep(300); expect(await S(() => window.kh.engine.playing), 'lecture impossible pendant le calcul'); await page.keyboard.press('Space');
+  await page.click('#anChip'); await page.waitForSelector('#analyze[open]'); expect(!(await page.$('#anChip')), 'indicateur resté avec la fenêtre ouverte');
+  await page.click('#analyze form button'); await page.waitForSelector('#anChip');
+  await until(async () => (await page.textContent('#toast')).includes('« Séparation test » est terminé'), 'message de fin attendu', 5000);
+  expect(!(await page.$('#anChip')), 'indicateur resté après la fin');
+  await page.click('#toast [data-act=toastact]'); await page.waitForSelector('#analyze[open]');
+  await page.keyboard.press('Escape');
+});
 test('AN04', 'Analyse', 'Un fichier qui n\'est pas un son est refusé avec un message clair, en trois langues', async () => {
   await menu('bAnalyze');
   await page.setInputFiles('#analyze input[type=file]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('pas du son') });

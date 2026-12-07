@@ -23,6 +23,7 @@ Correctifs de la version bureau :
 - **Fichier › Exporter › Morceau en MP3** était absent du menu : il est revenu.
 - Sur Mac, un clic dans la fenêtre agit même quand l'application n'était pas au premier plan (avant, ce premier clic ne faisait que l'activer).
 - Un second lancement de l'application ramène la fenêtre déjà ouverte au lieu d'ouvrir une deuxième copie qui se disputait la sauvegarde.
+- **Du son à la séquence** : on peut fermer la fenêtre pendant une séparation et continuer à travailler ; un indicateur « 🎧 Séparer les pistes · 42 % » en bas à gauche suit le calcul (le toucher rouvre la fenêtre), et un message « … est terminé » avec « Voir » arrive à la fin.
 - Nouvelle vérification automatique : chaque commande de la barre de menus est choisie dans la vraie application de bureau et son effet vérifié, sous Linux et sur un vrai Mac à chaque version.
 
 ## Version 0.33.0 (07/12/2026)
