@@ -1378,3 +1378,18 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - 6 cas de QA : UP01-UP02 (mise à jour avec un pont simulé : bandeau, téléchargement demandé, avancement, redémarrage, réglage gardé, mode Mac, erreur, version web sans menu), MC01-MC03 (pistes séparées en parallèle et dans l'ordre, alléger : 3 pistes gelées ensemble, même son, un Ctrl+Z, tout dégeler, chevauchement réel des rendus), V30L (trois langues, au doigt).
 - **Non vérifié** : une vraie mise à jour de bout en bout (il faut deux releases publiées avec les fichiers `latest*.yml` : la première arrivera avec la 0.30.0, la vérification réelle avec la suivante), le gain de temps sur une vraie machine, Windows. Aucune signature réelle (pas de certificat).
 - **Pas fait** : VST3 sous Windows.
+
+## 34. V31 — Écriture et formats (version 0.31.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Signatures en cours de morceau** : `Project.sigs` = liste `{bar, sig, den}` (mesure comptée depuis 0, jamais 0 : la signature de départ reste `p.sig`/`p.den`). Toute la conversion mesure ↔ pas passe par `src/model/timing.ts` (`meters`, `meterAt`, `barStep`, `barIndex`, `barFloor`, `barRound`, `barPos`, `beatAt` ; chemin rapide sans `sigs`). Appelants convertis : boucle d'enregistrement, `setLoopToClip`, tempo et repères, grille du moteur, métronome (`beatAt` pour le premier temps), export par mesures, règle (numéros, repères `.smark`, calque `barLines()`), position affichée, télécommande, MIDI (écrit et relu). Les notes gardent leurs pas : seules les barres bougent. Fenêtre de choix `askSig` (`src/actions/meter.ts`) ; `setSigAt` retire les changements redondants.
+- **Partition** : `src/model/score.ts` fabrique du MusicXML 4.0 « partwise » (divisions = 4, notes arrondies à la double-croche, liaisons aux barres et sur les temps, tonalité estimée `keyFifths`, orthographe `spell`, grand-portée si au moins 15 % de notes de chaque côté du do central). `src/ui/score.ts` grave avec OpenSheetMusicDisplay (import paresseux, gros morceau séparé), PDF A4 avec jsPDF + svg2pdf.js (`scorePdf`). Licences dans `public/licenses`.
+- **Versions de piste** : `Track.alts` (`TrackAlt {id, name, clips}`) et `Track.alt` (version qui joue). Les clips de la version active restent dans `tr.clips` (rien à changer au moteur, à l'export, au mixage) ; les autres dorment dans `alts[].clips`. `src/actions/alts.ts` (`newAlt`, `switchAlt`, `renameAlt`, `deleteAlt`), fenêtre `src/ui/alts.ts`, badge `[data-act=altbadge]`. `usedBuffers` compte les sons des versions dormantes (ils sont gardés et sauvés) ; `duplicateTrack` renouvelle leurs identifiants ; `persist.ts` valide `sigs` et `alts`.
+
+### Vérifications
+
+- Tests unitaires : `tests/unit/v31.test.ts` (conversions mesure ↔ pas avec changements, MusicXML : mesures, liaisons, grand-portée, tonalité).
+- 8 cas de QA : SI01-SI03 (bouton, repère, barres et position, métronome, rechargement, boucle, export par mesures, MIDI aller-retour), PR01-PR02 (partition gravée, choix des pistes, MusicXML valide, vrai PDF, projet sans notes), AL01-AL02 (copie, retour, seul le contenu choisi joue, un Ctrl+Z, renommer, vide, supprimer, rechargement, son d'une version dormante gardé), V31L (trois langues, au doigt). Campagne complète : 769 cas verts.
+- **Non vérifié** : ouverture du MusicXML dans MuseScore, Sibelius ou Dorico (seulement la structure et le rendu OpenSheetMusicDisplay), impression réelle du PDF.
+- **Pas fait** : Dolby Atmos et surround.

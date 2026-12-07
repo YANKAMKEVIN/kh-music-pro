@@ -16,6 +16,14 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.31.0 (03/12/2026)
+
+**Écriture et formats** :
+- **Changer de signature en cours de morceau** : placez la tête de lecture dans la mesure voulue et touchez « 4/4＋ » (à côté de « ♩＋ ») ; choisissez 3/4, 6/8, 7/8… Un repère apparaît dans la règle (le toucher pour changer ou retirer). Les barres de mesure, la grille, le métronome, la position affichée, la boucle et l'export par mesures suivent ; les notes ne bougent pas. Le changement est écrit dans le fichier MIDI exporté et relu à l'import.
+- **Partition** (menu d'export « Partition… », ou menu ⋯ d'une piste d'instrument) : les notes des pistes choisies sont gravées en partition (une portée, ou deux pour le piano quand la piste joue grave et aigu), avec tonalité, signatures et tempo. **PDF** pour imprimer (pages A4), **MusicXML** pour MuseScore, Sibelius, Finale ou Dorico. Les notes sont arrondies à la double-croche.
+- **Versions d'une piste** (menu ⋯ d'une piste, « Versions de la piste… ») : gardez plusieurs versions du contenu d'une piste (une autre ligne de basse, une autre prise) et passez de l'une à l'autre ; seule la version choisie joue et s'exporte, le son, les effets et le mix restent les mêmes. Un badge « ⇄ » dans l'en-tête montre la version en cours.
+- **Pas encore** : Dolby Atmos et surround (voir la feuille de route).
+
 ## Version 0.30.0 (03/12/2026)
 
 **Moteur et plateformes** :

@@ -3,7 +3,7 @@ import { STRIP_MAP, StripField, stripSet } from './chain';
 import { engine } from './audio/engine';
 import { t } from './i18n';
 import { S, commit, emit, findTrack } from './store';
-import { BAR, CTL_REST, Clip, addScene, clipOn, ensureSession, slotOf, CtlKind, GRIDS, NPADS, Note, NoteExpr, Track, chordOf, newPatternClip, snapTo, stepDur } from './types';
+import { barFloor, barIndex, barStep, BAR, CTL_REST, Clip, addScene, clipOn, ensureSession, slotOf, CtlKind, GRIDS, NPADS, Note, NoteExpr, Track, chordOf, newPatternClip, snapTo, stepDur } from './types';
 import { CaptureLog } from './model/capture';
 import { stripById } from './model/racks';
 
@@ -68,7 +68,7 @@ engine.onLiveRec = (phase, r) => {
 
 /** Trouve (ou crée) le clip sous la tête de lecture et renvoie la position locale à écrire. */
 function recSpot(tr: Track, at?: number): { clip: Clip; local: number } {
-  const p = S.project, ls = p.loopStart * BAR, le = ls + p.loopLen * BAR;
+  const p = S.project, ls = barStep(p, p.loopStart), le = barStep(p, p.loopStart + p.loopLen);
   let abs = at ?? Math.round(engine.currentStep());
   if (p.loop && abs > le - 1e-6 && abs < le + 1) abs = ls + (abs - le);
   let clip = tr.clips.find(c => abs >= c.start && abs < c.start + c.len);
@@ -77,7 +77,7 @@ function recSpot(tr: Track, at?: number): { clip: Clip; local: number } {
   const take = takes.get(tr.id);
   const prev = !clip && take && take.run === engine.runStart ? tr.clips.find(c => c.id === take.id) : undefined;
   if (prev && abs >= prev.start + prev.len && !(p.loop && abs >= ls && abs < le)) {
-    const end = (Math.floor(abs / BAR) + 1) * BAR;
+    const end = barStep(p, barIndex(p, abs) + 1);
     const next = Math.min(...tr.clips.filter(c => c !== prev && c.start >= prev.start + prev.len).map(c => c.start), Infinity);
     if (next >= end && end - prev.start <= 128) {
       prev.len = end - prev.start; prev.patLen = prev.len;
@@ -86,7 +86,7 @@ function recSpot(tr: Track, at?: number): { clip: Clip; local: number } {
     }
   }
   if (!clip) {
-    let start = Math.floor(abs / BAR) * BAR, len = BAR;
+    let start = barFloor(p, abs), len = barStep(p, barIndex(p, abs) + 1) - start;
     if (p.loop && abs >= ls && abs < le) { start = ls; len = le - ls; }
     const next = Math.min(...tr.clips.filter(c => c.start > abs).map(c => c.start), Infinity);
     len = Math.min(len, next - start);
@@ -245,7 +245,7 @@ export function noteOff(midi: number) {
     for (const k of h.keys) { engine.noteOff(h.track, k); capLog.off(h.track.id, k, engine.ctx.currentTime, capStep()); }
     if (h.clip) {
       let d = engine.currentStep() - h.start;
-      if (d < 0) d += h.live ? 0 : S.project.loopLen * BAR;
+      if (d < 0) d += h.live ? 0 : barStep(S.project, S.project.loopStart + S.project.loopLen) - barStep(S.project, S.project.loopStart);
       const g = GRIDS[S.grid] ?? 1;
       for (const n of h.notes) n.l = Math.max(g, Math.min(snapTo(d, g), h.clip.patLen! - n.s));
     }

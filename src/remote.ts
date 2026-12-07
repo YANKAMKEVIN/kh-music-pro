@@ -8,7 +8,7 @@ import { toggleRecord } from './actions';
 import { engine } from './audio/engine';
 import { ensureSession } from './model/session';
 import { commit, emit, S } from './store';
-import { BAR, BEAT } from './types';
+import { barPos } from './types';
 
 export type RemoteCmd =
   | { t: 'play' } | { t: 'stop' } | { t: 'rec' } | { t: 'metro' } | { t: 'hello' }
@@ -33,7 +33,7 @@ export function remoteState(): RemoteState {
   const p = S.project, scenes = p.scenes ?? [], s = Math.floor(engine.currentStep() + 1e-6);
   return {
     playing: engine.playing, live: engine.mode === 'live', rec: !!engine.recording, metro: !!p.metronome, bpm: p.bpm, name: p.name,
-    pos: `${Math.floor(s / BAR) + 1}.${Math.floor((s % BAR) / BEAT) + 1}`,
+    pos: (() => { const b = barPos(p, s); return `${b.bar}.${b.beat}`; })(),
     tracks: p.tracks.slice(0, 16).map(t => ({ name: t.name, color: t.color, vol: t.vol, mute: !!t.mute })),
     scenes: scenes.slice(0, 16).map((sc, i) => sc.name || String(i + 1)),
     grid: p.tracks.slice(0, 16).map(t => scenes.slice(0, 16).map((_, r) => {

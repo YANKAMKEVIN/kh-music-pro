@@ -6,7 +6,7 @@ import type { PerNote } from './voices';
 import { extCtl, extOff, extOn } from './midiout';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
-import { BAR, CtlKind, stepDur, SynthParams, Track } from '../types';
+import { BAR, barStep, CtlKind, stepDur, SynthParams, Track } from '../types';
 import { EngineCore, RecDone, RecMode } from './engine-core';
 export * from './render';
 export type { RecDone, RecMode } from './engine-core';
@@ -137,8 +137,8 @@ class Engine extends EngineCore {
   /** Prochain pas que le séquenceur va programmer, et son instant (lecture de l'arrangement uniquement). */
   grid(): { s: number; t: number } | null {
     if (!this.playing || this.mode !== 'arr') return null;
-    const p = S.project, le = (p.loopStart + p.loopLen) * BAR;
-    return { s: p.loop && (this.recording !== 'audio' || this.recMode === 'loop') && this.nextStep === le ? p.loopStart * BAR : this.nextStep, t: this.nextTime };
+    const p = S.project, le = barStep(p, p.loopStart + p.loopLen);
+    return { s: p.loop && (this.recording !== 'audio' || this.recMode === 'loop') && this.nextStep === le ? barStep(p, p.loopStart) : this.nextStep, t: this.nextTime };
   }
   /** Pad programmé à un instant précis (répétition de notes). */
   padAt(track: Track, row: number, t: number, vel = 1) {
@@ -207,9 +207,9 @@ class Engine extends EngineCore {
     const inp = this.inp!;
     if (this.playing) this.stop();
     // En boucle, on part du début de la zone ; en punch, une mesure avant pour prendre son élan.
-    const ls = S.project.loopStart * BAR;
+    const ls = barStep(S.project, S.project.loopStart);
     this.recMode = mode;
-    if (mode === 'loop') this.pos = ls; else if (mode === 'punch') this.pos = Math.max(0, ls - BAR);
+    if (mode === 'loop') this.pos = ls; else if (mode === 'punch') this.pos = Math.max(0, barStep(S.project, S.project.loopStart - 1));
     await this.ctx.resume();
     this.workletReady ??= this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     await this.workletReady;

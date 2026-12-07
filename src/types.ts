@@ -174,6 +174,8 @@ export type ModShape = 'sine' | 'tri' | 'square' | 'saw' | 'rand';
 export interface Mod { id: string; kind: 'lfo' | 'env'; target: string; amt: number; on?: boolean; shape?: ModShape; sync?: boolean; div?: number; rate?: number; a?: number; d?: number; s?: number; r?: number }
 export interface MacroMap { chain: string; ins: string; k: string; min: number; max: number }
 
+/** Une version du contenu d'une piste (V31). Pour celle qui joue, `clips` est vide : son contenu est dans `Track.clips`. */
+export interface TrackAlt { id: string; name: string; clips?: Clip[] }
 export interface Track {
   id: string; name: string; type: TrackType; color: string;
   vol: number; pan: number; mute: boolean; solo: boolean;
@@ -203,6 +205,10 @@ export interface Track {
   /** Gel (V17) : `frozen` = piste transformée en audio (coupée, gardée pour la dégeler) ; `frozenFrom` = la piste audio qui la remplace. */
   frozen?: boolean;
   frozenFrom?: string;
+  /** Alternatives de piste (V31) : plusieurs versions du contenu d'une piste ; `alt` = celle qui joue (ses clips sont dans `clips`),
+   *  les autres gardent les leurs dans `alts[].clips`. */
+  alts?: TrackAlt[];
+  alt?: string;
   /** Groupes (V21) : ce bus est un groupe de pistes (ses membres sont les tranches qui y sortent) ; `fold` = membres cachés. */
   grp?: boolean;
   fold?: boolean;
@@ -243,6 +249,8 @@ export interface Project {
   buses: Track[];                            // bus de mixage : des tranches sans clip, où l'on envoie plusieurs pistes
   mstrip?: Track;                            // chaîne d'effets du général (V22) : seuls ses effets servent ; créée à la première ouverture
   tempos: { s: number; bpm: number }[];      // changements de tempo en cours de morceau (triés par position)
+  /** Changements de signature (V31) : à partir de la mesure `bar` (0 = la première, jamais 0 ici), triés. Les notes gardent leur place ; ce sont les barres de mesure qui suivent. */
+  sigs?: { bar: number; sig: number; den: 4 | 8 }[];
   sig: number;                               // numérateur de la signature : temps (x/4) ou croches (x/8) par mesure
   den: 4 | 8;                                // dénominateur (suite, 21/11/2026) : 4 = noires, 8 = croches (6/8, 9/8, 12/8, 5/8, 7/8)
   liveQ: number;                             // mode Live : calage du lancement des clips, en pas (0 = à la mesure)

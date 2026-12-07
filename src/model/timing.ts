@@ -15,6 +15,56 @@ export const beatSteps = (sig: number, den: number = 4) => (den === 8 ? (sig % 3
 export const liveQuant = (q: number) => (q === 4 ? BEAT : q || BAR);
 export const SIGS: [number, 4 | 8][] = [[2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [5, 8], [6, 8], [7, 8], [9, 8], [12, 8]];
 
+// ——— Signatures en cours de morceau (V31) ———
+/** Une signature du morceau : à partir de la mesure `bar` (au pas `s`), mesures de `len` pas et temps de `beat` pas. */
+export interface Meter { bar: number; s: number; sig: number; den: 4 | 8; len: number; beat: number }
+type SigHost = { sig: number; den?: 4 | 8; sigs?: { bar: number; sig: number; den: 4 | 8 }[] };
+/** La signature de départ, puis chaque changement (toujours au début d'une mesure). */
+export function meters(p: SigHost): Meter[] {
+  const den0 = p.den === 8 ? 8 : 4, sig0 = p.sig || 4;
+  const out: Meter[] = [{ bar: 0, s: 0, sig: sig0, den: den0, len: barSteps(sig0, den0), beat: beatSteps(sig0, den0) }];
+  for (const m of [...(p.sigs ?? [])].sort((a, b) => a.bar - b.bar)) {
+    const b = Math.round(m.bar), last = out[out.length - 1]; if (b <= 0) continue;
+    const den = m.den === 8 ? 8 : 4, x: Meter = { bar: b, s: last.s + (b - last.bar) * last.len, sig: m.sig, den, len: barSteps(m.sig, den), beat: beatSteps(m.sig, den) };
+    if (b === last.bar) out[out.length - 1] = x; else out.push(x);
+  }
+  return out;
+}
+/** Signature en vigueur au pas `s`. */
+export function meterAt(p: SigHost, s: number): Meter {
+  const ms = meters(p); let m = ms[0];
+  for (const x of ms) { if (x.s <= s + 1e-9) m = x; else break; }
+  return m;
+}
+/** Pas où commence la mesure `b` (0 = la première). */
+export function barStep(p: SigHost, b: number): number {
+  if (!p.sigs?.length) return b * barSteps(p.sig || 4, p.den);
+  const ms = meters(p); let m = ms[0];
+  for (const x of ms) { if (x.bar <= b) m = x; else break; }
+  return m.s + (b - m.bar) * m.len;
+}
+/** Mesure (0 = la première) qui contient le pas `s`. */
+export function barIndex(p: SigHost, s: number): number {
+  const m = meterAt(p, s);
+  return m.bar + Math.floor((s - m.s) / m.len + 1e-9);
+}
+/** Début de la mesure qui contient `s`, et début de mesure le plus proche. */
+export const barFloor = (p: SigHost, s: number) => barStep(p, barIndex(p, s));
+export function barRound(p: SigHost, s: number): number {
+  const a = barFloor(p, s), b = barStep(p, barIndex(p, s) + 1);
+  return s - a <= b - s ? a : b;
+}
+/** Position lisible : mesure, temps et double-croche (comptés à partir de 1). */
+export function barPos(p: SigHost, s: number): { bar: number; beat: number; sub: number } {
+  const m = meterAt(p, s), rel = s - m.s, inBar = ((rel % m.len) + m.len) % m.len;
+  return { bar: m.bar + Math.floor(rel / m.len + 1e-9) + 1, beat: Math.floor(inBar / m.beat + 1e-9) + 1, sub: Math.floor(inBar % m.beat) + 1 };
+}
+/** Pour le métronome : le pas entier `s` tombe-t-il sur un temps, sur un début de mesure ? */
+export function beatAt(p: SigHost, s: number): { beat: boolean; bar: boolean } {
+  const m = meterAt(p, s), inBar = (((s - m.s) % m.len) + m.len) % m.len;
+  return { beat: Math.abs(inBar % m.beat) < 1e-6, bar: inBar < 1e-6 };
+}
+
 /** Tempo en vigueur au pas `s` : le tempo de départ, puis les changements placés dans le morceau. */
 export function bpmAt(p: Project, s: number): number {
   let b = p.bpm;
