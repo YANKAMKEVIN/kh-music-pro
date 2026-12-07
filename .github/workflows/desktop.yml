@@ -50,7 +50,14 @@ jobs:
         env:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-      - run: npx electron-builder ${{ matrix.args }} ${{ steps.sign.outputs.extra }} --publish never
+      - name: Construire l'installateur
+        shell: bash
+        # Un secret absent arrive comme une chaîne vide : electron-builder la prendrait pour un chemin (« not a file »).
+        run: |
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npx electron-builder ${{ matrix.args }} ${{ steps.sign.outputs.extra }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           CSC_LINK: ${{ matrix.name == 'macos' && secrets.MAC_CSC_LINK || '' }}
