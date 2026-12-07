@@ -16,6 +16,16 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.33.1 (07/12/2026)
+
+Correctifs de la version bureau :
+- **Fichier › Importer un son…, Importer un fichier MIDI… et Vidéo…** ouvrent bien le choix d'un fichier depuis la barre de menus du Mac (le système le refusait : le choix du menu n'était pas compté comme un geste de l'utilisateur).
+- **Fichier › Exporter › Morceau en MP3** était absent du menu : il est revenu.
+- Sur Mac, un clic dans la fenêtre agit même quand l'application n'était pas au premier plan (avant, ce premier clic ne faisait que l'activer).
+- Un second lancement de l'application ramène la fenêtre déjà ouverte au lieu d'ouvrir une deuxième copie qui se disputait la sauvegarde.
+- **Du son à la séquence** : on peut fermer la fenêtre pendant une séparation et continuer à travailler ; un indicateur « 🎧 Séparer les pistes · 42 % » en bas à gauche suit le calcul (le toucher rouvre la fenêtre), et un message « … est terminé » avec « Voir » arrive à la fin.
+- Nouvelle vérification automatique : chaque commande de la barre de menus est choisie dans la vraie application de bureau et son effet vérifié, sous Linux et sur un vrai Mac à chaque version.
+
 ## Version 0.33.0 (07/12/2026)
 
 **Vrais menus dans la version bureau** : sur Mac, la barre en haut de l'écran n'affiche plus les menus anglais par défaut, mais ceux de KH Music Pro, dans la langue de l'application (français, anglais, espagnol) : **KH Music Pro** (À propos, Rechercher les mises à jour, Réglages ⌘,), **Fichier** (Nouveau projet ⌘N, Ouvrir ⌘O, Projets récents, Enregistrer ⌘S, Enregistrer sous ⇧⌘S, Importer, Du son à la séquence, Vidéo, Exporter ▸ WAV, MP3, pistes séparées, MIDI, partition), **Édition** (Annuler, Rétablir, Couper, Copier, Coller, Dupliquer ⌘D, Scinder ⌘E, Supprimer, Tout sélectionner), **Piste** (nouvelles pistes, Dupliquer, Supprimer, Grouper ⌘G, Muet, Solo, Geler, Versions, Alléger le projet), **Transport** (Lecture/Pause, Arrêt, Retour au début, Enregistrer, Capturer, Boucle, Métronome, Décompte, Punch, tempo, signature, repère), **Présentation** (Éditeur ⌘1, Mixeur ⌘2, Live ⌘3, zoom, notes, plein écran), **Outils** (musiciens virtuels, boucles, partition, connexions, MIDI, réglages audio), **Fenêtre** et **Aide** (raccourcis clavier, visite guidée, signaler un problème). Chaque entrée montre son raccourci, se grise quand elle n'a pas de sens (Coller sans rien de copié, Scinder sans clip choisi) et se coche pour ce qui est allumé (Boucle, Métronome, Muet, onglet affiché). Dans un champ de texte, Annuler, Copier et Coller agissent sur le texte. Un clic droit sur l'icône du Dock propose Nouveau projet, Ouvrir, les projets récents, Lecture et Enregistrer. Sous Windows et Linux, la même barre s'affiche en haut de la fenêtre.

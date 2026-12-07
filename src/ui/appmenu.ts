@@ -121,6 +121,9 @@ let wired = false;
 export function installAppMenu() {
   const b = bridge(); if (!b) return;
   b.onCommand((id, key) => { runCommand(String(id), !!key); });
+  // Chemin principal : la version bureau appelle cette fonction comme un geste de l'utilisateur (voir electron/menu.cjs),
+  // ce qui permet d'ouvrir le choix d'un fichier ; le message ci-dessus reste le secours.
+  (window as unknown as { __khMenu?: (id: string, key: boolean) => void }).__khMenu = (id, key) => { runCommand(String(id), !!key); };
   last = '';
   if (wired) { void refreshRecent(); pushMenu(); return; }
   wired = true;

@@ -33,6 +33,10 @@ addTexts({
   'an.realAdded': ['« {0} » ajoutée en sourdine : sa vraie piste séparée, plus juste, joue à sa place.', '“{0}” added muted: its real separated stem, more accurate, plays instead.', '«{0}» añadida en silencio: su pista separada real, más fiel, suena en su lugar.'],
   'an.realInfo': ['Notes en sourdine : la vraie piste séparée sonne à leur place (réactivez la piste de notes pour les entendre)', 'Notes muted: the real separated stem plays instead (unmute the notes track to hear them)', 'Notas en silencio: suena la pista separada real (active la pista de notas para oírlas)'],
   'an.voices': ['{0} notes étouffées : {1} notes au plus en même temps', '{0} notes muted: {1} notes at most at once', '{0} notas apagadas: {1} notas como máximo a la vez'],
+  'an.chip': ['🎧 {0} · {1} %', '🎧 {0} · {1} %', '🎧 {0} · {1} %'],
+  'an.chipTip': ['Calcul en cours : rouvrir « Du son à la séquence »', 'Working: reopen “From audio to sequence”', 'Calculando: reabrir «Del audio a la secuencia»'],
+  'an.bgDone': ['« {0} » est terminé.', '“{0}” is done.', '«{0}» ha terminado.'],
+  'an.open': ['Voir', 'View', 'Ver'],
   'an.personal': ['Pour un usage personnel : publier une reprise demande les droits du morceau.', 'For personal use: publishing a cover requires the song\'s rights.', 'Para uso personal: publicar una versión requiere los derechos de la canción.'],
 });
 
@@ -54,7 +58,7 @@ export function loadSource(name: string, buffer: AudioBuffer) {
 }
 
 /** Oublie le son et les résultats (QA). */
-export function resetAnalysis() { for (const c of running.values()) c.abort(); running.clear(); progress.clear(); fits.clear(); AN.source = null; AN.result = { parts: [] }; dropTestAnalyzers(); dlg()?.remove(); }
+export function resetAnalysis() { for (const c of running.values()) c.abort(); running.clear(); progress.clear(); fits.clear(); AN.source = null; AN.result = { parts: [] }; dropTestAnalyzers(); dlg()?.remove(); document.getElementById('anChip')?.remove(); }
 
 export async function loadFile(f: File) {
   try { loadSource(f.name, await engine.decode(await f.arrayBuffer())); }
@@ -65,10 +69,13 @@ export async function loadFile(f: File) {
 export async function runAnalyzer(id: string) {
   const a = analyzers().find(x => x.id === id);
   if (!a || !AN.source || running.has(id)) return;
-  const ctl = new AbortController(); running.set(id, ctl); progress.set(id, 0); render();
-  try { await a.run(AN, f => { progress.set(id, f); paintProgress(id); }, ctl.signal); progress.set(id, 1); }
+  const ctl = new AbortController(); running.set(id, ctl); progress.set(id, 0); render(); paintChip();
+  let ok = false;
+  try { await a.run(AN, f => { progress.set(id, f); paintProgress(id); paintChip(); }, ctl.signal); progress.set(id, 1); ok = !ctl.signal.aborted; }
   catch (e) { progress.delete(id); if (!ctl.signal.aborted) toast(t('an.failed', String((e as Error)?.message || e)), 'error'); }
-  finally { running.delete(id); render(); }
+  finally { running.delete(id); render(); paintChip(); }
+  // Fenêtre fermée pendant le calcul (on a continué à travailler) : un message le dit, avec un bouton pour revenir aux résultats.
+  if (ok && !dlg()?.open) toast(t('an.bgDone', a.title()), 'info', { action: { label: t('an.open'), fn: showAnalyze } });
 }
 
 /** Ajout d'une partie, pour l'affichage et la QA : piste séparée lue, notes retirées ou étouffées, volume calé (dB, null tant
@@ -115,6 +122,18 @@ export function addPart(id: string) {
 const fmtDb = (d: number) => (d > 0.05 ? '+' : d < -0.05 ? '−' : '') + Math.abs(d).toLocaleString(document.documentElement.lang || 'fr', { maximumFractionDigits: 1 });
 
 const dlg = () => document.getElementById('analyze') as HTMLDialogElement | null;
+
+/**
+ * Petit indicateur en bas de l'écran pendant qu'une analyse tourne fenêtre fermée (0.33.1) : nom et pourcentage ;
+ * le toucher rouvre la fenêtre. Caché quand la fenêtre est ouverte ou que rien ne tourne.
+ */
+export function paintChip() {
+  const id = [...running.keys()][0], a = id ? analyzers().find(x => x.id === id) : undefined;
+  let chip = document.getElementById('anChip') as HTMLButtonElement | null;
+  if (!a || dlg()?.open) { chip?.remove(); return; }
+  if (!chip) { chip = h('button', { id: 'anChip', class: 'pill anchip', title: t('an.chipTip'), 'aria-label': t('an.chipTip'), onclick: showAnalyze }) as HTMLButtonElement; document.body.append(chip); }
+  chip.textContent = t('an.chip', a.title(), Math.round((progress.get(id) ?? 0) * 100));
+}
 
 function paintProgress(id: string) {
   const bar = dlg()?.querySelector<HTMLElement>(`[data-an="${id}"] .xprog`);
@@ -171,7 +190,8 @@ function render() {
 
 export function showAnalyze() {
   let d = dlg();
-  if (!d) { d = h('dialog', { id: 'analyze', class: 'analyze', 'aria-labelledby': 'anT' }); document.body.append(d); }
+  if (!d) { d = h('dialog', { id: 'analyze', class: 'analyze', 'aria-labelledby': 'anT' }); d.addEventListener('close', paintChip); document.body.append(d); }
   render();
   if (!d.open) d.showModal();
+  paintChip();
 }
