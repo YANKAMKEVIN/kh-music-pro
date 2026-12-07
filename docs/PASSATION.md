@@ -1361,3 +1361,20 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - La télécommande relit l'état sans jamais créer la vue Live : sinon chaque dessin modifiait le projet et décalait l'annulation (défaut trouvé par la campagne complète, cas RF05, RF12, PO16).
 - **Non vérifié** : vrais appareils (DGX-670, Launchpad, Launchkey, APC, Push), une vraie tablette sur le Wi‑Fi avec la version bureau, Windows. Les octets envoyés aux surfaces suivent les guides de programmation des fabricants mais n'ont pas été vus allumer un vrai appareil.
 - **Pas fait** : Ableton Link (module natif nécessaire).
+
+## 33. V30 — Moteur et plateformes (version 0.30.0, 03/12/2026)
+
+### Ce qui est livré
+
+- **Calcul réparti** (`src/audio/pool.ts`) : chaque `OfflineAudioContext` calcule sur son propre fil ; `pool(items, lanes, fn)` en mène plusieurs à la fois (résultats dans l'ordre, une erreur arrête tout), `renderLanes()` = cœurs − 1, de 1 à 4. Utilisé par les pistes séparées (`exportStems`, `lastStems.lanes`) et par `freezeTracks()` (`src/actions.ts`, gel refait en `renderFreeze` + `applyFreeze`, un seul `commit` pour toutes les pistes). Fenêtre « Alléger le projet » (`src/ui/lighten.ts`, coût estimé `trackCost` : instrument + effets, réverb et plugins comptent 3).
+- **Limite assumée** : la lecture en direct reste calculée par le fil audio unique de Chromium. Le gel est le moyen de la soulager ; un vrai moteur multi-fil demanderait de sortir le mixage de Web Audio.
+- **Mise à jour** (`electron/updater.cjs`, `src/ui/update.ts`) : `electron-updater` sur les releases GitHub (`build.publish` dans `package.json` ; la construction joint `latest*.yml` et les `.blockmap`). `autoDownload = false` : rien sans accord. Modes : `auto` (Windows, AppImage, Mac signé), `link` (Mac non signé : version lue sur l'API GitHub, bouton qui ouvre la page de la release), `off` (non empaqueté). Pont `window.khUpdate` (preload). Réglage « Chercher au démarrage » en localStorage `kh-update-auto`. Bandeau `#updbar`, fenêtre `#upd`.
+- **Signature** : `.github/workflows/desktop.yml` passe les secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` ; avec le certificat Mac, elle écrit `electron/signed.json` (mode de mise à jour `auto`) et ajoute la cible `zip`. Marche à suivre pour le propriétaire : `docs/SIGNATURE.md`.
+- **Télécommande** : l'arrêt du serveur coupe toutes les liaisons (une liaison gardée ouverte par un navigateur le bloquait).
+
+### Vérifications
+
+- Tests unitaires : `tests/unit/updater.test.ts` (modes, rien sans accord, messages relayés, Mac non signé, erreur), `tests/unit/v30.test.ts` (file de tâches).
+- 6 cas de QA : UP01-UP02 (mise à jour avec un pont simulé : bandeau, téléchargement demandé, avancement, redémarrage, réglage gardé, mode Mac, erreur, version web sans menu), MC01-MC03 (pistes séparées en parallèle et dans l'ordre, alléger : 3 pistes gelées ensemble, même son, un Ctrl+Z, tout dégeler, chevauchement réel des rendus), V30L (trois langues, au doigt).
+- **Non vérifié** : une vraie mise à jour de bout en bout (il faut deux releases publiées avec les fichiers `latest*.yml` : la première arrivera avec la 0.30.0, la vérification réelle avec la suivante), le gain de temps sur une vraie machine, Windows. Aucune signature réelle (pas de certificat).
+- **Pas fait** : VST3 sous Windows.

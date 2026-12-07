@@ -1,3 +1,4 @@
+import { pool, renderLanes } from '../audio/pool';
 // Exports (WAV, MP3, pistes séparées, MIDI) : plage, avancement, annulation, et analyse du mixage.
 import { analyze, encodeMp3, encodeWav, lastRender, renderOffline, renderProgress, RenderRange } from '../audio/engine';
 import { t } from '../i18n';
@@ -72,18 +73,21 @@ export function exportWav() {
   }, exportError);
 }
 /** Une piste = un fichier WAV, tous de la même durée, réunis dans une archive ZIP. */
+/** Dernier export de pistes séparées : nombre de rendus menés en même temps (QA). */
+export const lastStems = { lanes: 0 };
 export async function exportStems() {
   const p = S.project;
   if (!contentEnd(p)) return toast(t('toast.emptyProject'), 'error');
   return runExport(async (step, guard) => {
-    const files: { name: string; data: Uint8Array }[] = [];
-    const list = p.tracks.filter(tr => tr.clips.length && !tr.mute);
-    for (const [i, tr] of list.entries()) {
-      step(i, list.length, t('toast.stem', i + 1, list.length));
+    const list = p.tracks.filter(tr => tr.clips.length && !tr.mute), lanes = renderLanes();
+    // V30 : plusieurs pistes calculées en même temps, une par cœur libre ; le fichier garde l'ordre des pistes.
+    lastStems.lanes = Math.min(lanes, list.length);
+    step(0, list.length, t('toast.stem', 1, list.length));
+    const files = await pool(list, lanes, async (tr, i) => {
       const solo: typeof p = { ...p, tracks: p.tracks.map(x => ({ ...x, solo: false, mute: x.id !== tr.id })) };
       const wav = encodeWav(await guard(renderOffline(solo, false, exportRange())), p.exp.bits);
-      files.push({ name: `${String(i + 1).padStart(2, '0')}_${ascii(tr.name)}.wav`, data: new Uint8Array(await wav.arrayBuffer()) });
-    }
+      return { name: `${String(i + 1).padStart(2, '0')}_${ascii(tr.name)}.wav`, data: new Uint8Array(await wav.arrayBuffer()) };
+    }, (d, n) => { if (d < n) step(d, n, t('toast.stem', d + 1, n)); });
     download(zip(files), safeName() + rangeName() + '_stems.zip');
     toast(t('toast.stemsDone', files.length));
   }, () => t('toast.exportFail'));

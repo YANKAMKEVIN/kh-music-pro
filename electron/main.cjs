@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const files = require('./files.cjs');
 const remote = require('./remote.cjs');
+const updater = require('./updater.cjs');
 
 // Double-clic sur un .khm dans le Finder (ou glisser sur l'icône du Dock), y compris pour lancer l'application.
 app.on('open-file', (e, p) => { e.preventDefault(); files.openFromSystem(p); });
@@ -47,6 +48,8 @@ app.whenReady().then(() => {
   files.setup();
   // Télécommande (V29) : serveur éteint tant que l'utilisateur ne l'allume pas dans « Connexions ».
   remote.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0], path.join(__dirname, '..', 'dist'));
+  // Mise à jour (V30) : vérifiée par la page (au démarrage si l'utilisateur le veut), jamais téléchargée sans son accord.
+  updater.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0]);
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

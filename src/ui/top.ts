@@ -1,6 +1,8 @@
 import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
 import { showLoops } from './loops';
 import { showConnections } from './connections';
+import { hasUpdater, showUpdates } from './update';
+import { showLighten } from './lighten';
 import { pickVideo } from '../actions/video';
 import { captureMidi } from '../actions/midi';
 import { showBand } from './band';
@@ -141,6 +143,8 @@ export function buildTop(onLang: () => void) {
   const settings = drop('mSettings', [icon('gear', 17)], t('top.settings'),
     item('bMidi', [icon('midi', 15), ' ' + t('top.midiTip')], midiConnect), item('bAudio', [icon('wrench', 15), ' ' + t('aud.title')], showAudio),
     item('bConn', [icon('midi', 15), ' ' + t('cx.menu')], () => showConnections()),
+    item('bLite', [icon('wrench', 15), ' ' + t('lite.menu')], () => showLighten()),
+    ...(hasUpdater() ? [item('bUpd', [icon('wrench', 15), ' ' + t('upd.menu')], () => showUpdates())] : []),
     h('label', { class: 'mini-in mrow' }, t('top.lang'), langSel));
   // Tout ce qui sort du morceau : export, réglages, aide. Toujours ouvert sur ordinateur ; menu ☰ sur téléphone.
   const more = h('details', { class: 'more', id: 'more' });

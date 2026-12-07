@@ -108,12 +108,12 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Télécommande depuis une tablette (V29 : version bureau, page servie sur le réseau local avec un code ; dans le navigateur, une autre fenêtre)
 - [x] Piste vidéo (V29 : bouton « 🎬 Vidéo », fenêtre flottante calée sur la tête de lecture, départ réglable, extraire le son)
 
-## V30 · Moteur et plateformes — L — à faire
+## V30 · Moteur et plateformes — L — livrée en partie (0.30.0, 03/12/2026)
 
-- [ ] Calcul audio réparti sur plusieurs cœurs
-- [ ] VST3 et plugins sous Windows
-- [ ] Installateurs signés
-- [ ] Mise à jour automatique
+- [x] Calcul audio réparti sur plusieurs cœurs (V30 : « Alléger le projet » gèle les pistes choisies toutes en même temps, pistes séparées calculées en parallèle, en plus de l'export des gros projets de la V18 ; la lecture en direct reste calculée sur un seul fil, c'est une limite du navigateur : on l'allège en gelant)
+- [ ] VST3 et plugins sous Windows — reporté : il faut un module natif Windows (hôte VST3 en C++, comme celui des Audio Units du Mac) construit et vérifié sur un vrai PC avec de vrais plugins ; rien de cela n'est disponible ici
+- [ ] Installateurs signés — préparé (V30) : la construction signe dès que les certificats sont dans les secrets du dépôt (voir `docs/SIGNATURE.md`) ; il faut que le propriétaire achète les certificats Apple et Windows
+- [x] Mise à jour automatique (V30 : menu « Mises à jour… » de la version bureau, vérification au démarrage, rien sans accord ; Windows et Linux s'installent seuls, le Mac non signé ouvre la page de la nouvelle version)
 
 ## V31 · Écriture et formats — M — à faire
 

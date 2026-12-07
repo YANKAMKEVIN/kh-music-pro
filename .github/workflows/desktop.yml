@@ -36,9 +36,37 @@ jobs:
       - name: Construire le module natif macOS
         if: matrix.name == 'macos'
         run: npm run native
-      - run: npx electron-builder ${{ matrix.args }} --publish never
+      # Signature (V30) : seulement si les certificats sont rangés dans les secrets du dépôt (voir docs/SIGNATURE.md).
+      # Sans eux, les installateurs restent non signés, comme avant. Un Mac signé et notarisé se met aussi à jour tout seul
+      # (il lui faut alors l'archive .zip en plus du .dmg).
+      - name: Préparer la signature
+        id: sign
+        shell: bash
+        run: |
+          extra=""
+          if [ "${{ matrix.name }}" = "macos" ] && [ -n "$MAC_CSC_LINK" ]; then echo '{"mac":true}' > electron/signed.json; extra="zip"; echo "Mac : signature et notarisation"; fi
+          if [ "${{ matrix.name }}" = "windows" ] && [ -n "$WIN_CSC_LINK" ]; then echo "Windows : signature"; fi
+          echo "extra=$extra" >> "$GITHUB_OUTPUT"
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+      - name: Construire l'installateur
+        shell: bash
+        # Un secret absent arrive comme une chaîne vide : electron-builder la prendrait pour un chemin (« not a file »).
+        run: |
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          npx electron-builder ${{ matrix.args }} ${{ steps.sign.outputs.extra }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_LINK: ${{ matrix.name == 'macos' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.name == 'macos' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - name: Vérifier l'application macOS empaquetée (module natif, plugin du Mac, moteur natif)
         if: matrix.name == 'macos'
         run: node qa/packaged-mac.cjs "release/mac-arm64/KH Music Pro.app"
@@ -49,6 +77,9 @@ jobs:
             release/*.AppImage
             release/*.exe
             release/*.dmg
+            release/*-mac.zip
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
