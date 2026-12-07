@@ -7,7 +7,7 @@ on:
   push:
     branches: ['**']
     tags: ['v*.*.*']
-    paths: ['electron/**', '.github/workflows/desktop.yml', 'qa/desktop-smoke.cjs', 'qa/packaged-mac.cjs', 'native/kh-au-bridge/**', 'scripts/build-native.sh', 'package.json']
+    paths: ['electron/**', '.github/workflows/desktop.yml', 'qa/desktop-smoke.cjs', 'qa/desktop-menu.cjs', 'qa/packaged-mac.cjs', 'native/kh-au-bridge/**', 'scripts/build-native.sh', 'package.json']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,13 @@ jobs:
       - name: Vérifier que l'application démarre et produit du son
         if: matrix.name == 'linux'
         run: xvfb-run -a node qa/desktop-smoke.cjs
+      # Barre de menus (V33) : chaque commande choisie dans le vrai menu d'Electron, son effet vérifié (Linux et vrai Mac).
+      - name: Vérifier chaque commande de la barre de menus (Linux)
+        if: matrix.name == 'linux'
+        run: xvfb-run -a node qa/desktop-menu.cjs
+      - name: Vérifier chaque commande de la barre de menus (Mac)
+        if: matrix.name == 'macos'
+        run: node qa/desktop-menu.cjs
       # Module natif (plugins Audio Unit, carte son par Core Audio) : un seul fichier pour les Mac Apple et Intel, rangé dans l'application.
       - name: Construire le module natif macOS
         if: matrix.name == 'macos'

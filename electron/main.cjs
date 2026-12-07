@@ -28,6 +28,9 @@ const MAC_ICON = path.join(__dirname, 'icon-mac.png');
 function createWindow() {
   const win = new BrowserWindow({
     icon: ICON, width: 1500, height: 920, minWidth: 900, minHeight: 600, backgroundColor: '#060914', title: 'KH Music Pro', autoHideMenuBar: false,
+    // Mac : le premier clic dans la fenêtre quand l'application n'est pas au premier plan agit aussi (sinon il ne fait que l'activer,
+    // et « Choisir un son… » semblait ne rien faire).
+    acceptFirstMouse: true,
     webPreferences: NATIVE
       ? { contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, preload: path.join(__dirname, 'native-preload.cjs'), additionalArguments: ['--kh-native=' + MODULE] }
       : { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
@@ -38,6 +41,11 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', e => e.preventDefault());
 }
+
+// Une seule application ouverte à la fois : un second lancement ramène la fenêtre existante au premier plan
+// (deux instances sur le même profil se disputaient la sauvegarde).
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 
 app.whenReady().then(() => {
   // Paquet Mac : le Dock prend icon.icns (gabarit Apple). On ne le remplace qu'en développement.

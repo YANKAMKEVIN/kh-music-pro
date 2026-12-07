@@ -4,7 +4,7 @@
 
 const ROLES = new Set(['about', 'services', 'hide', 'hideOthers', 'unhide', 'quit', 'minimize', 'zoom', 'front', 'togglefullscreen', 'close']);
 const TYPES = new Set(['separator', 'checkbox', 'radio']);
-const ID = /^(?:[a-z]+\.[A-Za-z]+|recent\.\d{1,2})$/;
+const ID = /^(?:[a-z]+\.[A-Za-z0-9]+|recent\.\d{1,2})$/;
 const ACCEL = /^(?:(?:CmdOrCtrl|Shift|Alt)\+){0,3}(?:[A-Z0-9]|Space|Enter|Backspace|[=,\-])$/;
 const NATIVE = new Set(['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll']);
 const str = (v, n) => String(v ?? '').slice(0, n);
@@ -56,13 +56,24 @@ function toTemplate(spec, send, platform = process.platform) {
   return { menus, dock };
 }
 
+/**
+ * Remet la commande à la page comme un geste de l'utilisateur (`userGesture`) : sans cela, Chromium refuse d'ouvrir le choix
+ * d'un fichier (Importer un son, un fichier MIDI, une vidéo) depuis un choix de la barre de menus native, vu sur un vrai Mac
+ * (« File chooser dialog can only be shown with a user activation »). L'identifiant a déjà passé la liste fermée (ID).
+ */
+function deliver(wc, id, key) {
+  if (!ID.test(id)) return;
+  wc.executeJavaScript(`window.__khMenu && window.__khMenu(${JSON.stringify(id)}, ${key ? 'true' : 'false'})`, true)
+    .catch(() => wc.send('kh:menu-cmd', id, key));
+}
+
 /** Branche la barre de menus : la page l'envoie (kh:menu-set) à chaque changement ; un choix revient par kh:menu-cmd. */
 function setup(ipcMain, getWin) {
   const { app, Menu } = require('electron');
   ipcMain.on('kh:menu-set', (e, json) => {
     const win = getWin(); if (!win || e.sender !== win.webContents) return;
     let spec; try { spec = JSON.parse(str(json, 200000)); } catch { return; }
-    const tpl = toTemplate(spec, (id, key) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('kh:menu-cmd', id, key); });
+    const tpl = toTemplate(spec, (id, key) => { const w = getWin(); if (w && !w.isDestroyed()) deliver(w.webContents, id, key); });
     if (!tpl) return;
     try {
       Menu.setApplicationMenu(Menu.buildFromTemplate(tpl.menus));
@@ -73,4 +84,4 @@ function setup(ipcMain, getWin) {
   ipcMain.on('kh:menu-native', (e, op) => { if (NATIVE.has(op)) e.sender[op](); });
 }
 
-module.exports = { setup, toTemplate, ACCEL, ID };
+module.exports = { setup, toTemplate, deliver, ACCEL, ID };

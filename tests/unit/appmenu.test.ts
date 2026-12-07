@@ -7,7 +7,7 @@ import { en } from '../../src/i18n/en';
 import { es } from '../../src/i18n/es';
 
 const require = createRequire(import.meta.url);
-const { toTemplate, ACCEL } = require('../../electron/menu.cjs');
+const { toTemplate, ACCEL, ID } = require('../../electron/menu.cjs');
 
 const T = (d: Record<string, string>) => (k: string) => { if (!(k in d)) throw new Error('clé absente : ' + k); return d[k]; };
 const base: MenuState = {
@@ -95,6 +95,13 @@ describe('revérification par la version bureau', () => {
     expect(play.registerAccelerator).toBe(false);
     expect(tpl.menus.find((m: { label: string }) => m.label === 'Fenêtre').role).toBe('window');
     expect(tpl.dock.length).toBeGreaterThan(3);
+  });
+  it('chaque commande de la page passe la revérification (exp.mp3 était refusée à cause de son chiffre)', () => {
+    for (const id of COMMANDS) expect(ID.test(id), id).toBe(true);
+    const tpl = toTemplate(menuSpec(base, T(fr)), send, 'darwin');
+    const ids: string[] = []; const walk = (xs: { id?: string; submenu?: unknown[] }[]) => { for (const x of xs) { if (x.id) ids.push(x.id); if (Array.isArray(x.submenu)) walk(x.submenu as never); } };
+    walk(tpl.menus);
+    expect(COMMANDS.filter(c => !ids.includes(c) && c !== 'file.recentClear')).toEqual([]);
   });
   it('refuse ce qui sort de la liste : rôle inconnu, identifiant bizarre, raccourci exotique, trop de niveaux', () => {
     const tpl = toTemplate({ menus: [{ label: 'X'.repeat(200), items: [
