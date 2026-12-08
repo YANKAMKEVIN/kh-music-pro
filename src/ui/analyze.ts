@@ -24,6 +24,9 @@ addTexts({
   'an.noAnalyzer': ['Aucune analyse disponible pour l\'instant.', 'No analysis available yet.', 'Ningún análisis disponible por ahora.'],
   'an.parts': ['Parties trouvées', 'Parts found', 'Partes encontradas'],
   'an.addPart': ['Ajouter au morceau', 'Add to song', 'Añadir a la canción'],
+  'an.addAgain': ['Ajouter encore', 'Add again', 'Añadir otra vez'],
+  'an.inSong': ['✓ Ajoutée au morceau : une nouvelle piste en bas de la liste des pistes', '✓ Added to the song: a new track at the bottom of the track list', '✓ Añadida a la canción: una pista nueva al final de la lista de pistas'],
+  'an.addTip': ['Ajouter « {0} » au morceau, en nouvelle piste', 'Add “{0}” to the song as a new track', 'Añadir «{0}» a la canción como pista nueva'],
   'an.partInfo': ['{0} notes', '{0} notes', '{0} notas'],
   'an.added': ['« {0} » ajoutée au morceau.', '“{0}” added to the song.', '«{0}» añadida a la canción.'],
   'an.fitted': ['« {0} » calée sur sa vraie piste : volume {1} dB, nuances reprises.', '“{0}” matched to its real stem: volume {1} dB, dynamics kept.', '«{0}» ajustada a su pista real: volumen {1} dB, matices conservados.'],
@@ -123,6 +126,40 @@ const fmtDb = (d: number) => (d > 0.05 ? '+' : d < -0.05 ? '−' : '') + Math.ab
 
 const dlg = () => document.getElementById('analyze') as HTMLDialogElement | null;
 
+/** Lignes d'information d'une partie ajoutée (volume calé, notes retirées ou étouffées, sourdine). */
+function fitLines(id: string) {
+  const f = fits.get(id);
+  return !f ? [] : [
+    f.pending ? t('an.fitting') : f.db !== null ? t('an.fitInfo', fmtDb(f.db)) : '',
+    f.dropped ? t('an.dropped', f.dropped) : '', f.cut ? t('an.voices', f.cut, f.voices) : '', f.real ? t('an.realInfo') : ''].filter(Boolean);
+}
+
+/**
+ * Bouton « Ajouter au morceau » juste sous le résultat d'une analyse (0.35.0) : avant, il n'existait qu'en bas de la fenêtre,
+ * dans « Parties trouvées », et passait inaperçu. Après l'ajout, la ligne confirme (« ✓ Ajoutée au morceau ») et le bouton
+ * devient « Ajouter encore » ; le focus y reste pour le clavier.
+ */
+function withAdd(view: HTMLElement | null, id?: string): (HTMLElement | string)[] {
+  const add = id ? inlineAdd(id) : null;
+  if (!add) return view ? [view] : [];
+  // placé juste sous la phrase « N notes, de … à … » du résultat, avant ses réglages
+  const sum = view?.querySelector('[data-role=summary], [data-role=found]');
+  if (sum) { sum.after(add); return [view!]; }
+  return view ? [view, add] : [add];
+}
+function inlineAdd(id: string) {
+  const p = AN.result.parts.find(x => x.id === id);
+  if (!p || !p.notes.length) return null;
+  const done = fits.has(id), info = fitLines(id);
+  return h('div', { class: 'an-add', data: { add: id } },
+    h('div', { class: 'fxfoot' },
+      h('button', { class: done ? 'pill' : 'pill accent', data: { role: 'add' }, title: t('an.addTip', p.name), 'aria-label': t('an.addTip', p.name),
+        onclick: () => { addPart(id); dlg()?.querySelector<HTMLButtonElement>(`[data-add="${id}"] [data-role=add]`)?.focus(); } },
+        done ? t('an.addAgain') : '➕ ' + t('an.addPart')),
+      done ? h('span', { class: 'lufs', role: 'status', data: { role: 'added' } }, t('an.inSong')) : ''),
+    info.length ? h('p', { class: 'tip', role: 'status', data: { role: 'fit' } }, info.join(' · ')) : '');
+}
+
 /**
  * Petit indicateur en bas de l'écran pendant qu'une analyse tourne fenêtre fermée (0.33.1) : nom et pourcentage ;
  * le toucher rouvre la fenêtre. Caché quand la fenêtre est ouverte ou que rien ne tourne.
@@ -162,7 +199,7 @@ function render() {
         busy && h('div', { class: 'xprog', role: 'progressbar', 'aria-label': a.title(), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('span', {})),
         !busy && progress.get(a.id) === 1 && h('span', { class: 'lufs', role: 'status' }, '✓ ' + t('an.done'))),
       off && h('p', { class: 'tip err' }, off),
-      src && progress.get(a.id) === 1 && a.view?.(AN) || '');
+      ...(src && progress.get(a.id) === 1 ? withAdd(a.view?.(AN) || null, a.part) : []));
   });
   const parts = AN.result.parts;
   d.replaceChildren(
@@ -174,9 +211,7 @@ function render() {
     parts.length ? h('section', { class: 'an-parts', id: 'anParts' },
       h('h3', {}, t('an.parts')),
       ...parts.map(p => {
-        const f = fits.get(p.id), info = !f ? [] : [
-          f.pending ? t('an.fitting') : f.db !== null ? t('an.fitInfo', fmtDb(f.db)) : '',
-          f.dropped ? t('an.dropped', f.dropped) : '', f.cut ? t('an.voices', f.cut, f.voices) : '', f.real ? t('an.realInfo') : ''].filter(Boolean);
+        const info = fitLines(p.id);
         return h('div', { class: 'an-part', data: { part: p.id } },
           h('div', { class: 'fxfoot' },
             h('span', {}, `${p.name} · ${t('an.partInfo', p.notes.length)}`),

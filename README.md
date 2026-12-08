@@ -16,6 +16,12 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.35.0 (08/12/2026)
+
+- **Du son à la séquence : « Ajouter au morceau » juste sous chaque résultat.** Après Basse, Piano, Guitare ou Chant → notes, le bouton apparaît directement sous la phrase « 854 notes, de Mi1 à Do4 ». Avant, il n'existait qu'en bas de la fenêtre, dans « Parties trouvées », et passait inaperçu.
+- Après l'ajout, la ligne confirme « ✓ Ajoutée au morceau : une nouvelle piste en bas de la liste des pistes » et le bouton devient « Ajouter encore ». La fenêtre reste ouverte pour ajouter les autres parties ; le réglage du volume sur la vraie piste séparée s'affiche aussi à cet endroit.
+- La batterie garde son bouton « Ajouter en piste de batterie ». La liste « Parties trouvées » reste en bas de la fenêtre.
+
 ## Version 0.34.0 (08/12/2026)
 
 - **Séparation des pistes bien plus rapide dans la version bureau.** Demucs tourne maintenant avec le moteur natif de l'ordinateur, sur tous les cœurs du processeur, au lieu du moteur du navigateur. Le son séparé est le même (écart inaudible, mesuré). Sur un petit serveur à 4 cœurs, c'est 3 fois plus rapide. Sur un Mac récent, la séparation d'une chanson qui prenait plus d'une demi-heure doit tomber à quelques minutes.

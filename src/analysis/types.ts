@@ -55,4 +55,7 @@ export interface Analyzer {
   view?(ctx: Ctx): HTMLElement | null;
   /** Analyse impossible ici (raison à afficher), par exemple module trop lourd pour le téléphone. */
   unavailable?(): string | null;
+  /** Partie que l'analyse trouve (identifiant dans `result.parts`) : un bouton « Ajouter au morceau » s'affiche juste sous
+   *  son résultat (0.35.0). Absent quand l'analyse a déjà son propre bouton (batterie) ou ne trouve pas de notes. */
+  part?: string;
 }
