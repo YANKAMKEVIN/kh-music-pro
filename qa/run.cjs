@@ -7987,6 +7987,124 @@ test('SEP33', 'Analyse', 'Ajouter des pistes séparées se voit : le message pas
   }
   await page.evaluate(() => window.kh.setLang('fr'));
 });
+/** Bouton « Ajouter au morceau » sous un résultat d'analyse (0.35.0) : vraiment visible à l'écran, pas seulement présent. */
+async function ajSeen(sel) {
+  await page.locator(sel).scrollIntoViewIfNeeded();
+  return page.evaluate(sel => {
+    const el = document.querySelector(sel); if (!el) return { ok: false, why: 'absent' };
+    const r = el.getBoundingClientRect(), d = el.closest('dialog'), dr = d ? d.getBoundingClientRect() : { top: 0, bottom: innerHeight, left: 0, right: innerWidth };
+    const cs = getComputedStyle(el), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const res = { h: Math.round(r.height), w: Math.round(r.width), inView: r.top >= Math.max(0, dr.top) - 1 && r.bottom <= Math.min(innerHeight, dr.bottom) + 1 && r.left >= 0 && r.right <= innerWidth + 1,
+      onTop: !!hit && (hit === el || el.contains(hit)), vis: cs.visibility !== 'hidden' && +cs.opacity > 0.5 && cs.display !== 'none', text: el.textContent };
+    return { ...res, ok: res.h >= 44 && res.w > 0 && res.inView && res.onTop && res.vis };
+  }, sel);
+}
+const ajToast = () => page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(); return { top: el.matches(':popover-open'), inView: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight, text: el.textContent }; });
+const AJ_BASS = [[40, 0.5, 0.45], [43, 1, 0.45], [45, 1.5, 0.45], [47, 2, 0.95]];
+test('AJ01', 'Analyse', 'Basse → notes : « Ajouter au morceau » est visible juste sous « N notes, de … à … » ; le toucher ajoute la piste Basse, la ligne confirme « ✓ Ajoutée au morceau », le message passe au-dessus de la fenêtre ; Ctrl+Z la retire', async () => {
+  await menu('bAnalyze'); await poSound(AJ_BASS, 3.5, 'bass'); await S(() => { window.kh.analysis.AN.result.bpm = 120; });
+  expect(!(await page.$('#analyze [data-add]')), 'aucun bouton d\'ajout avant l\'analyse');
+  await poRun('bass-notes');
+  const sel = '[data-an="bass-notes"] [data-add="bass"] [data-role=add]';
+  await page.waitForSelector(sel);
+  const seen = await ajSeen(sel);
+  expect(seen.ok && seen.text.includes('Ajouter au morceau'), 'bouton pas visible à l\'écran ' + JSON.stringify(seen));
+  // juste sous le résumé des notes, pas en bas de la fenêtre
+  const gap = await page.evaluate(sel => { const se = document.querySelector('[data-an="bass-notes"] [data-role=summary]'), s = se.getBoundingClientRect(), b = document.querySelector(sel).getBoundingClientRect(), p = document.getElementById('anParts').getBoundingClientRect(); return { next: se.nextElementSibling?.dataset.add === 'bass', below: Math.round(b.top - s.bottom), beforeList: b.bottom < p.top }; }, sel);
+  expect(gap.next && gap.below >= 0 && gap.below <= 48 && gap.beforeList, 'place du bouton ' + JSON.stringify(gap));
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click(sel);
+  const tr = await S(() => { const p = window.kh.S.project, tr = p.tracks[p.tracks.length - 1]; return { n: p.tracks.length, name: tr.name, preset: tr.synth && tr.synth.preset, notes: tr.clips[0].notes.length }; });
+  expect(tr.n === n0 + 1 && tr.name === 'Basse' && tr.preset === 'r_ebass' && tr.notes === 4, JSON.stringify(tr));
+  const st = await ajSeen('[data-an="bass-notes"] [data-add="bass"] [data-role=added]').catch(() => null);
+  expect(await page.textContent('[data-an="bass-notes"] [data-role=added]') === '✓ Ajoutée au morceau : une nouvelle piste en bas de la liste des pistes', 'confirmation');
+  expect(st && st.inView && st.vis, 'confirmation visible ' + JSON.stringify(st));
+  expect((await page.textContent(sel)) === 'Ajouter encore', 'le bouton devient « Ajouter encore »');
+  expect(await page.evaluate(sel => document.activeElement === document.querySelector(sel), sel), 'le focus reste sur le bouton');
+  await page.waitForTimeout(400);
+  const tt = await ajToast();
+  expect(tt.top && tt.inView && tt.text.includes('Basse'), 'message caché ' + JSON.stringify(tt));
+  expect(await page.evaluate(() => document.getElementById('analyze').open), 'la fenêtre reste ouverte pour ajouter d\'autres parties');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire la piste');
+});
+test('AJ02', 'Analyse', 'Au clavier : Entrée sur « Ajouter au morceau » ajoute la basse, Entrée sur « Ajouter encore » en ajoute une seconde ; deux Ctrl+Z les retirent', async () => {
+  await menu('bAnalyze'); await poSound(AJ_BASS, 3.5, 'bass'); await poRun('bass-notes');
+  const sel = '[data-an="bass-notes"] [data-add="bass"] [data-role=add]';
+  await page.waitForSelector(sel);
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.focus(sel); await page.keyboard.press('Enter');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0 + 1, 'Entrée ajoute la piste');
+  expect(await page.evaluate(() => document.activeElement?.textContent) === 'Ajouter encore', 'focus gardé sur « Ajouter encore »');
+  await page.keyboard.press('Enter');
+  expect(await S(() => window.kh.S.project.tracks.filter(t => t.name === 'Basse').length) >= 2 && await S(() => window.kh.S.project.tracks.length) === n0 + 2, 'deuxième ajout');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0, 'Ctrl+Z retire les deux');
+});
+test('AJ03', 'Analyse', 'Chant → notes : « Ajouter au morceau » visible sous « N notes, de … à … » ; il ajoute la piste Chant', async () => {
+  const P = 0.5, ref = [[0, 0.5, 69], [0.5, 0.5, 72], [1, 1, 71], [2, 0.5, 69], [3, 1, 64]].map(([b, d, m]) => [0.5 + b * P * 2, d * P * 2 - 0.02, m, 0.9]);
+  await vxLoad({ dur: 8, voice: [ref, { vib: 30 }], stem: true });
+  await menu('bAnalyze');
+  await page.click('[data-an="vx-melody"] [data-role="run"]');
+  const sel = '[data-an="vx-melody"] [data-add="vx-melody"] [data-role=add]';
+  await page.waitForSelector(sel, { timeout: 30000 });
+  const seen = await ajSeen(sel);
+  expect(seen.ok, 'bouton pas visible ' + JSON.stringify(seen));
+  const gap = await page.evaluate(sel => { const f = document.querySelector('[data-role=vx-melody] [data-role=found]'); return { next: f.nextElementSibling?.dataset.add === 'vx-melody', px: Math.round(document.querySelector(sel).getBoundingClientRect().top - f.getBoundingClientRect().bottom) }; }, sel);
+  expect(gap.next && gap.px >= 0 && gap.px <= 48, 'juste sous le résumé : ' + JSON.stringify(gap));
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click(sel);
+  expect(await S(() => { const p = window.kh.S.project; return p.tracks.length + ':' + p.tracks[p.tracks.length - 1].name; }) === (n0 + 1) + ':Chant', 'piste Chant ajoutée');
+  expect((await page.textContent('[data-an="vx-melody"] [data-role=added]')).startsWith('✓ Ajoutée au morceau'), 'confirmation');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+});
+test('AJ04', 'Analyse', 'Rien à ajouter : sans note trouvée (silence), pas de bouton sous Basse ni Piano ; la batterie garde son propre bouton, sans doublon', async () => {
+  await menu('bAnalyze'); await poSound([], 3, 'piano');
+  await poRun('piano-notes'); await poRun('bass-notes');
+  expect(!(await page.$('[data-an="piano-notes"] [data-add]')) && !(await page.$('[data-an="bass-notes"] [data-add]')), 'pas de bouton sans note');
+  expect(!(await page.$('[data-an="drums"] [data-add]')), 'pas de second bouton pour la batterie');
+  await page.keyboard.press('Escape');
+});
+test('AJ05', 'Analyse', 'Les deux boutons disent la même chose : un ajout depuis « Parties trouvées » se confirme aussi sous le résultat ; avec la vraie piste séparée, le réglage du volume s\'affiche sous le résultat', async () => {
+  await menu('bAnalyze'); await poSound(AJ_BASS, 3.5, 'bass', { stem: 'bass' }); await poRun('bass-notes');
+  await page.waitForSelector('#anParts [data-part="bass"]');
+  const n0 = await S(() => window.kh.S.project.tracks.length);
+  await page.click('#anParts [data-part="bass"] button');
+  await S(() => window.kh.analysis.fits.get('bass').done);
+  await page.waitForFunction(() => { const e = document.querySelector('[data-an="bass-notes"] [data-add="bass"] [data-role=fit]'); return e && e.textContent.includes('Calée sur la vraie piste'); }, null, { timeout: 15000 });
+  expect((await page.textContent('[data-an="bass-notes"] [data-add="bass"] [data-role=add]')) === 'Ajouter encore', 'bouton du résultat à jour');
+  expect((await page.textContent('[data-an="bass-notes"] [data-role=added]')).startsWith('✓'), 'confirmation sous le résultat');
+  expect(await S(() => window.kh.S.project.tracks.length) === n0 + 1, 'une seule piste ajoutée');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+});
+test('AJ06', 'Analyse', 'En anglais et en espagnol : bouton, confirmation et nom pour les lecteurs d\'écran traduits', async () => {
+  for (const [l, add, again, done, tip] of [['en', '➕ Add to song', 'Add again', '✓ Added to the song', 'Add “Bass” to the song'], ['es', '➕ Añadir a la canción', 'Añadir otra vez', '✓ Añadida a la canción', 'Añadir «Bajo» a la canción']]) {
+    await page.evaluate(l => window.kh.setLang(l), l);
+    await menu('bAnalyze'); await poSound(AJ_BASS, 3.5, 'bass'); await poRun('bass-notes');
+    const sel = '[data-an="bass-notes"] [data-add="bass"] [data-role=add]';
+    await page.waitForSelector(sel);
+    expect(await page.textContent(sel) === add, `${l} : ${await page.textContent(sel)}`);
+    expect((await page.getAttribute(sel, 'aria-label')).includes(tip), `${l} aria : ${await page.getAttribute(sel, 'aria-label')}`);
+    await page.click(sel);
+    expect(await page.textContent(sel) === again && (await page.textContent('[data-an="bass-notes"] [data-role=added]')).startsWith(done), `${l} après ajout`);
+    await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+test('AJ07', 'Analyse', 'Sur téléphone (390 × 844) : le bouton sous le résultat est visible, assez grand pour le doigt (44 px) et ajoute la piste', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await menu('bAnalyze'); await poSound(AJ_BASS, 3.5, 'bass'); await poRun('bass-notes');
+    const sel = '[data-an="bass-notes"] [data-add="bass"] [data-role=add]';
+    await page.waitForSelector(sel);
+    const seen = await ajSeen(sel);
+    expect(seen.ok && seen.w >= 44, 'bouton sur téléphone ' + JSON.stringify(seen));
+    const n0 = await S(() => window.kh.S.project.tracks.length);
+    await page.click(sel);
+    expect(await S(() => window.kh.S.project.tracks.length) === n0 + 1, 'piste ajoutée');
+    await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
+  } finally { await page.setViewportSize({ width: 1500, height: 900 }); }
+});
 test('MO01', 'Interface', 'Un message émis depuis une fenêtre ouverte (versions du projet) s\'affiche par-dessus elle, dans l\'écran ; une fois la fenêtre fermée, les messages suivants s\'affichent normalement', async () => {
   await S(() => window.kh.showVersions()); await page.waitForSelector('#lib[open] [data-act=versnap]');
   await page.click('#lib [data-act=versnap]');

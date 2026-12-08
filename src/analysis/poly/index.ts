@@ -194,7 +194,7 @@ function view(kind: Kind, ctx: Ctx): HTMLElement | null {
 
 function make(kind: Kind, order: number) {
   const a: Analyzer = {
-    id: kind + '-notes', order,
+    id: kind + '-notes', order, part: kind,
     title: () => t('po.' + kind),
     help: () => t('po.' + kind + 'Help'),
     run: (ctx, progress, signal) => run(kind, ctx, progress, signal),

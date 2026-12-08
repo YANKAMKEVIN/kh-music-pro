@@ -793,6 +793,9 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 #analyze .fxfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #analyze .xprog { border-radius: 10px; border-right: 1px solid var(--a1); }
 #analyze .an-parts > .fxfoot { justify-content: space-between; padding: 4px 0; }
+#analyze .an-add { margin: 6px 0 2px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--a1) 45%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--a1) 8%, transparent); }
+#analyze .an-add .pill { min-height: 44px; }
+#analyze .an-add [data-role=added] { color: #4ade80; }
 #analyze button { min-height: 44px; }
 
 /* ---------- Mixage de pro (V21) ---------- */

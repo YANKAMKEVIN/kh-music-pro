@@ -24,6 +24,7 @@ let info: { tuning: number; stem: boolean } = { tuning: 0, stem: false };
 registerAnalyzer({
   id: 'vx-melody',
   order: 30,
+  part: 'vx-melody',
   title: () => t('vx.mel.title'),
   help: () => t('vx.mel.help'),
   async run(ctx, progress, signal) {
