@@ -8165,6 +8165,53 @@ test('SEP23', 'Analyse', 'Demucs : premier lancement, le modèle se télécharge
   expect(dm.drums.gain >= dsp.drums.gain + 5 && dm.bass.gain >= dsp.bass.gain + 10, 'Demucs doit nettement battre le mode rapide sur la batterie et la basse');
   await page.keyboard.press('Escape');
 });
+test('SEP34', 'Analyse', 'Version bureau : Demucs passe par le moteur natif quand il est là (avancement et mention « moteur natif »), les six pistes arrivent ; Annuler l\'arrête net', async () => {
+  await stOpen(); await stLoad({ dur: 4, mode: 'best' });
+  // moteur natif simulé : rend le mélange réparti en six pistes, avec un avancement, après un court calcul
+  await page.evaluate(() => {
+    window.__nat = { opened: 0, cancelled: 0, sent: 0 };
+    window.khDemucs = {
+      open: async () => { window.__nat.opened++; return { ok: true, ep: 'native' }; },
+      separate: (l, r, progress) => new Promise((ok, ko) => {
+        window.__nat.sent = l.length; window.__nat.stems = {};
+        const names = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
+        for (const n of names) window.__nat.stems[n] = [l.map(v => v / 6), r.map(v => v / 6)];
+        let f = 0; const tick = setInterval(() => { if (window.__nat.stop) { clearInterval(tick); ko(new Error('AbortError')); return; } f += 0.25; progress(Math.min(1, f)); if (f >= 1) { clearInterval(tick); ok({ sec: 1.5, names }); } }, window.__nat.slow ? 400 : 120);
+      }),
+      take: async n => window.__nat.stems[n],
+      cancel: () => { window.__nat.cancelled++; window.__nat.stop = true; },
+    };
+    window.__phases = new Set(); window.__po = new MutationObserver(() => { const p = document.getElementById('stPhase'); if (p) window.__phases.add(p.textContent); });
+    window.__po.observe(document.getElementById('analyze'), { subtree: true, childList: true, characterData: true });
+  });
+  await stRun(30000);
+  const r = await S(() => { window.__po.disconnect(); const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa; return { m: q.method, ph: [...window.__phases], label: document.getElementById('stMethod').textContent, n: window.__nat, stems: Object.keys(window.kh.analysis.AN.result.stems).sort().join(), len: window.kh.analysis.AN.result.stems.vocals.length, src: window.kh.analysis.AN.source.buffer.length }; });
+  expect(r.m.kind === 'demucs' && r.m.ep === 'native' && r.n.opened === 1, 'méthode ' + JSON.stringify(r.m));
+  expect(r.ph.some(p => p.includes('moteur natif')), 'avancement : ' + r.ph.join(' | '));
+  expect(r.label.includes('Demucs (moteur natif)'), 'mention : ' + r.label);
+  expect(r.stems === 'bass,drums,guitar,other,piano,vocals' && r.len === r.src, `pistes ${r.stems}, longueur ${r.len}/${r.src}`);
+  // Annuler pendant le calcul natif : le moteur est prévenu, aucune piste, aucun message d'erreur
+  await stLoad({ dur: 4, mode: 'best' });
+  await page.evaluate(() => { window.__nat.slow = true; window.__nat.stop = false; const ts = document.getElementById('toast'); ts.textContent = ''; ts.className = ''; });
+  await page.waitForSelector('#stView', { state: 'detached', timeout: 5000 }).catch(() => {});
+  await clickIn('[data-an="stems"] [data-role="run"]');
+  await page.waitForFunction(() => (document.getElementById('stPhase')?.textContent || '').includes('moteur natif'));
+  await page.click('[data-an="stems"] button:has-text("Annuler")');
+  await page.waitForTimeout(800);
+  expect(await S(() => window.__nat.cancelled) === 1, 'le moteur natif n\'a pas été prévenu');
+  expect(!(await page.$('#stView')) && !(await S(() => document.getElementById('toast').classList.contains('error'))), 'pistes ou message après annulation');
+  await page.evaluate(() => { delete window.khDemucs; }); await page.keyboard.press('Escape');
+});
+test('SEP35', 'Analyse', 'Version bureau, moteur natif indisponible (Mac Intel, fichier manquant) : Demucs passe par le moteur du navigateur, sans message d\'erreur, et le natif n\'est plus retenté dans la séance', async () => {
+  await stOpen(); await stLoad({ dur: 4, mode: 'best' });
+  await page.evaluate(() => { window.__no = 0; window.khDemucs = { open: async () => { window.__no++; return { ok: false, error: 'runtime: absent' }; }, separate: () => Promise.reject(new Error('jamais')), take: () => Promise.reject(new Error('jamais')), cancel: () => {} }; const ts = document.getElementById('toast'); ts.textContent = ''; ts.className = ''; const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa; q.resetNative(); });
+  await stRun(DM_TIMEOUT);
+  const r = await S(() => { const q = window.kh.analysis.analyzers().find(a => a.id === 'stems').qa; return { m: q.method, err: q.nativeError, toastErr: document.getElementById('toast').classList.contains('error') }; });
+  expect(r.m.kind === 'demucs' && r.m.ep !== 'native' && /absent/.test(r.err) && !r.toastErr, JSON.stringify(r));
+  await stLoad({ dur: 3, mode: 'best' }); await page.waitForSelector('#stView', { state: 'detached', timeout: 5000 }).catch(() => {}); await stRun(DM_TIMEOUT);
+  expect(await S(() => window.__no) === 1, 'le moteur natif a été retenté');
+  await page.evaluate(() => { delete window.khDemucs; window.kh.analysis.analyzers().find(a => a.id === 'stems').qa.resetNative(); }); await page.keyboard.press('Escape');
+});
 test('SEP24', 'Analyse', 'Demucs hors ligne après rechargement : le choix est gardé, le modèle vient de l\'appareil sans réseau ; son mono à 44,1 kHz rendu au taux d\'origine', async () => {
   await S(() => localStorage.setItem('kh-stems-mode', 'best'));
   await page.reload(); await page.waitForSelector('.clip'); await settle(page); await closeWelcome(page);

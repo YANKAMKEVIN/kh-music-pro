@@ -6,6 +6,7 @@ const files = require('./files.cjs');
 const remote = require('./remote.cjs');
 const updater = require('./updater.cjs');
 const menu = require('./menu.cjs');
+const demucs = require('./demucs.cjs');
 
 // Double-clic sur un .khm dans le Finder (ou glisser sur l'icône du Dock), y compris pour lancer l'application.
 app.on('open-file', (e, p) => { e.preventDefault(); files.openFromSystem(p); });
@@ -61,7 +62,10 @@ app.whenReady().then(() => {
   updater.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0]);
   // Barre de menus (V33) : construite par la page dans sa langue, dès son chargement.
   menu.setup(require('electron').ipcMain, () => BrowserWindow.getAllWindows()[0]);
+  // Séparation Demucs en natif (V34)
+  demucs.setup(require('electron').ipcMain);
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('will-quit', () => demucs.stop());

@@ -50,6 +50,7 @@ addTexts({
   'st.fastRun': ['Séparation rapide…', 'Fast separation…', 'Separación rápida…'],
   'st.gpu': ['carte graphique', 'graphics card', 'tarjeta gráfica'],
   'st.cpu': ['processeur', 'processor', 'procesador'],
+  'st.native': ['moteur natif', 'native engine', 'motor nativo'],
   'st.byDemucs': ['Séparé par Demucs ({0}), en {1} s.', 'Separated by Demucs ({0}), in {1} s.', 'Separado por Demucs ({0}), en {1} s.'],
   'st.byFast': ['Séparé en mode rapide.', 'Separated in fast mode.', 'Separado en modo rápido.'],
   'st.fbFast': ['Séparation rapide utilisée à la place.', 'Fast separation used instead.', 'Se usó la separación rápida en su lugar.'],
@@ -125,7 +126,7 @@ let dmw: Worker | null = null;
 class Fallback extends Error { constructor(public code: string, public detail = '') { super(code); } }
 
 /** HTDemucs dans son Worker (gardé ouvert : la session du modèle sert pour les séparations suivantes). */
-function viaDemucs(l: Float32Array, r: Float32Array, dur: number, progress: (f: number) => void, signal: AbortSignal): Promise<{ out: SepOut; ep: string; sec: number }> {
+function viaDemucs(l: Float32Array, r: Float32Array, dur: number, progress: (f: number) => void, signal: AbortSignal, ep: string): Promise<{ out: SepOut; ep: string; sec: number }> {
   return new Promise((ok, ko) => {
     if (!dmw) {
       try { dmw = new Worker(new URL('./dm-worker.ts', import.meta.url), { type: 'module' }); }
@@ -137,19 +138,63 @@ function viaDemucs(l: Float32Array, r: Float32Array, dur: number, progress: (f: 
     const stop = () => { end(); kill(); ko(new DOMException('annulé', 'AbortError')); };
     signal.addEventListener('abort', stop);
     let dl = false;
-    w.onmessage = (e: MessageEvent<{ phase?: string; got?: number; total?: number; cached?: boolean; f?: number; ep?: string; out?: SepOut; sec?: number; error?: string; code?: string; est?: number }>) => {
+    w.onmessage = (e: MessageEvent<{ phase?: string; got?: number; total?: number; cached?: boolean; f?: number; ep?: string; out?: SepOut; sec?: number; error?: string; code?: string; est?: number}>) => {
       const d = e.data;
       if (d.phase === 'download') {
         if (!d.cached) { dl = true; progress(0.3 * d.got! / d.total!); phase(t('st.dl', mb(d.got!), mb(d.total!))); }
         else phase(t('st.fromCache'));
       } else if (d.phase === 'load') phase(t('st.loading'));
-      else if (d.phase === 'run') { progress((dl ? 0.3 : 0) + (dl ? 0.7 : 1) * d.f!); phase(t('st.running', t(d.ep === 'webgpu' ? 'st.gpu' : 'st.cpu'))); }
+      else if (d.phase === 'run') { progress((dl ? 0.3 : 0) + (dl ? 0.7 : 1) * d.f!); phase(t('st.running', t(epKey(d.ep)))); }
       else if (d.out) { end(); ok({ out: d.out, ep: d.ep!, sec: d.sec! }); }
       else { end(); if (d.code === 'slow') kill(); ko(new Fallback(d.code || 'model', d.code === 'slow' ? String(Math.ceil(d.est! / 60)) : d.error || '')); }
     };
     w.onerror = e => { end(); kill(); ko(new Fallback('worker', e.message || '')); };
-    w.postMessage({ l, r, base: MODEL_BASE(), ep: qa.ep, maxSec: qa.maxSec ?? Math.max(300, 10 * dur) }, [l.buffer, r.buffer]);
+    w.postMessage({ l, r, base: MODEL_BASE(), ep, maxSec: qa.maxSec ?? Math.max(300, 10 * dur) }, [l.buffer, r.buffer]);
   });
+}
+
+/** Moteur natif de la version bureau (V34) : ONNX Runtime dans un processus à part, sur tous les cœurs (electron/demucs.cjs). */
+type NativeApi = {
+  open(): Promise<{ ok: boolean; ep?: string; error?: string }>;
+  separate(l: Float32Array, r: Float32Array, progress: (f: number) => void): Promise<{ sec: number; names: string[] }>;
+  take(name: string): Promise<Float32Array[]>;
+  cancel(): void;
+};
+const nativeApi = () => (window as unknown as { khDemucs?: NativeApi }).khDemucs;
+/** Le moteur natif a échoué pendant cette séance : on n'y revient pas, la page garde son propre moteur. */
+let nativeBroken = false;
+const epKey = (ep?: string) => ep === 'native' ? 'st.native' : ep === 'webgpu' ? 'st.gpu' : 'st.cpu';
+
+async function viaNative(api: NativeApi, l: Float32Array, r: Float32Array, progress: (f: number) => void, signal: AbortSignal): Promise<{ out: SepOut; ep: string; sec: number }> {
+  const stop = () => api.cancel();
+  signal.addEventListener('abort', stop);
+  try {
+    phase(t('st.running', t('st.native'))); progress(0);
+    const res = await api.separate(l, r, f => { progress(f); phase(t('st.running', t('st.native'))); });
+    if (signal.aborted) throw new DOMException('annulé', 'AbortError');
+    const out = {} as SepOut;
+    for (const s of STEMS6) if (res.names.includes(s)) out[s] = await api.take(s);
+    return { out, ep: 'native', sec: res.sec };
+  } catch (e) {
+    if (signal.aborted || /AbortError/.test(String((e as Error)?.message || e))) throw new DOMException('annulé', 'AbortError');
+    throw e;
+  } finally { signal.removeEventListener('abort', stop); }
+}
+
+/** Moteur natif s'il est là et ouvert, sinon celui de la page (carte graphique ou processeur). */
+async function viaBest(l: Float32Array, r: Float32Array, dur: number, progress: (f: number) => void, signal: AbortSignal) {
+  const api = nativeApi();
+  if (api && qa.ep === 'auto' && !nativeBroken) {
+    phase(t('st.loading'));
+    const o = await api.open().catch(e => ({ ok: false, error: String((e as Error)?.message || e) }));
+    if (signal.aborted) throw new DOMException('annulé', 'AbortError');
+    if (o.ok) {
+      try { return await viaNative(api, l, r, progress, signal); }
+      catch (e) { if (e instanceof DOMException && e.name === 'AbortError') throw e; qa.nativeError = String((e as Error)?.message || e); }
+    } else qa.nativeError = o.error || 'open';
+    nativeBroken = true;
+  }
+  return viaDemucs(l, r, dur, progress, signal, qa.ep);
 }
 
 async function run(ctx: Ctx, progress: (f: number) => void, signal: AbortSignal) {
@@ -167,7 +212,7 @@ async function run(ctx: Ctx, progress: (f: number) => void, signal: AbortSignal)
     if (why) toast(t('st.fb.' + why, '') + ' ' + t('st.fbFast'), 'error');
     else try {
       const ch = copy(), st = await resample(nc === 2 ? ch : [ch[0], ch[0].slice()], sr, DM.SR);
-      const r = await viaDemucs(st[0], st[1], src.duration, progress, signal);
+      const r = await viaBest(st[0], st[1], src.duration, progress, signal);
       if (signal.aborted) throw new DOMException('annulé', 'AbortError');
       const back: SepOut = {} as SepOut;
       for (const s of STEMS6) {
@@ -332,12 +377,12 @@ function view(ctx: Ctx): HTMLElement | null {
   return h('div', { class: 'st-view', id: 'stView' }, ...rows,
     h('div', { class: 'fxfoot' }, h('button', { class: 'pill accent', id: 'stAddAll', onclick: (e: Event) => addAll(ctx, e.currentTarget as HTMLButtonElement) }, t('st.addAll'))),
     h('p', { class: 'tip', id: 'stMethod' }, !method ? '' : method.kind === 'demucs'
-      ? t('st.byDemucs', t(method.ep === 'webgpu' ? 'st.gpu' : 'st.cpu'), Math.max(1, Math.round(method.sec)))
+      ? t('st.byDemucs', t(epKey(method.ep)), Math.max(1, Math.round(method.sec)))
       : t('st.byFast') + ' ' + t('st.note')));
 }
 
 /** Réglages pour la QA (pas d'effet en usage normal). */
-const qa = { killModel: () => { dmw?.terminate(); dmw = null; }, ep: 'auto' as 'auto' | 'wasm', maxSec: undefined as number | undefined, lastError: '', method: null as Method | null, getMode, setMode, forgetModel, mem: undefined as number | undefined, budget: undefined as number | undefined, mainThread: false, chunkSec: undefined as number | undefined, runs: 0, fallbacks: 0, separate, stopListening, addStems, playing: () => playing?.stem ?? null };
+const qa = { killModel: () => { dmw?.terminate(); dmw = null; }, ep: 'auto' as 'auto' | 'wasm', nativeError: '', resetNative: () => { nativeBroken = false; qa.nativeError = ''; }, maxSec: undefined as number | undefined, lastError: '', method: null as Method | null, getMode, setMode, forgetModel, mem: undefined as number | undefined, budget: undefined as number | undefined, mainThread: false, chunkSec: undefined as number | undefined, runs: 0, fallbacks: 0, separate, stopListening, addStems, playing: () => playing?.stem ?? null };
 
 const stemsAnalyzer: Analyzer & { qa: typeof qa } = {
   id: 'stems', order: 10,
