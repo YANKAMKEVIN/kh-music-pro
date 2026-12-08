@@ -28,6 +28,8 @@ addTexts({
   'st.add': ['Ajouter au morceau', 'Add to song', 'Añadir a la canción'],
   'st.addA': ['Ajouter la piste « {0} » au morceau', 'Add the “{0}” stem to the song', 'Añadir la pista «{0}» a la canción'],
   'st.addAll': ['Ajouter toutes les pistes', 'Add all stems', 'Añadir todas las pistas'],
+  'st.adding': ['Ajout en cours…', 'Adding…', 'Añadiendo…'],
+  'st.inSong': ['✓ Dans le morceau', '✓ In the song', '✓ En la canción'],
   'st.addedAll': ['{0} pistes ajoutées au morceau.', '{0} stems added to the song.', '{0} pistas añadidas a la canción.'],
   'st.fromBeat': ['Calées sur le premier temps (les {0} s d\'avant sont coupées), comme les parties rejouées.', 'Aligned to the first beat (the {0} s before are trimmed), like the replayed parts.', 'Alineadas al primer tiempo (los {0} s anteriores se recortan), como las partes tocadas.'],
   'st.level': ['{0} dB', '{0} dB', '{0} dB'],
@@ -289,6 +291,25 @@ export function addStems(ctx: Ctx, which: StemName[]) {
   return which.length;
 }
 
+/** Bouton « Ajouter au morceau » d'une piste : affiche « ✓ Dans le morceau » une fois la piste ajoutée (un nouveau clic en ajoute une copie). */
+function addBtn(ctx: Ctx, s: StemName) {
+  const inSong = stemInProject(ctx, s);
+  const b = h('button', { class: 'pill', data: { role: 'add' }, 'aria-label': t('st.addA', label(s)), onclick: () => { if (addStems(ctx, [s])) b.replaceWith(addBtn(ctx, s)); } }, inSong ? t('st.inSong') : t('st.add')) as HTMLButtonElement;
+  return b;
+}
+const frame = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+/** « Ajouter toutes les pistes » : six longues pistes audio, c'est lourd ; le bouton dit qu'il travaille, puis la fenêtre
+ * se ferme sur le morceau, où les pistes viennent d'arriver (avant, la fenêtre restait ouverte et masquait tout). */
+async function addAll(ctx: Ctx, btn: HTMLButtonElement) {
+  const stems = ctx.result.stems; if (!stems || btn.disabled) return;
+  btn.disabled = true; btn.textContent = t('st.adding');
+  await frame();
+  try {
+    const n = addStems(ctx, STEMS6.filter(s => stems[s]));
+    if (n) (btn.closest('dialog') as HTMLDialogElement | null)?.close();
+  } finally { btn.disabled = false; btn.textContent = t('st.addAll'); }
+}
+
 // ---------- Résumé ----------
 const dbOf = (b: AudioBuffer) => {
   let e = 0, n = 0;
@@ -306,10 +327,10 @@ function view(ctx: Ctx): HTMLElement | null {
       h('span', { class: 'st-name', style: 'min-width:9em;font-weight:600' }, label(s)),
       h('span', { class: 'tip' }, db < -50 ? t('st.silent') : t('st.level', Math.round(db))),
       h('button', { class: 'pill' + (on ? ' on' : ''), data: { role: 'listen' }, 'aria-pressed': String(on), 'aria-label': t('st.listenA', label(s)), onclick: () => listen(ctx, s) }, (on ? '■ ' : '▶ ') + t(on ? 'st.stop' : 'st.listen')),
-      h('button', { class: 'pill', data: { role: 'add' }, 'aria-label': t('st.addA', label(s)), onclick: () => addStems(ctx, [s]) }, t('st.add')));
+      addBtn(ctx, s));
   });
   return h('div', { class: 'st-view', id: 'stView' }, ...rows,
-    h('div', { class: 'fxfoot' }, h('button', { class: 'pill accent', id: 'stAddAll', onclick: () => addStems(ctx, STEMS6.filter(s => stems[s])) }, t('st.addAll'))),
+    h('div', { class: 'fxfoot' }, h('button', { class: 'pill accent', id: 'stAddAll', onclick: (e: Event) => addAll(ctx, e.currentTarget as HTMLButtonElement) }, t('st.addAll'))),
     h('p', { class: 'tip', id: 'stMethod' }, !method ? '' : method.kind === 'demucs'
       ? t('st.byDemucs', t(method.ep === 'webgpu' ? 'st.gpu' : 'st.cpu'), Math.max(1, Math.round(method.sec)))
       : t('st.byFast') + ' ' + t('st.note')));

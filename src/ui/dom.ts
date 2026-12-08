@@ -57,11 +57,23 @@ let toastTimer = 0;
  * Message bref en bas de l'écran (zone de statut annoncée par les lecteurs d'écran).
  * `sticky` : reste affiché jusqu'au message suivant (travail long) ; `action` : bouton dans le message (« Annuler »).
  */
+/** Une fenêtre ouverte avec showModal() passe au-dessus de tout (« top layer ») et cachait le message : quand une fenêtre
+ * de ce genre est ouverte, le message devient un « popover » montré après elle, donc au-dessus d'elle. */
+function overModal(el: HTMLElement) {
+  if (!('showPopover' in el)) return;
+  if (!el.hasAttribute('popover')) el.setAttribute('popover', 'manual');
+  try {
+    if (el.matches(':popover-open')) el.hidePopover();
+    if (document.querySelector('dialog:modal')) el.showPopover();
+  } catch { /* navigateur sans popover complet : on garde l'ancien affichage */ }
+}
+
 export function toast(msg: string, kind: 'info' | 'error' = 'info', opt: { sticky?: boolean; action?: { label: string; fn: () => void } } = {}) {
   const el = document.getElementById('toast')!;
   el.replaceChildren(msg);
   if (opt.action) { const a = opt.action; el.append(h('button', { class: 'pill tact', data: { act: 'toastact' }, onclick: () => { el.className = ''; a.fn(); } }, a.label)); }
   el.className = 'show ' + kind + (opt.action ? ' act' : '');
+  overModal(el);
   clearTimeout(toastTimer);
   if (!opt.sticky) toastTimer = window.setTimeout(() => { el.className = ''; }, kind === 'error' ? 5000 : opt.action ? 7000 : 2600);
 }
