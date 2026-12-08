@@ -57,6 +57,21 @@ contextBridge.exposeInMainWorld('khUpdate', {
 // Barre de menus du système (V33) : la page envoie la description des menus, reçoit la commande choisie.
 let onMenu = null;
 ipcRenderer.on('kh:menu-cmd', (_e, id, key) => { if (onMenu) onMenu(str(id), !!key); });
+// Demucs en natif (V34) : un processus à part sépare les pistes avec ONNX Runtime. La page envoie le son entier (gauche,
+// droite, 44,1 kHz), suit l'avancement, puis reprend les six pistes une à une.
+const f32 = v => Object.prototype.toString.call(v) === '[object Float32Array]' ? v : new Float32Array(0);   // (autre monde JS : pas d'instanceof)
+let onDmProgress = null;
+ipcRenderer.on('kh:dm-progress', (_e, f) => { if (onDmProgress) onDmProgress(Number(f) || 0); });
+contextBridge.exposeInMainWorld('khDemucs', {
+  /** { ok, ep } ou { ok: false, error }. */
+  open: () => ipcRenderer.invoke('kh:dm-open'),
+  /** Sépare : { sec, names } une fois fini ; `progress(f)` de 0 à 1 pendant le calcul. */
+  separate: (l, r, progress) => { onDmProgress = typeof progress === 'function' ? progress : null; return ipcRenderer.invoke('kh:dm-separate', f32(l), f32(r)).finally(() => { onDmProgress = null; }); },
+  /** Une piste séparée : [gauche, droite]. */
+  take: name => ipcRenderer.invoke('kh:dm-take', String(name)),
+  cancel: () => ipcRenderer.send('kh:dm-cancel'),
+});
+
 contextBridge.exposeInMainWorld('khMenu', {
   platform: process.platform,
   set: json => ipcRenderer.send('kh:menu-set', str(json).slice(0, 200000)),

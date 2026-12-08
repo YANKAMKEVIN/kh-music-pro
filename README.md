@@ -16,6 +16,12 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.34.0 (08/12/2026)
+
+- **Séparation des pistes bien plus rapide dans la version bureau.** Demucs tourne maintenant avec le moteur natif de l'ordinateur, sur tous les cœurs du processeur, au lieu du moteur du navigateur. Le son séparé est le même (écart inaudible, mesuré). Sur un petit serveur à 4 cœurs, c'est 3 fois plus rapide. Sur un Mac récent, la séparation d'une chanson qui prenait plus d'une demi-heure doit tomber à quelques minutes.
+- La fenêtre l'indique : « Séparation par Demucs (moteur natif)… », puis « Séparé par Demucs (moteur natif), en … s. ».
+- Si le moteur natif n'est pas disponible (Mac Intel, par exemple) ou échoue, la séparation se fait comme avant, sans message d'erreur. La version web ne change pas.
+
 ## Version 0.33.2 (08/12/2026)
 
 - **Du son à la séquence › Ajouter toutes les pistes** : le bouton affiche « Ajout en cours… » pendant le travail, puis la fenêtre se ferme sur le morceau où les pistes viennent d'arriver. Avant, la fenêtre restait ouverte devant les pistes et on croyait que rien ne s'était passé.

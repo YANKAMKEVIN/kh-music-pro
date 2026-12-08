@@ -1,11 +1,12 @@
 {
   "name": "kh-music-pro",
   "private": true,
-  "version": "0.33.2",
+  "version": "0.34.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run build:core",
+    "build:core": "esbuild src/analysis/stems/demucs.ts --bundle --platform=node --format=cjs --outfile=dist/demucs-core.cjs --log-level=warning",
     "preview": "vite preview",
     "qa": "node qa/run.cjs",
     "qa:all": "bash qa/all.sh",
@@ -35,6 +36,7 @@
     "@webaudiomodules/sdk": "^0.0.12",
     "electron-updater": "^6.8.11",
     "jspdf": "^4.2.1",
+    "onnxruntime-node": "1.31.1",
     "onnxruntime-web": "1.31.1",
     "opensheetmusicdisplay": "^3.0.0",
     "svg2pdf.js": "^2.9.0"
@@ -55,7 +57,12 @@
     ],
     "linux": {
       "category": "AudioVideo",
-      "icon": "build/icon-linux.png"
+      "icon": "build/icon-linux.png",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/*/libonnxruntime_providers_{cuda,tensorrt}.so",
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"
+      ]
     },
     "mac": {
       "category": "public.app-category.music",
@@ -68,11 +75,18 @@
           "to": "native/kh_au_bridge.node"
         }
       ],
-      "icon": "build/icon.icns"
+      "icon": "build/icon.icns",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{linux,win32}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib"
+      ]
     },
     "win": {
       "target": "nsis",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "files": [
+        "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
+      ]
     },
     "fileAssociations": [
       {
@@ -88,6 +102,9 @@
         "owner": "YANKAMKEVIN",
         "repo": "kh-music-pro"
       }
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**"
     ]
   }
 }

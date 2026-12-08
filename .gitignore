@@ -9,3 +9,4 @@ qa/shots/v15.1-sounds-desktop.png
 qa/shots/v15.1-sounds-phone.png
 __pycache__/
 electron/signed.json
+qa/desktop-demucs.json
