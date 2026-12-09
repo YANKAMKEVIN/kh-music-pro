@@ -8264,6 +8264,7 @@ test('MO01', 'Interface', 'Un message émis depuis une fenêtre ouverte (version
   await page.click('#bLoops'); await page.click('#loops li[data-loop="bs_house"] [data-act=loop-add]');
   await until(async () => !(await page.evaluate(() => document.querySelector('dialog:modal'))), 'fenêtre des boucles fermée');
   await page.waitForTimeout(400);
+  await page.evaluate(() => Promise.all(document.getElementById('toast').getAnimations().map(a => a.finished)));   // mesuré une fois le fondu d'apparition fini (machine lente de GitHub)
   const b = await page.evaluate(() => { const el = document.getElementById('toast'), r = el.getBoundingClientRect(); return { show: el.classList.contains('show'), w: r.width, inView: r.top >= 0 && r.bottom <= innerHeight, disp: getComputedStyle(el).display, op: getComputedStyle(el).opacity, text: el.textContent }; });
   expect(b.show && b.w > 0 && b.inView && b.disp !== 'none' && +b.op > 0.8 && b.text !== 'Version gardée', 'message après fermeture ' + JSON.stringify(b));
 });
@@ -11353,6 +11354,7 @@ test('V29L', 'Connexions (V29)', 'Trois langues et au doigt : fenêtre « Connex
   try {
     const pg = await ctx2.newPage(); await pg.addInitScript(PAGE_HELPERS); await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
     await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open]'); await pg.waitForTimeout(300);
+    await pg.evaluate(() => Promise.all(document.getElementById('conn').getAnimations({ subtree: true }).map(a => a.finished)));   // tailles mesurées sur la fenêtre posée, pas pendant son zoom d'ouverture
     const small = await pg.$$eval('#conn button, #conn select, #conn input', e => e.filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent.slice(0, 20) || b.outerHTML.slice(0, 50)));
     expect(!small.length, 'connexions : commandes trop petites au doigt : ' + small.slice(0, 3));
     const over = await pg.$eval('#conn', d => d.scrollWidth > d.clientWidth + 1); expect(!over, 'la fenêtre déborde en largeur');
