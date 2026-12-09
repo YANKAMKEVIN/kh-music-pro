@@ -6579,16 +6579,16 @@ test('PO04', 'Analyse', 'Basse jouée liée (la hauteur change sans nouvelle att
   await poSound(PO_BASS, 8.5, 'sine'); const s2 = poScore(PO_BASS, await poRun('bass-notes')); poLog('basse sons purs', s2);
   expect(s2.F >= 0.9, 'sons purs ' + JSON.stringify(s2));
 });
-test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d\'accord par mesure (Do, La m, Fa, Sol 7)', async () => {
+test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d\'accord par mesure, qualité collée (Do, Lam, Fa, Sol7)', async () => {
   const ref = poChords(); await poSound(ref, 9, 'piano', { stem: 'other' });
   const s = poScore(ref, await poRun('piano-notes')); poLog('accords piano', s);
   expect(s.F >= 0.9, JSON.stringify(s));
-  // une mesure = 2 s à 120 : Do, La m, Fa, Sol 7
+  // une mesure = 2 s à 120 : Do, Lam, Fa, Sol7
   const bars = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 53]].flatMap((c, i) => c.map(m => [m, i * 2 + 0.05, 1.8]));
   await poSound(bars, 8.2, 'piano', { stem: 'other' }); await S(() => { window.kh.analysis.AN.result.bpm = 120; window.kh.analysis.AN.result.beatOffset = 0; });
   await menu('bAnalyze'); await poRun('piano-notes');
   const chips = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
-  expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : La m | Mesure 3 : Fa | Mesure 4 : Sol 7', 'accords : ' + chips.join(' | '));
+  expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : Lam | Mesure 3 : Fa | Mesure 4 : Sol7', 'accords : ' + chips.join(' | '));
   // V26 : la grille trouvée devient la piste d’accords du morceau.
   await page.click('[data-po="piano"] [data-act=po-tochords]');
   expect((await S(() => window.kh.S.project.chords.slice(0, 4).map(c => c.s + ':' + window.kh.v26.chordLabel(c)))).join(' ') === '0:C 16:Am 32:F 48:G7', 'vers la piste d’accords');
@@ -10168,14 +10168,12 @@ test('AC02', 'Accompagnement (V26)', 'Saisie en solfège, altérations, renverse
   expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).length === 6, '« % » sans accord avant refusé');
   await page.keyboard.press('Escape');
 });
-test('AC02b', 'Accompagnement (V26)', 'Grille tapée avec la qualité à part, comme l\'appli l\'affiche : « La m Fa Do Sol », « Ré 7 Sol m7 » ; « - » reste « mesure reprise » (0.35.1)', async () => {
+test('AC02b', 'Accompagnement (V26)', 'Grille : un accord par mot, qualité collée comme l\'appli l\'affiche (« Lam Fa Do Sol7 ») ; « La m » en deux mots est refusé avec la grille gardée (0.35.1)', async () => {
   await bandOpen();
-  await page.fill('[data-role=band-prog]', 'La m Fa Do Sol'); await page.keyboard.press('Enter');
-  expect((await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G', 'La m Fa Do Sol : ' + await chordsOf());
-  expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') !== 'true'), 'pas marqué invalide');
-  expect(await page.$eval('#band [data-bar="0"]', e => e.value) === 'Am', 'la grille s’affiche');
-  await page.fill('[data-role=band-prog]', 'Ré 7 Sol m7 - Do'); await page.click('#band [data-act=band-write]');
-  expect((await chordsOf()).join(' ') === '0:D7 16:Gm7 48:C', 'Ré 7 Sol m7 - Do : ' + await chordsOf());
+  await page.fill('[data-role=band-prog]', 'Lam Fa Do Sol7'); await page.keyboard.press('Enter');
+  expect((await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G7', 'Lam Fa Do Sol7 : ' + await chordsOf());
+  await page.fill('[data-role=band-prog]', 'La m Fa Do Sol'); await page.click('#band [data-act=band-write]');
+  expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G7', 'refusé, grille gardée : ' + await chordsOf());
   await page.keyboard.press('Escape');
 });
 test('AC03', 'Accompagnement (V26)', 'Reconnaître la grille dans mes pistes (piste d’accords de la démo) ; rien à reconnaître dans un projet vide', async () => {

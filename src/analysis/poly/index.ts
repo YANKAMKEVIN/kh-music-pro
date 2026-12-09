@@ -140,10 +140,10 @@ async function run(kind: Kind, ctx: Ctx, progress: (f: number) => void, signal: 
   lastRun[kind]!.ms = Math.round(performance.now() - t0);
 }
 
-/** Nom d'accord dans la langue choisie : « La m », « Do 7 » / « Am », « C7 ». */
+/** Nom d'accord dans la langue choisie, qualité collée comme on la tape dans la grille : « Lam », « Do7 » / « Am », « C7 » (0.35.1). */
 export function chordName(c: { root: number; q: string }) {
   const r = noteName(60 + c.root).replace(/-?\d+$/, '');
-  return /^[A-G]/.test(r) ? r + c.q : r + (c.q ? ' ' + c.q : '');
+  return r + c.q;
 }
 
 /** Accords de chaque mesure, calés sur le tempo trouvé (ou celui du morceau). */
