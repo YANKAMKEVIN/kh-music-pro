@@ -11077,6 +11077,67 @@ test('RC02', 'Télécommande (V29)', 'Sur téléphone : boutons au doigt, trois 
   } finally { await ctx2.close(); }
 });
 
+test('RC03', 'Télécommande (V29)', 'QR code de la télécommande (version bureau) : visible en entier, se lit vraiment (adresse + code), trois langues, disparaît à l’arrêt, tient sur petit écran', async () => {
+  const jsQR = require('jsqr');
+  // Faux pont de la version bureau : le vrai serveur réseau est couvert par tests/unit/remote-server.test.ts.
+  const BRIDGE = () => {
+    let cl = () => { };
+    window.khRemote = {
+      start: async () => ({ port: 8765, pin: '4821', urls: ['http://192.168.1.23:8765/', 'http://10.0.0.5:8765/'] }),
+      stop: async () => true, state: () => { }, onCmd: () => { }, onClients: fn => { cl = fn; },
+    };
+    window.__clients = n => cl(n);
+  };
+  const read = pg => pg.$eval('[data-role=remoteqr] svg', async svg => {
+    const r = svg.getBoundingClientRect(), img = new Image(), w = Math.round(r.width), hh = Math.round(r.height);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await img.decode();
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, hh);
+    return { w, h: hh, data: Array.from(g.getImageData(0, 0, w, hh).data) };
+  });
+  for (const [vw, vh, mobile] of [[1500, 900, false], [390, 844, true]]) {
+    const c2 = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: mobile, isMobile: mobile, locale: 'fr-FR' });
+    try {
+      const pg = await c2.newPage(); await pg.addInitScript(PAGE_HELPERS); await pg.addInitScript(BRIDGE);
+      await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+      await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open]');
+      expect(!(await pg.$('[data-role=remoteqr]')), 'pas de QR code tant que la télécommande est éteinte');
+      expect(/QR code/.test(await pg.innerText('#conn')), 'l’aide parle du QR code');
+      await pg.click('#conn [data-act=remotesrv]'); await pg.waitForSelector('[data-role=remoteqr] svg');
+      expect(await pg.getAttribute('[data-act=remotesrv]', 'aria-checked') === 'true', 'interrupteur allumé');
+      const url = await pg.getAttribute('[data-role=remoteqr]', 'data-url');
+      expect(url === 'http://192.168.1.23:8765/remote.html?pin=4821', 'adresse du QR code : ' + url);
+      // Visible en entier dans la fenêtre une fois amené à l'écran, assez grand pour être visé de loin, carré.
+      await pg.$eval('[data-role=remoteqr]', e => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(450);
+      const box = await pg.$eval('[data-role=remoteqr] svg', s => { const r = s.getBoundingClientRect(), d = document.getElementById('conn').getBoundingClientRect(); return { w: r.width, h: r.height, inDlg: r.left >= d.left - 0.5 && r.right <= d.right + 0.5 && r.top >= d.top - 0.5 && r.bottom <= d.bottom + 0.5, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('svg') === s }; });
+      expect(box.w >= 160 && Math.abs(box.w - box.h) < 1, 'taille du QR code : ' + JSON.stringify(box));
+      expect(box.inDlg && box.inView && box.top, 'QR code coupé ou caché : ' + JSON.stringify(box));
+      const cap = await pg.textContent('[data-role=remoteqr] figcaption'); expect(/appareil photo/.test(cap), 'légende : ' + cap);
+      expect(/télécommande/.test(await pg.getAttribute('[data-role=remoteqr] svg', 'aria-label')), 'nom pour les lecteurs d’écran');
+      // Le QR code se lit vraiment (lecteur indépendant), à la taille affichée.
+      const im = await read(pg), code = jsQR(Uint8ClampedArray.from(im.data), im.w, im.h);
+      expect(code && code.data === url, 'QR code illisible ou faux : ' + (code && code.data));
+      // L'adresse et le code restent affichés en clair (si l'appareil photo ne lit pas le QR code).
+      const info = await pg.innerText('[data-role=remoteinfo]'); expect(info.includes('192.168.1.23:8765') && info.includes('4821'), 'adresse et code en clair : ' + info);
+      await pg.evaluate(() => window.__clients(1)); await pg.waitForFunction(() => /reliés : 1/.test(document.querySelector('[data-role=remoteinfo]').textContent));
+      expect(!!(await pg.$('[data-role=remoteqr] svg')), 'QR code toujours là après un appareil relié');
+      if (!mobile) {
+        for (const [l, cap2] of [['en', /camera/], ['es', /cámara/]]) {
+          await pg.evaluate(() => document.getElementById('conn')?.close()); await pg.waitForSelector('#conn', { state: 'detached' });
+          await pg.evaluate(l => window.kh.setLang(l), l);
+          await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open] [data-role=remoteqr] figcaption', { state: 'attached' });
+          const tx = await pg.innerText('#conn'); expect(cap2.test(await pg.textContent('[data-role=remoteqr] figcaption')) && !/\bcx\.[a-zA-Z]/.test(tx), `QR code (${l}) : ` + tx.match(/\bcx\.\S+/));
+        }
+        await pg.evaluate(() => window.kh.setLang('fr'));
+      } else {
+        const over = await pg.$eval('#conn', d => d.scrollWidth > d.clientWidth + 1); expect(!over, 'la fenêtre déborde en largeur sur téléphone');
+      }
+      await pg.click('#conn [data-act=remotesrv]'); await pg.waitForFunction(() => !document.querySelector('[data-role=remoteqr]'));
+      expect(!(await pg.$('[data-role=remoteinfo]')), 'adresse retirée à l’arrêt');
+    } finally { await c2.close(); }
+  }
+});
+
 /** Petite vidéo fabriquée dans la page (2,5 s, image qui change, son à 440 Hz), écrite sur le disque pour le sélecteur de fichier. */
 async function makeVideo(file) {
   const b64 = await page.evaluate(async () => {

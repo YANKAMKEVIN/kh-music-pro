@@ -25,6 +25,7 @@ Corrections trouvées en testant l'appli sur le Mac du propriétaire :
 - **Noms d'accords sans espace** : l'appli affiche « Lam », « Sol7 », comme on les tape dans la grille d'accords (« Lam Fa Do Sol »). Avant, elle écrivait « La m », que la grille refusait.
 - **Séparation des pistes, version bureau** : la fenêtre dit que le modèle Demucs est déjà dans l'appareil, au lieu d'annoncer un téléchargement.
 - **Mises à jour sur Mac** : si macOS dit que l'appli téléchargée « est endommagée », la fenêtre Mises à jour l'explique et donne la ligne à coller dans Terminal, avec un bouton « Copier ».
+- **Télécommande sur téléphone : un QR code.** Dans Outils → Connexions, une fois la télécommande allumée, il suffit de viser l'écran avec l'appareil photo du téléphone : la télécommande s'ouvre avec le code déjà donné, sans rien taper. L'adresse et le code restent affichés en clair à côté.
 
 ## Version 0.35.0 (08/12/2026)
 

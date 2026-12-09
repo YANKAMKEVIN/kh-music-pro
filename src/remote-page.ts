@@ -23,7 +23,7 @@ function connect() {
   const pin = q.get('pin') || sessionStorage.getItem('kh-pin') || '';
   if (!/^\d{4}$/.test(pin)) { askPin(); return; }
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?pin=${pin}`);
-  ws.onopen = () => { sessionStorage.setItem('kh-pin', pin); status = ''; ws.send(JSON.stringify({ t: 'hello' })); };
+  ws.onopen = () => { sessionStorage.setItem('kh-pin', pin); status = ''; if (new URLSearchParams(location.search).has('pin')) history.replaceState(null, '', location.pathname); ws.send(JSON.stringify({ t: 'hello' })); };
   ws.onmessage = e => { st = JSON.parse(String(e.data)); draw(); };
   ws.onclose = e => { if (e.code === 4001) { sessionStorage.removeItem('kh-pin'); askPin(t('rm.badPin')); return; } status = t('rm.lost'); st = null; draw(); setTimeout(connect, 2000); };
   send = c => { if (ws.readyState === 1) ws.send(JSON.stringify(c)); };
