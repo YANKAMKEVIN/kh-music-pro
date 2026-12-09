@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEY_MIN, keyLayout, padGrid, tapTempo, velocityAt } from '../../src/remote-ui';
+import { KEY_MIN, dbText, dragTempo, keyLayout, keyRows, padFamily, padGrid, peakHold, tapTempo, velocityAt } from '../../src/remote-ui';
 
 describe('télécommande 2 : clavier, pads, force, tempo tapé', () => {
   it('le clavier tient dans la largeur avec des touches blanches d’au moins 44 px', () => {
@@ -48,5 +48,37 @@ describe('télécommande 2 : clavier, pads, force, tempo tapé', () => {
     const slow: number[] = []; tapTempo(slow, 0); expect(tapTempo(slow, 1999)).toBeCloseTo(30, 0);
     for (let i = 0; i < 10; i++) tapTempo(fast, 100 + i * 400);
     expect(fast.length).toBe(5);
+  });
+  it('2.1 : familles des pads (kit standard, kit percussions, pad remplacé)', () => {
+    expect([0, 8].map(r => padFamily(r))).toEqual(['kick', 'kick']);
+    expect([1, 2, 6, 9].every(r => padFamily(r) === 'snare')).toBe(true);
+    expect([3, 4].every(r => padFamily(r) === 'hat')).toBe(true);
+    expect([5, 10, 11].every(r => padFamily(r) === 'tom')).toBe(true);
+    expect([13, 14].every(r => padFamily(r) === 'cym')).toBe(true);
+    expect([7, 12, 15].every(r => padFamily(r) === 'perc')).toBe(true);
+    expect(padFamily(0, 'percussion')).toBe('perc');
+    expect(padFamily(0, undefined, true)).toBe('perc');
+    expect(padFamily(99)).toBe('perc');
+  });
+  it('2.1 : volume en dB comme sur une console', () => {
+    expect(dbText(1)).toBe('0.0 dB');
+    expect(dbText(0.5)).toBe('−6.0 dB');
+    expect(dbText(1.5)).toBe('+3.5 dB');
+    expect(dbText(1.25)).toBe('+1.9 dB');
+    expect(dbText(0)).toBe('−∞');
+    expect(dbText(NaN)).toBe('−∞');
+    expect(dbText(0.999)).toBe('0.0 dB');   // pas de « −0.0 »
+  });
+  it('2.1 : tempo glissé, rangées du clavier, crête des vumètres', () => {
+    expect(dragTempo(100, -40)).toBe(110);
+    expect(dragTempo(100, 24)).toBe(94);
+    expect(dragTempo(290, -400)).toBe(300);
+    expect(dragTempo(25, 400)).toBe(20);
+    expect(keyRows(360, 400)).toBe(2);
+    expect(keyRows(360, 250)).toBe(1);
+    expect(keyRows(1024, 900)).toBe(1);
+    expect(peakHold(0, 0.6)).toBe(0.6);
+    expect(peakHold(0.9, 0.5)).toBeCloseTo(0.87);
+    expect(peakHold(0.01, 0)).toBe(0);
   });
 });

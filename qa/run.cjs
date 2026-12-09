@@ -11495,8 +11495,8 @@ test('RM07', 'Télécommande 2 (V37)', 'Au doigt sur téléphone (390 px) et tab
         const small = await rp.$$eval('button, input', e => e.filter(b => { if (!b.offsetParent || b.classList.contains('black')) return false; const r = b.getBoundingClientRect(); return r.height < 43.5 || (r.width < 43.5 && b.type !== 'range'); }).map(b => (b.textContent || b.outerHTML).slice(0, 40)));
         expect(!small.length, `${vp.width} px, ${tb} : trop petits ${small.slice(0, 4)}`);
         expect(await rp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${vp.width} px, ${tb} : la page déborde en largeur`);
-        // Les onglets flottent en bas : en fin de défilement, rien ne reste dessous.
-        const hidden = await rp.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const t = document.querySelector('.tabs').getBoundingClientRect(), p = document.querySelector('[data-panel]:not([hidden])').getBoundingClientRect(); return getComputedStyle(document.querySelector('.tabs')).position === 'fixed' && p.bottom > t.top + 1; });
+        // 2.1 : les onglets ne recouvrent jamais le panneau (ils sont dessous sur téléphone, à côté du transport sur tablette).
+        const hidden = await rp.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const t = document.querySelector('.tabs').getBoundingClientRect(), p = document.querySelector('[data-panel]:not([hidden])').getBoundingClientRect(); return p.bottom > t.top + 1 && p.top < t.bottom - 1 && p.right > t.left + 1 && p.left < t.right - 1; });
         expect(!hidden, `${vp.width} px, ${tb} : les onglets cachent le bas du panneau`);
       }
     } finally { await c2.close(); }
@@ -11518,6 +11518,207 @@ test('RM08', 'Télécommande 2 (V37)', 'Ordres mal formés ou hors limites ignor
     const v = await S(() => ({ pan: window.kh.S.project.tracks[1].pan, m: window.kh.S.project.master }));
     expect(v.pan === 1 && v.m === 1.25, 'bornes : ' + JSON.stringify(v));
   } finally { await rp.close(); await page.keyboard.press('Control+z'); }
+});
+// ============ Télécommande 2.1 : écran plein, tempo au doigt, console, pads colorés, liaison perdue ============
+/** Application + télécommande dans un contexte au format d'un téléphone ou d'une tablette ; `prep` prépare le projet. */
+async function deviceRemote(vp, prep, opts = {}) {
+  const c2 = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: vp.width < 700 || vp.height < 500, locale: opts.locale || 'fr-FR' });
+  const ap = await c2.newPage(); await ap.addInitScript(PAGE_HELPERS); await ap.goto(BASE); await ap.waitForSelector('.clip'); await settle(ap);
+  if (prep) await ap.evaluate(prep);
+  const rp = await openRemote(c2);
+  return { c2, ap, rp };
+}
+/** Boîtes des grandes zones de la télécommande, et la page défile-t-elle ? */
+const layoutOf = rp => rp.evaluate(() => {
+  const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height }; };
+  return { head: box('header'), trans: box('.transport'), panel: box('[data-panel]:not([hidden])'), tabs: box('.tabs'), vw: innerWidth, vh: innerHeight,
+    sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
+});
+const prepBig = () => { const k = window.kh, p = k.S.project; k.session.ensureSession(p); while (p.scenes.length < 14) p.scenes.push({ id: 'qa' + p.scenes.length, name: 'Scène ' + (p.scenes.length + 1) }); k.session.ensureSession(p);
+  p.markers = Array.from({ length: 18 }, (_, i) => ({ s: i * 16, name: 'Repère ' + (i + 1) })); k.commit(); };
+
+test('RM09', 'Télécommande 2.1', 'Téléphone debout (S24 360×700 et 360×780, 412×915) : rien ne déborde, rien sous les onglets ; 16 pads entiers ; clavier sur deux rangées ; tranches du mixeur hautes ; Live et Repères défilent dans leur panneau', async () => {
+  for (const vp of [{ width: 360, height: 700 }, { width: 360, height: 780 }, { width: 412, height: 915 }]) {
+    const { c2, rp } = await deviceRemote(vp, prepBig);
+    try {
+      for (const tb of ['live', 'mix', 'play', 'marks']) {
+        await rp.click(`[data-tab=${tb}]`); await sleep(120);
+        const L = await layoutOf(rp), tag = `${vp.width}×${vp.height} ${tb}`;
+        expect(L.sw <= L.vw + 1 && L.sh <= L.vh + 1, `${tag} : la page déborde (${L.sw}×${L.sh} pour ${L.vw}×${L.vh})`);
+        expect(L.head.top >= 0 && L.head.bottom <= L.trans.top + 1 && L.trans.bottom <= L.panel.top + 1 && L.panel.bottom <= L.tabs.top + 1 && L.tabs.bottom <= L.vh + 1, `${tag} : zones qui se chevauchent ` + JSON.stringify(L));
+        expect(L.panel.h > vp.height * 0.5, `${tag} : panneau trop petit (${L.panel.h} px)`);
+      }
+      await rp.click('[data-tab=play]'); await rp.click('[data-sel="0"]'); await rp.waitForSelector('.pads');
+      const P = await rp.evaluate(() => { const pn = document.querySelector('[data-panel=play]').getBoundingClientRect(); return [...document.querySelectorAll('.pad')].map(p => { const r = p.getBoundingClientRect(); return { r: +p.dataset.pad, ok: r.top >= pn.top - 1 && r.bottom <= pn.bottom + 1 && r.left >= pn.left - 1 && r.right <= pn.right + 1, w: r.width, h: r.height }; }); });
+      expect(P.length === 16 && P.every(p => p.ok && p.w >= 44 && p.h >= 44), `${vp.width}×${vp.height} : pads coupés ou trop petits ` + JSON.stringify(P.filter(p => !p.ok || p.h < 44).slice(0, 3)));
+      await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+      const K = await rp.evaluate(() => ({ rows: document.querySelectorAll('.keys').length, keys: [...document.querySelectorAll('.keys')].map(k => [...k.querySelectorAll('[data-key]')].map(b => +b.dataset.key)), label: document.querySelector('[data-role=oct]').textContent, bottom: Math.max(...[...document.querySelectorAll('.keys')].map(k => k.getBoundingClientRect().bottom)), pb: document.querySelector('[data-panel=play]').getBoundingClientRect().bottom }));
+      expect(K.rows === 2, `${vp.width}×${vp.height} : deux rangées de clavier (${K.rows})`);
+      expect(Math.min(...K.keys[0]) === 72 && Math.min(...K.keys[1]) === 60 && Math.max(...K.keys[1]) === 71, 'rangée du haut = octave au-dessus : ' + JSON.stringify(K.keys.map(k => [Math.min(...k), Math.max(...k)])));
+      expect(/Do4\s*–\s*Si5/.test(K.label) && K.bottom <= K.pb + 1, `étiquette ${K.label}, clavier entier dans son panneau`);
+      await rp.click('[data-tab=mix]');
+      const fh = await rp.$eval('.fwrap', e => e.getBoundingClientRect().height);
+      expect(fh >= 200, `${vp.width}×${vp.height} : course des faders ${fh} px`);
+      // Live : 14 scènes défilent dans le panneau, noms des pistes toujours visibles.
+      await rp.click('[data-tab=live]');
+      const lv = await rp.evaluate(async () => { const p = document.querySelector('[data-panel=live]'), h0 = document.querySelector('.grid .head').getBoundingClientRect().top; p.scrollTop = 99999; await new Promise(r => requestAnimationFrame(r)); const last = document.querySelector('[data-scene="13"]').getBoundingClientRect(), pr = p.getBoundingClientRect(); return { can: p.scrollHeight > p.clientHeight, top: p.scrollTop, lastIn: last.bottom <= pr.bottom + 1 && last.top >= pr.top, head: Math.abs(document.querySelector('.grid .head').getBoundingClientRect().top - h0) < 2 }; });
+      expect(lv.can && lv.top > 0 && lv.lastIn && lv.head, 'Live : défilement dans le panneau, en-tête collé : ' + JSON.stringify(lv));
+      await rp.click('[data-tab=marks]');
+      const mk = await rp.evaluate(async () => { const p = document.querySelector('[data-panel=marks]'); p.scrollTop = 99999; await new Promise(r => requestAnimationFrame(r)); const last = document.querySelector('[data-mark="17"]').getBoundingClientRect(), pr = p.getBoundingClientRect(); return { top: p.scrollTop, lastIn: last.bottom <= pr.bottom + 1 }; });
+      expect(mk.top > 0 && mk.lastIn, 'Repères : 18 repères, le dernier atteint en faisant défiler : ' + JSON.stringify(mk));
+      await rp.tap('[data-mark="17"]'); await sleep(200);
+    } finally { await c2.close(); }
+  }
+});
+test('RM10', 'Télécommande 2.1', 'Téléphone couché (780×360, 915×412) : pads en deux rangées de huit (1 à 8 en bas), clavier et transport à vue, mixeur complet en défilant ; tout fait 44 px', async () => {
+  for (const vp of [{ width: 780, height: 360 }, { width: 915, height: 412 }]) {
+    const { c2, rp } = await deviceRemote(vp);
+    try {
+      await rp.click('[data-tab=play]'); await rp.click('[data-sel="0"]'); await rp.waitForSelector('.pads');
+      const P = await rp.evaluate(() => { const pn = document.querySelector('[data-panel=play]').getBoundingClientRect(); return [...document.querySelectorAll('.pad')].map(p => { const r = p.getBoundingClientRect(); return { r: +p.dataset.pad, x: r.left, y: r.top, h: r.height, ok: r.bottom <= pn.bottom + 1 && r.top >= pn.top - 1 }; }); });
+      const rowsY = [...new Set(P.map(p => Math.round(p.y)))];
+      expect(rowsY.length === 2 && P.every(p => p.ok && p.h >= 44), `${vp.width}×${vp.height} : deux rangées entières de pads ` + JSON.stringify(rowsY));
+      const bottom = P.filter(p => p.r < 8).sort((a, b) => a.r - b.r), top = P.filter(p => p.r >= 8);
+      expect(bottom.every((p, i) => i === 0 || p.x > bottom[i - 1].x) && Math.min(...bottom.map(p => p.y)) > Math.max(...top.map(p => p.y)), 'pads 1 à 8 en bas, de gauche à droite');
+      await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+      const K = await rp.evaluate(() => { const k = document.querySelector('.keys').getBoundingClientRect(), t = document.querySelector('.transport').getBoundingClientRect(); return { h: k.height, gap: t.top - k.bottom, n: document.querySelectorAll('.keys').length }; });
+      expect(K.n === 1 && K.h >= 90 && K.gap >= 0, `${vp.width}×${vp.height} : clavier ${JSON.stringify(K)}`);
+      const L = await layoutOf(rp); expect(L.sw <= L.vw + 1 && L.sh <= L.vh + 1 && L.tabs.bottom <= L.vh + 1, 'rien ne déborde ' + JSON.stringify(L));
+      await rp.click('[data-tab=mix]');
+      const ok = await rp.evaluate(async () => { const p = document.querySelector('[data-panel=mix]'); p.scrollTop = 9999; await new Promise(r => requestAnimationFrame(r)); const s = document.querySelector('[data-solo="0"]').getBoundingClientRect(), pr = p.getBoundingClientRect(); return s.bottom <= pr.bottom + 1 && s.top >= pr.top - 1; });
+      expect(ok, 'mixeur couché : boutons M/S atteints en faisant défiler');
+      await rp.tap('[data-solo="0"]'); await sleep(200);
+      const small = await rp.$$eval('button, input', e => e.filter(b => { if (!b.offsetParent || b.classList.contains('black')) return false; const r = b.getBoundingClientRect(); return r.height < 43.5 || (r.width < 43.5 && b.type !== 'range'); }).map(b => (b.getAttribute('aria-label') || b.textContent).slice(0, 30)));
+      expect(!small.length, 'trop petits : ' + small.slice(0, 4));
+    } finally { await c2.close(); }
+  }
+});
+test('RM11', 'Télécommande 2.1', 'Tempo au doigt sur téléphone : un bouton BPM ; toucher ouvre −/+/Tap ; glisser vers le haut accélère, vers le bas ralentit, un seul « annuler » par glissé ; appui long sur + fait défiler', async () => {
+  const { c2, ap, rp } = await deviceRemote({ width: 360, height: 780 }, () => { window.kh.S.project.bpm = 100; window.kh.commit(); });
+  const bpm = () => ap.evaluate(() => window.kh.S.project.bpm);
+  try {
+    expect(await rp.isVisible('[data-role=bpm]') && !(await rp.isVisible('[data-act=tup]')), 'tempo replié : seul le bouton BPM est visible');
+    expect(/100/.test(await rp.innerText('[data-role=bpm]')), 'BPM affiché');
+    await rp.tap('[data-role=bpm]'); await rp.waitForSelector('[data-act=tup]', { state: 'visible' });
+    expect(await rp.getAttribute('[data-role=bpm]', 'aria-expanded') === 'true', 'réglage ouvert');
+    const L = await layoutOf(rp); expect(L.sw <= L.vw + 1 && L.panel.bottom <= L.tabs.top + 1, 'réglage ouvert : rien ne déborde');
+    await rp.tap('[data-act=tup]'); await sleep(200); expect(await bpm() === 101, 'tempo +1 au doigt : ' + await bpm());
+    await rp.tap('[data-act=tclose]'); await rp.waitForSelector('[data-act=tup]', { state: 'hidden' });
+    // Glisser : 40 px vers le haut = +10.
+    const drag = (dy, id) => rp.$eval('[data-role=bpm]', async (el, [dy, id]) => {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, ev = (t, yy) => el.dispatchEvent(new PointerEvent(t, { pointerId: id, bubbles: true, clientX: x, clientY: yy, pointerType: 'touch', button: 0 }));
+      ev('pointerdown', y); for (let i = 1; i <= 8; i++) { ev('pointermove', y + dy * i / 8); await new Promise(r => setTimeout(r, 30)); } ev('pointerup', y + dy);
+    }, [dy, id]);
+    await drag(-40, 11); await sleep(1500);
+    expect(await bpm() === 111, 'glissé vers le haut : ' + await bpm());
+    expect(await rp.getAttribute('[data-role=bpm]', 'aria-expanded') === 'false', 'un glissé n’ouvre pas le réglage');
+    await drag(24, 12); await sleep(1500); expect(await bpm() === 105, 'glissé vers le bas : ' + await bpm());
+    const ctrlZ = () => rmSend(rp, { t: 'undo' });   // annuler (même historique que Ctrl+Z dans l'application)
+    await ctrlZ(); await sleep(200); expect(await bpm() === 111, 'Ctrl+Z : tout le glissé vers le bas revient d’un coup : ' + await bpm());
+    await ctrlZ(); await sleep(200); expect(await bpm() === 101, 'Ctrl+Z : glissé vers le haut annulé d’un coup : ' + await bpm());
+    // Appui long sur + : défile.
+    await rp.tap('[data-role=bpm]'); await rp.waitForSelector('[data-act=tup]', { state: 'visible' });
+    await rp.$eval('[data-act=tup]', el => el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 13, bubbles: true, button: 0, pointerType: 'touch' })));
+    await sleep(1300);
+    await rp.$eval('[data-act=tup]', el => el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 13, bubbles: true, pointerType: 'touch' })));
+    await sleep(800); const held = await bpm();
+    expect(held >= 108, 'appui long sur + : ' + held);
+    await sleep(500); expect(await bpm() === held, 'relâché : le défilement s’arrête');
+    // En espagnol aussi
+    expect(/Tempo/.test(await rp.getAttribute('[data-role=bpm]', 'aria-label')), 'bouton nommé');
+  } finally { await c2.close(); }
+});
+test('RM12', 'Télécommande 2.1', 'Mixeur façon console : valeur en dB qui suit le volume, double appui = 0 dB, crête des vumètres qui tient, curseurs dessinés (pas ceux du système)', async () => {
+  await rmReset();
+  await S(() => { const p = window.kh.S.project; p.tracks[0].vol = 1; p.tracks[1].vol = 0.5; p.tracks[2].vol = 0; window.kh.commit(); });
+  const rp = await openRemote();
+  try {
+    await rp.click('[data-tab=mix]');
+    const db = i => rp.textContent(`[data-db="${i}"]`);
+    expect(/^0\.0 dB$/.test(await db(0)) && /^−6\.0 dB$/.test(await db(1)) && await db(2) === '−∞', 'dB : ' + [await db(0), await db(1), await db(2)]);
+    await rp.$eval('[data-vol="1"]', e => { e.value = '1.5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(await db(1) === '+3.5 dB', 'dB suit le doigt : ' + await db(1));
+    await rp.dblclick('[data-vol="1"]'); await sleep(700);
+    expect(await S(() => window.kh.S.project.tracks[1].vol) === 1 && await db(1) === '0.0 dB', 'double appui : retour à 0 dB');
+    await rp.dblclick('[data-role=mvol]'); await sleep(700); expect(await S(() => window.kh.S.project.master) === 1, 'général à 0 dB');
+    expect(await rp.$eval('[data-vol="0"]', e => getComputedStyle(e).appearance) === 'none', 'curseur dessiné');
+    await rp.click('[data-act=play]');
+    await rp.waitForFunction(() => [...document.querySelectorAll('[data-meter]')].some(m => +m.style.getPropertyValue('--p') > 0.2), null, { timeout: 4000 });
+    const pk = await rp.$$eval('[data-meter]', ms => ms.map(m => [+m.style.getPropertyValue('--l'), +m.style.getPropertyValue('--p')]));
+    expect(pk.every(([l, p]) => p >= l - 1e-6), 'la crête est toujours au-dessus du niveau : ' + JSON.stringify(pk));
+    expect(await rp.$eval('[data-meter="m"] em', e => getComputedStyle(e).opacity > 0), 'trait de crête visible');
+    await rp.click('[data-act=stop]');
+    await rp.waitForFunction(() => [...document.querySelectorAll('[data-meter]')].every(m => +m.style.getPropertyValue('--p') === 0), null, { timeout: 3000 });
+  } finally { await rp.close(); await S(() => { window.kh.engine.stop(); const p = window.kh.S.project; p.tracks[2].vol = 0.8; window.kh.commit(); }); }
+});
+test('RM13', 'Télécommande 2.1', 'Pads colorés par famille (grosses caisses, caisses claires, charleys, toms, cymbales, percussions) ; kit percussions ; onde partie du doigt ; note jouée affichée sur la touche ; icônes dessinées partout', async () => {
+  await rmReset();
+  const rp = await openRemote();
+  try {
+    await rp.click('[data-tab=play]'); await rp.click('[data-sel="0"]'); await rp.waitForSelector('.pads');
+    const fam = await rp.$$eval('.pad', e => Object.fromEntries(e.map(p => [p.dataset.pad, [p.dataset.fam, getComputedStyle(p).borderTopColor]])));
+    expect(fam[0][0] === 'kick' && fam[8][0] === 'kick' && fam[1][0] === 'snare' && fam[3][0] === 'hat' && fam[4][0] === 'hat' && fam[5][0] === 'tom' && fam[13][0] === 'cym' && fam[15][0] === 'perc', 'familles : ' + JSON.stringify(fam));
+    expect(fam[0][1] !== fam[1][1] && fam[1][1] !== fam[3][1] && fam[3][1] !== fam[5][1] && fam[0][1] === fam[8][1], 'couleurs différentes par famille, mêmes dans une famille');
+    const b = await (await rp.$('[data-pad="5"]')).boundingBox();
+    await rp.mouse.click(b.x + 12, b.y + 20);
+    const rip = await rp.$eval('[data-pad="5"]', e => [e.style.getPropertyValue('--rx'), e.style.getPropertyValue('--ry'), e.classList.contains('hit')]);
+    expect(Math.abs(parseFloat(rip[0]) - 12) < 2 && Math.abs(parseFloat(rip[1]) - 20) < 2 && rip[2], 'onde partie du doigt : ' + rip);
+    await S(() => { window.kh.S.project.tracks[0].kit = 'percussion'; window.kh.commit(); });
+    await rp.waitForFunction(() => [...document.querySelectorAll('.pad')].every(p => p.dataset.fam === 'perc') && /Tumba|Conga/.test(document.querySelector('[data-pad="0"]').textContent));
+    // Clavier : la note jouée s'affiche sur la touche.
+    await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+    await rp.$eval('[data-key="64"]', el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 5, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * .85, pointerType: 'touch' })); });
+    const after = await rp.$eval('[data-key="64"]', el => getComputedStyle(el, '::after').content);
+    expect(/Mi4/.test(after), 'note affichée : ' + after);
+    await rp.$eval('[data-key="64"]', el => el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 5, bubbles: true, pointerType: 'touch' })));
+    // Icônes : transport, onglets, octaves, puces ; aucun caractère-symbole qui change d'allure selon le téléphone.
+    const ic = await rp.evaluate(() => [...document.querySelectorAll('.transport button, .tabs button, [data-act=octup], [data-act=octdown], .chip')].map(b => ({ svg: !!b.querySelector('svg'), txt: /[■▶●⟲♪↶↷▦⫼♫⚑◀◼❚]/.test(b.textContent) })));
+    expect(ic.every(x => x.svg && !x.txt), 'icônes dessinées : ' + JSON.stringify(ic.filter(x => !x.svg || x.txt)));
+    await rp.click('[data-act=play]'); await rp.waitForSelector('[data-act=play] [data-icon=pause]');
+    await rp.click('[data-act=play]'); await rp.waitForSelector('[data-act=play] [data-icon=play]');
+  } finally { await rp.close(); await S(() => { window.kh.engine.stop(); window.kh.S.project.tracks[0].kit = undefined; window.kh.commit(); }); }
+});
+test('RM14', 'Télécommande 2.1', 'Liaison réseau perdue (version bureau) : l’écran reste en place, grisé, avec un bandeau, la note tenue est relâchée ; tout revient au retour de la liaison', async () => {
+  await rmReset();
+  const state = await S(() => { window.kh.S.selTrack = window.kh.S.project.tracks[1].id; return JSON.stringify(window.kh.v29.remote.remoteState()); });
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+  try {
+    const rp = await c2.newPage();
+    // Faux serveur de la version bureau (le vrai est couvert par tests/unit/remote-server.test.ts) : répond à « hello » par l'état.
+    await rp.addInitScript(st => {
+      window.__sent = []; window.__ws = [];
+      window.WebSocket = class { constructor(url) { this.readyState = 0; if (!/\/ws\?pin=/.test(url)) return; window.__ws.push(this); setTimeout(() => { this.readyState = 1; this.onopen?.(); }, 20); }
+        addEventListener() { }   // liaison du serveur de développement : ignorée
+        send(m) { const c = JSON.parse(m); window.__sent.push(c); if (c.t === 'hello') setTimeout(() => this.onmessage?.({ data: st }), 10); }
+        close() { this.readyState = 3; this.onclose?.({ code: 1006 }); } };
+    }, state);
+    await rp.goto(BASE + 'remote.html?pin=1234'); await rp.waitForSelector('[data-act=play]');
+    expect(await rp.isHidden('[data-role=banner]'), 'pas de bandeau quand tout va bien');
+    await rp.click('[data-tab=play]'); await rp.waitForSelector('[data-key="60"]');
+    await rp.$eval('[data-key="60"]', el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * .8, pointerType: 'touch' })); });
+    expect(await rp.evaluate(() => window.__sent.some(c => c.t === 'on' && c.m === 60)), 'note envoyée');
+    await rp.evaluate(() => window.__ws[0].close());
+    await rp.waitForSelector('[data-role=banner]', { state: 'visible' });
+    const off = await rp.evaluate(() => ({ cls: document.getElementById('rm').classList.contains('offline'), keys: !!document.querySelector('[data-key="60"]'), inert: document.querySelector('[data-panel=play]').inert && document.querySelector('.transport').inert,
+      tabs: !document.querySelector('.tabs').inert, off: window.__sent.some(c => c.t === 'off' && c.m === 60), down: !!document.querySelector('.key.down'), txt: document.querySelector('[data-role=banner]').textContent }));
+    expect(off.cls && off.keys && off.inert && off.tabs, 'écran gardé, grisé, commandes en pause : ' + JSON.stringify(off));
+    expect(!off.down, 'touche relâchée à l’écran à la coupure');
+    expect(/Liaison perdue/.test(off.txt), 'bandeau : ' + off.txt);
+    // Nouvel essai au bout de 2 s : l'état revient, le bandeau disparaît.
+    await rp.waitForFunction(() => window.__ws.length >= 2, null, { timeout: 4000 });
+    await rp.waitForSelector('[data-role=banner]', { state: 'hidden', timeout: 3000 });
+    const back = await rp.evaluate(() => ({ cls: document.getElementById('rm').classList.contains('offline'), inert: document.querySelector('.transport').inert, tab: document.querySelector('[data-tab=play]').getAttribute('aria-selected') }));
+    expect(!back.cls && !back.inert && back.tab === 'true', 'liaison revenue, même onglet : ' + JSON.stringify(back));
+    await rp.click('[data-act=metro]'); expect(await rp.evaluate(() => window.__sent.some(c => c.t === 'metro')), 'commandes de nouveau actives');
+    // Côté application : une note tenue par une télécommande qui s'en va est relâchée (version bureau : un client de moins).
+    const bp = await openRemote();
+    try {
+      await rmSend(bp, { t: 'on', m: 64, v: 0.8 }); await sleep(250);
+      expect(await S(() => window.kh.engine.voices.size) >= 1, 'note tenue par la télécommande');
+      await S(() => window.kh.v29.remote.remoteGone()); await sleep(250);
+      expect(await S(() => window.kh.engine.voices.size) === 0, 'télécommande partie : note relâchée dans l’application');
+    } finally { await bp.close(); }
+  } finally { await c2.close(); await S(() => { window.kh.S.selTrack = window.kh.S.project.tracks[0].id; }); }
 });
 test('VI01', 'Vidéo (V29)', 'Importer une vidéo : fenêtre flottante, l’image suit la tête de lecture (arrêt, lecture, départ décalé), retrouvée après rechargement', async () => {
   await makeVideo(VIDEO);
