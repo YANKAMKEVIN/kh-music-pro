@@ -11287,7 +11287,8 @@ test('UP03', 'Mises à jour (V30)', 'Mac non signé : la fenêtre explique l\'av
     await pg.waitForSelector('#updbar [data-act=updmore]'); await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
     const box = await pg.textContent('#upd [data-role=updunblock]');
     expect(box.includes('endommagée') && box.includes('xattr -dr com.apple.quarantine "KH Music Pro.app"') && box.includes('cd /Applications'), 'ligne affichée : ' + box);
-    await pg.waitForTimeout(400);   // fin de l'apparition de la fenêtre (léger zoom)
+    // Fin de l'apparition de la fenêtre (léger zoom) : sur une machine lente, 400 ms ne suffisaient pas (43,36 px mesurés en cours de zoom).
+    await pg.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'), null, { timeout: 5000 });
     const b = await pg.$eval('#upd [data-act=updcopy]', e => { const r = e.getBoundingClientRect(); return { h: r.height, inView: r.top >= 0 && r.bottom <= innerHeight }; });
     expect(b.h >= 43.5 && b.inView, 'bouton Copier visible et assez grand ' + JSON.stringify(b));
     await pg.click('#upd [data-act=updcopy]');
