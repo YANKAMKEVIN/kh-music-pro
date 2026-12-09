@@ -6,6 +6,33 @@ import Wurli from './expressive/wurli';
 import Fashionbass from './expressive/fashionbass';
 import Percussion from './expressive/percussion';
 import FsbsGuitar from './expressive/fsbs_guitar';
+import Ostrings from './expressive/ostrings';
+import Ospic from './expressive/ospic';
+import Opizz from './expressive/opizz';
+import Oviolin from './expressive/oviolin';
+import Ocellos from './expressive/ocellos';
+import Obass from './expressive/obass';
+import Obasspizz from './expressive/obasspizz';
+import Otrumpet from './expressive/otrumpet';
+import Otrombone from './expressive/otrombone';
+import Ohorn from './expressive/ohorn';
+import Otuba from './expressive/otuba';
+import Oflute from './expressive/oflute';
+import Oclarinet from './expressive/oclarinet';
+import Ooboe from './expressive/ooboe';
+import Obassoon from './expressive/obassoon';
+import Oharp from './expressive/oharp';
+import Otimpani from './expressive/otimpani';
+import Oglock from './expressive/oglock';
+import Oxylo from './expressive/oxylo';
+import Omarimba from './expressive/omarimba';
+import Obells from './expressive/obells';
+import Otrem from './expressive/otrem';
+import Otrumpetmute from './expressive/otrumpetmute';
+import Obrassstac from './expressive/obrassstac';
+import Owindstac from './expressive/owindstac';
+import Opiccolo from './expressive/opiccolo';
+import Oupright from './expressive/oupright';
 export type { ExpressiveBank, ExpressiveEntry } from './expressive/types';
 
 /** Banques expressives (nuances et répétitions réellement enregistrées), une par fichier dans ./expressive. */
@@ -16,4 +43,31 @@ export const EXPRESSIVE: Record<string, ExpressiveBank> = {
   fashionbass: Fashionbass,
   percussion: Percussion,
   fsbs_guitar: FsbsGuitar,
+  ostrings: Ostrings,
+  ospic: Ospic,
+  opizz: Opizz,
+  oviolin: Oviolin,
+  ocellos: Ocellos,
+  obass: Obass,
+  obasspizz: Obasspizz,
+  otrumpet: Otrumpet,
+  otrombone: Otrombone,
+  ohorn: Ohorn,
+  otuba: Otuba,
+  oflute: Oflute,
+  oclarinet: Oclarinet,
+  ooboe: Ooboe,
+  obassoon: Obassoon,
+  oharp: Oharp,
+  otimpani: Otimpani,
+  oglock: Oglock,
+  oxylo: Oxylo,
+  omarimba: Omarimba,
+  obells: Obells,
+  otrem: Otrem,
+  otrumpetmute: Otrumpetmute,
+  obrassstac: Obrassstac,
+  owindstac: Owindstac,
+  opiccolo: Opiccolo,
+  oupright: Oupright,
 };

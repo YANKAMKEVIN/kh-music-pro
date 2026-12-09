@@ -60,15 +60,28 @@ function fetchBytes(url: string): Promise<ArrayBuffer> {
 async function loadExpressive(id: string) {
   const entries = EXPRESSIVE[id].samples, map: Layered = new Map();
   let next = 0, failed: unknown;
-  const context = decoder!;
+  const context = decoder!, hold = SUSTAIN_BANKS.has(id);
+  // Un même enregistrement peut servir plusieurs nuances (orchestre V36) : un seul téléchargement et une seule boucle.
+  const decoded = new Map<string, Promise<{ buf: AudioBuffer; held?: Sample['held'] }>>();
+  const decode = (e: ExpressiveEntry) => {
+    let p = decoded.get(e.file);
+    if (!p) {
+      p = fetchBytes('banks/' + e.file).then(b => context.decodeAudioData(b)).then(buf => {
+        if (e.off >= buf.duration) throw new Error('invalid sample offset');
+        // Notes tenues : boucle prête au chargement (raccord de phase et fondu croisé), le son d'origine reste intact.
+        return { buf, held: hold ? sustainSample(buf, e.key, e.off) ?? undefined : undefined };
+      });
+      decoded.set(e.file, p);
+    }
+    return p;
+  };
   const worker = async () => {
     while (next < entries.length && !failed) {
       const e: ExpressiveEntry = entries[next++];
       try {
-        const buf = await context.decodeAudioData(await fetchBytes('banks/' + e.file));
-        if (e.off >= buf.duration) throw new Error('invalid sample offset');
+        const { buf, held } = await decode(e);
         const layers = map.get(e.key) ?? []; map.set(e.key, layers);
-        (layers[e.layer] ??= [])[e.rr] = { buf, off: e.off, gain: e.gain, audible: true, lo: e.lo, hi: e.hi, tune: e.tune };
+        (layers[e.layer] ??= [])[e.rr] = { buf, off: e.off, gain: e.gain, audible: true, lo: e.lo, hi: e.hi, tune: e.tune, held };
       } catch (error) { failed = error; }
     }
   };
