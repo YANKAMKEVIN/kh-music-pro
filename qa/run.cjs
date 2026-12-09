@@ -11221,6 +11221,33 @@ test('UP02', 'Mises à jour (V30)', 'Mac non signé : « Télécharger » ouvre 
   expect(await S(() => window.kh.v30.update.hasUpdater()) === false, 'version web : pas de pont');
 });
 
+test('UP03', 'Mises à jour (V30)', 'Mac non signé : la fenêtre explique l\'avertissement « endommagé » et donne la ligne Terminal ; « Copier » la met dans le presse-papiers ; rien de tout ça en mise à jour automatique ; trois langues (0.35.1)', async () => {
+  const { c2, pg } = await updPage('link', { permissions: ['clipboard-read', 'clipboard-write'] });
+  try {
+    await pg.evaluate(() => window.updEmit({ t: 'available', version: '0.35.1', mode: 'link' }));
+    await pg.waitForSelector('#updbar [data-act=updmore]'); await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
+    const box = await pg.textContent('#upd [data-role=updunblock]');
+    expect(box.includes('endommagée') && box.includes('xattr -dr com.apple.quarantine "KH Music Pro.app"') && box.includes('cd /Applications'), 'ligne affichée : ' + box);
+    await pg.waitForTimeout(400);   // fin de l'apparition de la fenêtre (léger zoom)
+    const b = await pg.$eval('#upd [data-act=updcopy]', e => { const r = e.getBoundingClientRect(); return { h: r.height, inView: r.top >= 0 && r.bottom <= innerHeight }; });
+    expect(b.h >= 43.5 && b.inView, 'bouton Copier visible et assez grand ' + JSON.stringify(b));
+    await pg.click('#upd [data-act=updcopy]');
+    await pg.waitForFunction(() => /Ligne copiée/.test(document.querySelector('#upd [data-role=updcopied]').textContent));
+    expect((await pg.evaluate(() => navigator.clipboard.readText())).startsWith('cd /Applications && xattr'), 'presse-papiers');
+    for (const [l, w] of [['en', 'is damaged'], ['es', 'está dañada']]) {
+      await pg.keyboard.press('Escape'); await pg.evaluate(l => window.kh.setLang(l), l);
+      await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
+      expect((await pg.textContent('#upd [data-role=updunblock]')).includes(w), 'langue ' + l);
+    }
+  } finally { await c2.close(); }
+  const { c2: c3, pg: p3 } = await updPage('auto');
+  try {
+    await p3.evaluate(() => window.updEmit({ t: 'available', version: '0.35.1' }));
+    await p3.waitForSelector('#updbar [data-act=updmore]'); await p3.click('#updbar [data-act=updmore]'); await p3.waitForSelector('#upd[open]');
+    expect(!(await p3.$('#upd [data-role=updunblock]')), 'pas de ligne Terminal quand la mise à jour s\'installe seule');
+  } finally { await c3.close(); }
+});
+
 /** Six pistes d'instrument (deux lourdes : réverbs), rendus faits avec une graine fixe. */
 async function mcProject() {
   await S(() => {

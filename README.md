@@ -24,6 +24,7 @@ Corrections trouvées en testant l'appli sur le Mac du propriétaire :
 - Le limiteur et la porte de bruit prennent leurs réglages dès la première note, sans glisser depuis leur valeur par défaut.
 - **Grille d'accords** : « La m Fa Do Sol », « Ré 7 », « Sol m7 », avec la qualité écrite à part comme l'appli les affiche, sont acceptés.
 - **Séparation des pistes, version bureau** : la fenêtre dit que le modèle Demucs est déjà dans l'appareil, au lieu d'annoncer un téléchargement.
+- **Mises à jour sur Mac** : si macOS dit que l'appli téléchargée « est endommagée », la fenêtre Mises à jour l'explique et donne la ligne à coller dans Terminal, avec un bouton « Copier ».
 
 ## Version 0.35.0 (08/12/2026)
 

@@ -1451,6 +1451,7 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - `parseProgression` (`model/chords.ts`) : une qualité écrite à part (« m », « 7 », « m7 »…) se rattache à l'accord précédent ; « - » et « % » gardent leur sens. Tests unitaires et QA AC02b.
 - `st.modelHere` affiché d'office quand `window.khDemucs` existe (modèle livré avec l'appli). QA SEP36.
 - QA DY09 : plafond du général exact (−12, −6, −0,3) au bout d'une chaîne compresseur, limiteur, utilitaire.
+- Mise à jour sur Mac (essai du propriétaire) : l'appli téléchargée par Chrome est déclarée « endommagée » (quarantaine sur une appli sans signature Apple). `src/ui/update.ts unblockBox()` : en mode `link`, explication et ligne `UNBLOCK_CMD` (`cd /Applications && xattr -dr com.apple.quarantine … && open …`) avec « Copier ». QA UP03.
 - `qa/desktop-menu.cjs` : attend jusqu'à 20 s la barre en français (échec vu sur le Mac de GitHub à la construction de la release 0.35.0, passé à la relance).
 - Notes du rapport non retenues comme défauts : basse jusqu'à Do4 (la tessiture annoncée va jusqu'à Sol4) ; reconnaissance d'instruments qui manque guitare et piano (précision connue, INF03) ; annuler la séparation native prend jusqu'à un segment (environ 8 s) ; 23 min de séparation quand le Mac manquait de mémoire (8 Go, échange disque).
 
