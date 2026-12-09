@@ -3,9 +3,7 @@ import { drumBank } from '../../audio/banks';
 import { hasKey, lang, t } from '../../i18n';
 import { Track } from '../../types';
 
-export const SOLF = { fr: ['Do', 'Do#', 'Ré', 'Ré#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'], es: ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'], en: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] };
-export const isBlack = (p: number) => [1, 3, 6, 8, 10].includes(p % 12);
-export const noteName = (p: number) => SOLF[lang()][p % 12] + (Math.floor(p / 12) - 1);
+export { SOLF, isBlack, noteName } from '../../model/solfege';
 /** Disposition réelle du clavier, quand le navigateur la donne (Chromium, version bureau) : code physique → lettre imprimée. */
 let layout: Map<string, string> | null = null;
 export function readKeyboardLayout(done: () => void) {
