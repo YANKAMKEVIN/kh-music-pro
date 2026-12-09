@@ -16,6 +16,16 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.37.1 (09/12/2026)
+
+- **Télécommande 2.1 : tout l'écran du téléphone sert à jouer.** Sur un petit téléphone (Galaxy S24), le bas des pads passait sous les onglets et on ne pouvait pas faire défiler : désormais l'en-tête, le transport et les onglets restent en place, et le panneau du milieu prend toute la place qui reste (il défile seul quand il y a beaucoup de scènes ou de repères).
+- **Icônes dessinées** à la place des symboles qui changeaient d'allure d'un téléphone à l'autre ; en-tête sur une seule ligne.
+- **Tempo au doigt** : on glisse le doigt vers le haut ou le bas sur le BPM pour accélérer ou ralentir ; un toucher ouvre −, + et Tap ; un appui long sur − ou + fait défiler. Un glissé s'annule d'un seul coup.
+- **Mixeur façon console** : chaque tranche prend toute la hauteur, avec son nom en haut, le volume **en dB**, un curseur cranté, une **crête** qui tient sur les vumètres ; un **double appui** sur le curseur le remet à 0 dB.
+- **Pads colorés par famille** (grosses caisses, caisses claires, charleys, toms, cymbales, percussions), avec une onde qui part du doigt. Téléphone couché : deux rangées de huit pads.
+- **Clavier sur deux rangées** quand le téléphone est tenu debout (l'octave du dessus en haut) ; la note jouée s'affiche sur la touche.
+- **Liaison perdue** : l'écran reste en place, grisé, avec un bandeau, et revient tout seul ; une note tenue au moment de la coupure est relâchée dans l'application.
+
 ## Version 0.37.0 (09/12/2026)
 
 - **Télécommande 2.** Le téléphone ou la tablette devient une vraie console, en quatre onglets :

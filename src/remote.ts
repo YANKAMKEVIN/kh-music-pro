@@ -11,11 +11,12 @@ import { noteOff, noteOn, padHit, padRelease } from './input';
 import { canRedo, canUndo, commit, emit, findTrack, redo, S, undo } from './store';
 import { padName } from './ui/editor/names';
 import { barPos } from './types';
+import { padFamily, type PadFamily } from './remote-ui';
 
 export type RemoteCmd =
   | { t: 'play' } | { t: 'stop' } | { t: 'rec' } | { t: 'metro' } | { t: 'hello' }
   | { t: 'scene'; i: number } | { t: 'cell'; c: number; r: number }
-  | { t: 'vol'; i: number; v: number } | { t: 'mute'; i: number } | { t: 'tempo'; v: number }
+  | { t: 'vol'; i: number; v: number } | { t: 'mute'; i: number } | { t: 'tempo'; v: number; g?: 1 }
   // V37 : télécommande 2
   | { t: 'solo'; i: number } | { t: 'pan'; i: number; v: number } | { t: 'mvol'; v: number } | { t: 'loop' }
   | { t: 'undo' } | { t: 'redo' } | { t: 'home' } | { t: 'mark'; i: number } | { t: 'sel'; i: number }
@@ -28,6 +29,8 @@ export interface RemoteState {
   tracks: { name: string; color: string; vol: number; mute: boolean; solo: boolean; pan: number; kind: RemoteKind; lvl: number }[];
   /** V37 : volume et niveau du général, boucle, annuler / rétablir possibles, repères, piste choisie, noms de ses pads. */
   master: number; mlvl: number; loop: boolean; undo: boolean; redo: boolean; marks: string[]; sel: number; pads: string[];
+  /** Télécommande 2.1 : famille de chaque pad (pour sa couleur). */
+  fams: PadFamily[];
   scenes: string[];
   /** Grille de la vue Live : [piste][scène] = 0 vide, 1 clip, 2 en attente, 3 en lecture. */
   grid: number[][];
@@ -54,6 +57,7 @@ export function remoteState(): RemoteState {
     marks: p.markers.slice(0, 32).map(m => m.name),
     sel: p.tracks.slice(0, 16).findIndex(t => t.id === S.selTrack),
     pads: (() => { const t = findTrack(S.selTrack); return t?.type === 'drums' ? Array.from({ length: 16 }, (_, r) => padName(t, r)) : []; })(),
+    fams: (() => { const t = findTrack(S.selTrack); return t?.type === 'drums' ? Array.from({ length: 16 }, (_, r) => padFamily(r, t.kit, !!t.pads?.[r])) : []; })(),
     scenes: scenes.slice(0, 16).map((sc, i) => sc.name || String(i + 1)),
     grid: p.tracks.slice(0, 16).map(t => scenes.slice(0, 16).map((_, r) => {
       const c = t.slots?.[r]; if (!c) return 0;
@@ -70,7 +74,7 @@ const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Nu
 export function remoteCmd(raw: unknown) {
   if (!raw || typeof raw !== 'object') return;
   const c = raw as Record<string, unknown>, p = S.project;
-  if (c.t !== 'vol' && c.t !== 'pan' && c.t !== 'mvol' && c.t !== 'on' && c.t !== 'off' && c.t !== 'pad' && c.t !== 'padUp') flushVol();
+  if (!(c.t === 'tempo' && c.g === 1) && c.t !== 'vol' && c.t !== 'pan' && c.t !== 'mvol' && c.t !== 'on' && c.t !== 'off' && c.t !== 'pad' && c.t !== 'padUp') flushVol();
   const trackAt = (x: unknown) => { const i = idx(x, p.tracks.length); return i !== null ? p.tracks[i] : undefined; };
   switch (c.t) {
     case 'hello': break;
@@ -78,7 +82,8 @@ export function remoteCmd(raw: unknown) {
     case 'stop': engine.stop(); break;
     case 'rec': toggleRecord(); break;
     case 'metro': p.metronome = !p.metronome; commit(); break;
-    case 'tempo': { const v = num(c.v, 20, 300), b = v !== null ? Math.round(v * 10) / 10 : null; if (b !== null && b !== p.bpm) { p.bpm = b; commit(); } break; }   // même tempo : pas d'étape d'annulation vide
+    // même tempo : pas d'étape d'annulation vide ; `g` : tempo glissé au doigt, une seule étape d'annulation quand le doigt s'arrête
+    case 'tempo': { const v = num(c.v, 20, 300), b = v !== null ? Math.round(v * 10) / 10 : null; if (b !== null && b !== p.bpm) { p.bpm = b; if (c.g === 1) { engine.sync(); emit(); later(); } else commit(); } break; }
     case 'scene': { ensureSession(p); const i = num(c.i, 0, 999); if (i !== null) void engine.launchScene(Math.round(i)); break; }
     case 'cell': { ensureSession(p);
       const ci = num(c.c, 0, 999), ri = num(c.r, 0, 999); if (ci === null || ri === null) break;
@@ -98,14 +103,17 @@ export function remoteCmd(raw: unknown) {
     case 'mark': { const i = idx(c.i, p.markers.length); if (i !== null) engine.seek(p.markers[i].s); break; }
     case 'sel': { const tr = trackAt(c.i); if (tr) { S.selTrack = tr.id; emit(); } break; }
     // Jeu en direct : comme le clavier de l'ordinateur (piste choisie ou pistes armées, enregistré si ● est allumé).
-    case 'on': { const m = idx(c.m, 128), v = num(c.v, 0.05, 1); if (m !== null && v !== null) noteOn(m, v); return; }
-    case 'off': { const m = idx(c.m, 128); if (m !== null) noteOff(m); return; }
+    case 'on': { const m = idx(c.m, 128), v = num(c.v, 0.05, 1); if (m !== null && v !== null) { held.add(m); noteOn(m, v); } return; }
+    case 'off': { const m = idx(c.m, 128); if (m !== null) { held.delete(m); noteOff(m); } return; }
     case 'pad': { const r = idx(c.r, 16), v = num(c.v, 0.05, 1); if (r !== null && v !== null) padHit(r, v); return; }
     case 'padUp': { const r = idx(c.r, 16); if (r !== null) padRelease(r); return; }
     default: return;
   }
   queueMicrotask(pushState);
 }
+/** Notes tenues depuis la télécommande : relâchées si elle s'en va sans les lâcher (liaison coupée, téléphone mis en veille). */
+const held = new Set<number>();
+export function remoteGone() { for (const m of held) noteOff(m); held.clear(); }
 /** Volume glissé : un seul enregistrement (annulable) quand le doigt s'arrête. */
 let saveT = 0;
 const later = () => { clearTimeout(saveT); saveT = window.setTimeout(() => { saveT = 0; commit(); }, 500); };
@@ -126,7 +134,7 @@ export function installRemote() {
     bc = new BroadcastChannel('kh-remote');
     bc.onmessage = e => { const d = e.data as { cmd?: unknown }; if (d?.cmd) { if ((d.cmd as { t?: string }).t === 'hello') last = ''; remoteCmd(d.cmd); } };
   }
-  bridge()?.onClients(n => { remote.clients = n; remote.onChange(); });
+  bridge()?.onClients(n => { if (n < remote.clients) remoteGone(); remote.clients = n; remote.onChange(); });
   bridge()?.onCmd(c => { if ((c as { t?: string })?.t === 'hello') last = ''; remoteCmd(c); });
   window.setInterval(() => { if (engine.playing) pushState(); }, 200);
 }

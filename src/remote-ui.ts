@@ -38,3 +38,22 @@ export function tapTempo(taps: number[], now: number) {
   const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1);
   return Math.round(Math.max(20, Math.min(300, 60000 / avg)) * 10) / 10;
 }
+
+// ---------- Télécommande 2.1 : écran plein, familles de pads, dB, tempo glissé ----------
+/** Famille d'un pad, pour sa couleur : grosse caisse, caisse claire, charleys, toms, cymbales ou percussions. */
+export type PadFamily = 'kick' | 'snare' | 'hat' | 'tom' | 'cym' | 'perc';
+const FAM: PadFamily[] = ['kick', 'snare', 'snare', 'hat', 'hat', 'tom', 'snare', 'perc', 'kick', 'snare', 'tom', 'tom', 'perc', 'cym', 'cym', 'perc'];
+/** Kit percussions : tout en percussions ; pad remplacé par un échantillon ou un instrument : famille inconnue, percussions aussi. */
+export const padFamily = (r: number, kit?: string, custom = false): PadFamily => (kit === 'percussion' || custom ? 'perc' : FAM[r] ?? 'perc');
+/** Volume (gain) en décibels, comme sur une console : « 0 dB » au gain 1, « −∞ » au silence. */
+export function dbText(g: number) {
+  if (!(g > 0.0005)) return '−∞';
+  const d = 20 * Math.log10(g), r = Math.round(d * 10) / 10;
+  return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(1) + ' dB';
+}
+/** Tempo glissé au doigt : 1 BPM tous les 4 px vers le haut, entier, de 20 à 300. */
+export const dragTempo = (start: number, dy: number) => Math.max(20, Math.min(300, Math.round(start - dy / 4)));
+/** Deux rangées de clavier (l'octave du dessus en haut) quand l'écran est étroit et assez haut : téléphone tenu debout. */
+export const keyRows = (w: number, avail: number) => (w < 700 && avail >= 2 * 150 + 10 ? 2 : 1);
+/** Crête d'un vumètre : suit un niveau qui monte, redescend doucement ensuite. */
+export const peakHold = (prev: number, lvl: number, fall = 0.03) => Math.max(lvl, prev - fall, 0);
