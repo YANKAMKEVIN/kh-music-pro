@@ -130,3 +130,4 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Vrais menus du système dans la version bureau (barre de menus du Mac, menu du Dock, barre de la fenêtre sous Windows et Linux), en trois langues — fait en 0.33.0 (V33)
 - [x] Séparation des pistes (Demucs) bien plus rapide dans la version bureau, par le moteur natif — fait en 0.34.0 (V34)
 - [x] « Ajouter au morceau » juste sous chaque résultat d'analyse (Basse, Piano, Guitare, Chant → notes) — fait en 0.35.0
+- [x] Corrections des tests sur le Mac : plafond exact du limiteur sur le général, « La m Fa Do Sol » accepté, message du modèle Demucs en version bureau — fait en 0.35.1

@@ -45,6 +45,13 @@ describe('lecture des accords', () => {
     expect(parseProgression('C Xyz')).toBeNull();
     expect(parseProgression('   ')).toEqual([]);
   });
+  it('solfège avec la qualité écrite à part : « La m Fa Do Sol », « Ré 7 », « Sol m7 » (0.35.1)', () => {
+    expect(parseProgression('La m Fa Do Sol')!.map(chordLabel)).toEqual(['Am', 'F', 'C', 'G']);
+    expect(parseProgression('Ré 7 | Sol m7 % Do maj7')!.map(c => [c.s / BAR, chordLabel(c)])).toEqual([[0, 'D7'], [1, 'Gm7'], [3, 'Cmaj7']]);
+    expect(parseProgression('A m F C G')!.map(chordLabel)).toEqual(['Am', 'F', 'C', 'G']);
+    expect(parseProgression('C - F')!.map(c => [c.s / BAR, chordLabel(c)])).toEqual([[0, 'C'], [2, 'F']]);
+    expect(parseProgression('m C')).toBeNull();
+  });
   it('notes d’un accord, basse en premier pour un renversement étranger', () => {
     expect(chordPcs({ root: 0, q: 'maj7' })).toEqual([0, 4, 7, 11]);
     expect(chordPcs({ root: 9, q: 'm', bass: 7 })).toEqual([7, 9, 0, 4]);

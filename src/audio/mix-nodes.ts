@@ -78,7 +78,7 @@ export const setLiveInstOf = (f: typeof liveInstOf) => { liveInstOf = f; };
 /** Construction des nœuds : général, bus d'effets, tranches, effets de la chaîne. Complétée par MixChains puis Mix (graph.ts). */
 export class MixNodes {
   tracks = new Map<string, TrackNodes>();
-  master: GainNode; mIn: GainNode; mlp: BiquadFilterNode; mhp: BiquadFilterNode; limiter: DynamicsCompressorNode; analyser?: AnalyserNode;
+  master: GainNode; mIn: GainNode; /** entrée de la chaîne d'effets du général, après le limiteur de sécurité */ mChainIn: GainNode; mlp: BiquadFilterNode; mhp: BiquadFilterNode; limiter: DynamicsCompressorNode; /** sortie du général, après sa chaîne d'effets : ce qu'on entend et exporte */ final: GainNode; analyser?: AnalyserNode;
   revBus: GainNode; dlyBus: GainNode; delay: DelayNode; delayLoop: DelayNode; noise: AudioBuffer;
   conv: ConvolverNode; fb: GainNode; revSize = 0;
   meq: BiquadFilterNode[]; wDirect: GainNode[]; wCross: GainNode[];
@@ -122,16 +122,19 @@ export class MixNodes {
     this.limiter = ctx.createDynamicsCompressor();
     this.limiter.threshold.value = -2; this.limiter.knee.value = 0;
     this.limiter.ratio.value = 20; this.limiter.attack.value = 0.002; this.limiter.release.value = 0.1;
+    // Chaîne d'effets du général (V22, tout au bout depuis 0.35.1) entre `mChainIn` et `final` ; `final` = ce qu'on entend et exporte.
+    this.mChainIn = ctx.createGain(); this.final = ctx.createGain();
+    this.limiter.connect(this.mChainIn).connect(this.final);
     // Égaliseur du général, puis largeur stéréo (mélange croisé des deux canaux).
     this.meq = [['lowshelf', 120], ['peaking', 1200], ['highshelf', 7000]].map(([type, f]) => { const b = ctx.createBiquadFilter(); b.type = type as BiquadFilterType; b.frequency.value = f as number; b.Q.value = 0.8; return b; });
     const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2), stereo = ctx.createGain();
     stereo.channelCount = 2; stereo.channelCountMode = 'explicit';
     this.wDirect = [ctx.createGain(), ctx.createGain()]; this.wCross = [ctx.createGain(), ctx.createGain()];
     for (const g of this.wCross) g.gain.value = 0;
-    // Chaîne d'effets du général (V22) entre `mIn` et le filtre : branchée par sync, en passage direct sinon.
     this.master.connect(this.mIn).connect(this.mlp); this.mlp.connect(this.mhp).connect(this.meq[0]).connect(this.meq[1]).connect(this.meq[2]).connect(stereo).connect(split);
     for (const c of [0, 1]) { split.connect(this.wDirect[c], c).connect(merge, 0, c); split.connect(this.wCross[c], c).connect(merge, 0, 1 - c); }
-    merge.connect(this.limiter).connect(ctx.destination);
+    // Vers le limiteur de sécurité : le général, le clic du métronome (`out`), le bégaiement.
+    merge.connect(this.limiter); this.final.connect(ctx.destination);
     this.out = merge;
     if (live) {
       this.fxEcho = ctx.createGain(); this.fxEcho.gain.value = 0;
@@ -141,7 +144,7 @@ export class MixNodes {
       const wash = ctx.createConvolver(); wash.buffer = this.impulse(4.5);
       this.master.connect(this.fxRev).connect(wash).connect(this.limiter);
     }
-    if (live) { this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 512; this.limiter.connect(this.analyser); }
+    if (live) { this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 512; this.final.connect(this.analyser); }
 
     this.revBus = ctx.createGain();
     const conv = this.conv = ctx.createConvolver();
@@ -192,7 +195,7 @@ y[k]=-amt*Math.min(1,Math.max(0,(this.e-0.02)/0.2))}return true}}registerProcess
   loud = new LoudnessMeter();
   private lufsNode?: AudioWorkletNode;
   /** Branche la mesure LUFS à la sortie du général (écoute seulement, une fois). */
-  attachLufs() { if (this.live && this.proReady && !this.lufsNode) this.lufsNode = lufsTap(this.ctx, this.limiter, (p, pk) => this.loud.push(p, pk)); }
+  attachLufs() { if (this.live && this.proReady && !this.lufsNode) this.lufsNode = lufsTap(this.ctx, this.final, (p, pk) => this.loud.push(p, pk)); }
 
   /** Insère le bégaiement (boucle des derniers instants) juste avant le limiteur. */
   async initStutter() {

@@ -16,6 +16,15 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.35.1 (09/12/2026)
+
+Corrections trouvées en testant l'appli sur le Mac du propriétaire :
+- **Limiteur sur le général : le plafond est maintenant exact.** Les effets du général passent tout au bout, après son filtre, son égaliseur, sa largeur et son limiteur de sécurité. Avant, ce limiteur de sécurité ajoutait 1,1 dB après eux, si bien qu'un plafond réglé à −6 dB sortait vers −4,9 dB. Mesuré : −12, −6 et −0,3 dB tombent juste.
+- Sur une piste, le limiteur tient le niveau de cette piste. Ce qui vient après (volume, panoramique, traitement du général) peut encore faire monter les crêtes : pour fixer le niveau de sortie, mets le limiteur sur le général.
+- Le limiteur et la porte de bruit prennent leurs réglages dès la première note, sans glisser depuis leur valeur par défaut.
+- **Grille d'accords** : « La m Fa Do Sol », « Ré 7 », « Sol m7 », avec la qualité écrite à part comme l'appli les affiche, sont acceptés.
+- **Séparation des pistes, version bureau** : la fenêtre dit que le modèle Demucs est déjà dans l'appareil, au lieu d'annoncer un téléchargement.
+
 ## Version 0.35.0 (08/12/2026)
 
 - **Du son à la séquence : « Ajouter au morceau » juste sous chaque résultat.** Après Basse, Piano, Guitare ou Chant → notes, le bouton apparaît directement sous la phrase « 854 notes, de Mi1 à Do4 ». Avant, il n'existait qu'en bas de la fenêtre, dans « Parties trouvées », et passait inaperçu.

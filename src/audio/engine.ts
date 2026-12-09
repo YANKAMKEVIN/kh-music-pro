@@ -18,8 +18,8 @@ class Engine extends EngineCore {
   async useNative(opts: IoOptions = {}): Promise<NativeIO> {
     if (this.native) { await this.native.configure(opts); return this.native; }
     const io = await NativeIO.start(this.ctx, opts);
-    this.mix.limiter.disconnect(this.ctx.destination);
-    this.mix.limiter.connect(io.sink);
+    this.mix.final.disconnect(this.ctx.destination);
+    this.mix.final.connect(io.sink);
     this.native = io;
     if (this.inp) { const d = this.inp.device; this.closeInput(); await this.openInput(d); }
     return io;
@@ -31,8 +31,8 @@ class Engine extends EngineCore {
     const d = this.inp?.device;
     if (this.inp) this.closeInput();
     try { io.stop(); } catch { /* natif déjà arrêté */ }
-    try { this.mix.limiter.disconnect(io.sink); } catch { /* déjà débranché */ }
-    this.mix.limiter.connect(this.ctx.destination);
+    try { this.mix.final.disconnect(io.sink); } catch { /* déjà débranché */ }
+    this.mix.final.connect(this.ctx.destination);
     this.native = undefined;
     await this.setOutput(S.outputDevice);
     if (d !== undefined) await this.openInput(d).catch(() => undefined);

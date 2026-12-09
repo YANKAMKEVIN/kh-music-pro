@@ -47,7 +47,13 @@ export function parseChord(text: string): { root: number; q: string; bass?: numb
 }
 /** Lit une grille entière : un accord par mesure, séparés par des espaces ou des barres ; « - » ou « % » reprend l'accord précédent. */
 export function parseProgression(text: string, start = 0, bar = BAR): ChordEv[] | null {
-  const toks = text.split(/[\s|,;]+/).filter(Boolean), out: ChordEv[] = [];
+  // « La m Fa Do Sol » : une qualité écrite à part (« m », « 7 », « maj7 »…) se rattache à l'accord qui la précède.
+  const toks: string[] = [], out: ChordEv[] = [];
+  for (const w of text.split(/[\s|,;]+/).filter(Boolean)) {
+    const prev = toks[toks.length - 1];
+    if (prev && w !== '-' && w !== '%' && prev !== '-' && prev !== '%' && !parseRoot(w) && (QALIAS[w] ?? QALIAS[w.toLowerCase()]) !== undefined && parseChord(prev + w)) toks[toks.length - 1] = prev + w;
+    else toks.push(w);
+  }
   let prev: ChordEv | null = null;
   for (let i = 0; i < toks.length; i++) {
     if (toks[i] === '-' || toks[i] === '%') { if (!prev) return null; continue; }

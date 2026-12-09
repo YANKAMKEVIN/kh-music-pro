@@ -8283,6 +8283,19 @@ test('SEP23', 'Analyse', 'Demucs : premier lancement, le modèle se télécharge
   expect(dm.drums.gain >= dsp.drums.gain + 5 && dm.bass.gain >= dsp.bass.gain + 10, 'Demucs doit nettement battre le mode rapide sur la batterie et la basse');
   await page.keyboard.press('Escape');
 });
+test('SEP36', 'Analyse', 'Version bureau : la fenêtre dit que le modèle Demucs est déjà dans l\'appareil, sans parler de téléchargement ; dans le navigateur, elle annonce toujours le téléchargement unique (0.35.1)', async () => {
+  await page.evaluate(() => { window.khDemucs = { open: async () => ({ ok: true, ep: 'native' }), separate: async () => ({}), take: async () => null, cancel: () => {} }; });
+  try {
+    await stOpen();
+    const d = await page.textContent('#stModel');
+    expect(d.includes('gardé dans l\'appareil') && !d.includes('télécharge'), 'version bureau : ' + d);
+    await page.keyboard.press('Escape');
+  } finally { await page.evaluate(() => { delete window.khDemucs; }); }
+  await stOpen();
+  const w = await page.textContent('#stModel');
+  expect(w.includes('177 Mo') || w.includes('gardé dans l\'appareil'), 'navigateur : ' + w);
+  await page.keyboard.press('Escape');
+});
 test('SEP34', 'Analyse', 'Version bureau : Demucs passe par le moteur natif quand il est là (avancement et mention « moteur natif »), les six pistes arrivent ; Annuler l\'arrête net', async () => {
   await stOpen(); await stLoad({ dur: 4, mode: 'best' });
   // moteur natif simulé : rend le mélange réparti en six pistes, avec un avancement, après un court calcul
@@ -8867,6 +8880,22 @@ test('DY08', 'Mixage de pro', 'Porte et limiteur à l\'écoute : leurs processeu
   const st = await page.evaluate(() => window.qa.stats(window.kh.S.project));
   expect(ok, 'processeurs non chargés à l\'écoute');
   expect(st.bad === 0 && st.peak > 0.05, 'rendu : ' + JSON.stringify(st));
+});
+
+test('DY09', 'Mixage de pro', 'Limiteur sur le général : le plafond réglé (−12, −6, −0,3 dB) est exactement celui du fichier exporté, au bout d\'une chaîne (compresseur, limiteur, utilitaire), même avec deux pistes fortes (0.35.1)', async () => {
+  await v21();
+  const r = await S(async () => {
+    const v = window.v21, k = window.kh; v.tone('dy9', [[110, 0.9], [2300, 0.4]], 2);
+    const pk = b => { let m = 0; for (const ch of [0, 1]) for (const x of b.getChannelData(ch)) m = Math.max(m, Math.abs(x)); return 20 * Math.log10(m); };
+    const out = {};
+    for (const ceil of [-12, -6, -0.3]) {
+      const p = v.proj([{ buf: 'dy9' }, { buf: 'dy9', pan: 0.6 }]), m = k.master.masterStrip(p), l = k.newInsert('limiter');
+      Object.assign(l.p, { ceil, drive: 6 }); m.inserts = [k.newInsert('glue'), l, k.newInsert('util')];
+      out[ceil] = pk(await v.render(p));
+    }
+    return out;
+  });
+  for (const c of [-12, -6, -0.3]) expect(r[c] <= c + 0.01 && r[c] >= c - 0.5, `plafond ${c} dB : crête ${r[c].toFixed(2)} dB`);
 });
 
 test('GP01', 'Groupes', 'Ctrl+G groupe la piste sélectionnée : tête de groupe, piste décalée dessous, son identique ; Ctrl+Z dégroupe', async () => {
@@ -10137,6 +10166,16 @@ test('AC02', 'Accompagnement (V26)', 'Saisie en solfège, altérations, renverse
   expect(await page.$eval('#band [data-bar="2"]', e => e.value === '' && e.placeholder === '%'), 'mesure 3 reprend Ré m7');
   await page.fill('[data-role=band-prog]', '% C'); await page.click('#band [data-act=band-write]');
   expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).length === 6, '« % » sans accord avant refusé');
+  await page.keyboard.press('Escape');
+});
+test('AC02b', 'Accompagnement (V26)', 'Grille tapée avec la qualité à part, comme l\'appli l\'affiche : « La m Fa Do Sol », « Ré 7 Sol m7 » ; « - » reste « mesure reprise » (0.35.1)', async () => {
+  await bandOpen();
+  await page.fill('[data-role=band-prog]', 'La m Fa Do Sol'); await page.keyboard.press('Enter');
+  expect((await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G', 'La m Fa Do Sol : ' + await chordsOf());
+  expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') !== 'true'), 'pas marqué invalide');
+  expect(await page.$eval('#band [data-bar="0"]', e => e.value) === 'Am', 'la grille s’affiche');
+  await page.fill('[data-role=band-prog]', 'Ré 7 Sol m7 - Do'); await page.click('#band [data-act=band-write]');
+  expect((await chordsOf()).join(' ') === '0:D7 16:Gm7 48:C', 'Ré 7 Sol m7 - Do : ' + await chordsOf());
   await page.keyboard.press('Escape');
 });
 test('AC03', 'Accompagnement (V26)', 'Reconnaître la grille dans mes pistes (piste d’accords de la démo) ; rien à reconnaître dans un projet vide', async () => {
