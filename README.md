@@ -16,6 +16,16 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.37.0 (09/12/2026)
+
+- **Télécommande 2.** Le téléphone ou la tablette devient une vraie console, en quatre onglets :
+  - **Live** : la grille des clips et des scènes, comme avant ;
+  - **Mixeur** : vumètres qui bougent en direct, volume, muet, **solo**, **panoramique**, et le **volume général** ;
+  - **Jouer** : on choisit une piste, puis on joue au doigt sur un **clavier** (plusieurs doigts, glissando, changement d'octave) ou sur **16 pads** de batterie. On joue plus fort en touchant vers le bas de la touche. Avec ● allumé, ce qu'on joue s'enregistre dans le morceau ;
+  - **Repères** : retour au début et saut direct à chaque repère de la règle.
+- En haut : position en mesures et temps, tempo avec **−/+** et **« Tap »** (taper le tempo en rythme), boucle, métronome, **annuler et rétablir**.
+- L'écran du téléphone reste allumé tant que la télécommande est ouverte.
+
 ## Version 0.36.0 (09/12/2026)
 
 - **Un orchestre enregistré, en plusieurs nuances.** 27 nouveaux instruments dans le menu Son, tous joués par de vrais musiciens (VS Chamber Orchestra, domaine public) :

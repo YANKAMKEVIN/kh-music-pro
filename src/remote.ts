@@ -7,16 +7,27 @@
 import { toggleRecord } from './actions';
 import { engine } from './audio/engine';
 import { ensureSession } from './model/session';
-import { commit, emit, S } from './store';
+import { noteOff, noteOn, padHit, padRelease } from './input';
+import { canRedo, canUndo, commit, emit, findTrack, redo, S, undo } from './store';
+import { padName } from './ui/editor/names';
 import { barPos } from './types';
 
 export type RemoteCmd =
   | { t: 'play' } | { t: 'stop' } | { t: 'rec' } | { t: 'metro' } | { t: 'hello' }
   | { t: 'scene'; i: number } | { t: 'cell'; c: number; r: number }
-  | { t: 'vol'; i: number; v: number } | { t: 'mute'; i: number } | { t: 'tempo'; v: number };
+  | { t: 'vol'; i: number; v: number } | { t: 'mute'; i: number } | { t: 'tempo'; v: number }
+  // V37 : télécommande 2
+  | { t: 'solo'; i: number } | { t: 'pan'; i: number; v: number } | { t: 'mvol'; v: number } | { t: 'loop' }
+  | { t: 'undo' } | { t: 'redo' } | { t: 'home' } | { t: 'mark'; i: number } | { t: 'sel'; i: number }
+  | { t: 'on'; m: number; v: number } | { t: 'off'; m: number } | { t: 'pad'; r: number; v: number } | { t: 'padUp'; r: number };
+/** Genre de piste vu par la télécommande : instrument (joué au clavier), batterie (pads), audio ou autre (rien à jouer). */
+export type RemoteKind = 'synth' | 'drums' | 'audio' | 'other';
 export interface RemoteState {
   playing: boolean; live: boolean; rec: boolean; metro: boolean; bpm: number; pos: string; name: string;
-  tracks: { name: string; color: string; vol: number; mute: boolean }[];
+  /** `lvl` : niveau de sortie (0 à 1, échelle des vumètres de l'application), seulement pendant la lecture. */
+  tracks: { name: string; color: string; vol: number; mute: boolean; solo: boolean; pan: number; kind: RemoteKind; lvl: number }[];
+  /** V37 : volume et niveau du général, boucle, annuler / rétablir possibles, repères, piste choisie, noms de ses pads. */
+  master: number; mlvl: number; loop: boolean; undo: boolean; redo: boolean; marks: string[]; sel: number; pads: string[];
   scenes: string[];
   /** Grille de la vue Live : [piste][scène] = 0 vide, 1 clip, 2 en attente, 3 en lecture. */
   grid: number[][];
@@ -28,13 +39,21 @@ const bridge = (): Bridge | undefined => (window as unknown as { khRemote?: Brid
 export const remote = { server: null as { urls: string[]; pin: string; port: number } | null, clients: 0, onChange: () => { } };
 export const hasServer = () => !!bridge();
 
+/** Niveau arrondi (la télécommande n'a pas besoin de plus, et l'état ne change pas pour un rien). */
+const lv = (id: string) => (engine.playing ? Math.round(engine.level(id) * 20) / 20 : 0);
+
 export function remoteState(): RemoteState {
   // Lecture seule : l'état est relu à chaque dessin, il ne doit pas créer la vue Live (sinon l'annulation se décale).
   const p = S.project, scenes = p.scenes ?? [], s = Math.floor(engine.currentStep() + 1e-6);
   return {
     playing: engine.playing, live: engine.mode === 'live', rec: !!engine.recording, metro: !!p.metronome, bpm: p.bpm, name: p.name,
     pos: (() => { const b = barPos(p, s); return `${b.bar}.${b.beat}`; })(),
-    tracks: p.tracks.slice(0, 16).map(t => ({ name: t.name, color: t.color, vol: t.vol, mute: !!t.mute })),
+    tracks: p.tracks.slice(0, 16).map(t => ({ name: t.name, color: t.color, vol: t.vol, mute: !!t.mute, solo: !!t.solo, pan: t.pan ?? 0,
+      kind: t.type === 'synth' || t.type === 'drums' || t.type === 'audio' ? t.type : 'other', lvl: lv(t.id) })),
+    master: p.master, mlvl: lv('master'), loop: !!p.loop, undo: canUndo(), redo: canRedo(),
+    marks: p.markers.slice(0, 32).map(m => m.name),
+    sel: p.tracks.slice(0, 16).findIndex(t => t.id === S.selTrack),
+    pads: (() => { const t = findTrack(S.selTrack); return t?.type === 'drums' ? Array.from({ length: 16 }, (_, r) => padName(t, r)) : []; })(),
     scenes: scenes.slice(0, 16).map((sc, i) => sc.name || String(i + 1)),
     grid: p.tracks.slice(0, 16).map(t => scenes.slice(0, 16).map((_, r) => {
       const c = t.slots?.[r]; if (!c) return 0;
@@ -44,19 +63,22 @@ export function remoteState(): RemoteState {
   };
 }
 
+/** Position entière dans [0, n[, sinon null (un index hors limites n'est pas ramené au bord : il est refusé). */
+const idx = (v: unknown, n: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : null);
 const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
 /** Ordre reçu de la télécommande. Tout est vérifié : un message mal formé est ignoré. */
 export function remoteCmd(raw: unknown) {
   if (!raw || typeof raw !== 'object') return;
   const c = raw as Record<string, unknown>, p = S.project;
-  if (c.t !== 'vol') flushVol();
+  if (c.t !== 'vol' && c.t !== 'pan' && c.t !== 'mvol' && c.t !== 'on' && c.t !== 'off' && c.t !== 'pad' && c.t !== 'padUp') flushVol();
+  const trackAt = (x: unknown) => { const i = idx(x, p.tracks.length); return i !== null ? p.tracks[i] : undefined; };
   switch (c.t) {
     case 'hello': break;
     case 'play': if (!engine.playing) void engine.play(); break;
     case 'stop': engine.stop(); break;
     case 'rec': toggleRecord(); break;
     case 'metro': p.metronome = !p.metronome; commit(); break;
-    case 'tempo': { const v = num(c.v, 20, 300); if (v !== null) { p.bpm = Math.round(v * 10) / 10; commit(); } break; }
+    case 'tempo': { const v = num(c.v, 20, 300), b = v !== null ? Math.round(v * 10) / 10 : null; if (b !== null && b !== p.bpm) { p.bpm = b; commit(); } break; }   // même tempo : pas d'étape d'annulation vide
     case 'scene': { ensureSession(p); const i = num(c.i, 0, 999); if (i !== null) void engine.launchScene(Math.round(i)); break; }
     case 'cell': { ensureSession(p);
       const ci = num(c.c, 0, 999), ri = num(c.r, 0, 999); if (ci === null || ri === null) break;
@@ -66,6 +88,20 @@ export function remoteCmd(raw: unknown) {
     }
     case 'vol': { const i = num(c.i, 0, 999), v = num(c.v, 0, 1.5), tr = i !== null ? p.tracks[Math.round(i)] : undefined; if (tr && v !== null) { tr.vol = Math.round(v * 100) / 100; engine.sync(); emit(); later(); } break; }
     case 'mute': { const i = num(c.i, 0, 999), tr = i !== null ? p.tracks[Math.round(i)] : undefined; if (tr) { tr.mute = !tr.mute; commit(); } break; }
+    case 'solo': { const tr = trackAt(c.i); if (tr) { tr.solo = !tr.solo; commit(); } break; }
+    case 'pan': { const tr = trackAt(c.i), v = num(c.v, -1, 1); if (tr && v !== null) { tr.pan = Math.round(v * 100) / 100; engine.sync(); emit(); later(); } break; }
+    case 'mvol': { const v = num(c.v, 0, 1.25); if (v !== null) { p.master = Math.round(v * 100) / 100; engine.sync(); emit(); later(); } break; }
+    case 'loop': p.loop = !p.loop; commit(); break;
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'home': engine.seek(0); break;
+    case 'mark': { const i = idx(c.i, p.markers.length); if (i !== null) engine.seek(p.markers[i].s); break; }
+    case 'sel': { const tr = trackAt(c.i); if (tr) { S.selTrack = tr.id; emit(); } break; }
+    // Jeu en direct : comme le clavier de l'ordinateur (piste choisie ou pistes armées, enregistré si ● est allumé).
+    case 'on': { const m = idx(c.m, 128), v = num(c.v, 0.05, 1); if (m !== null && v !== null) noteOn(m, v); return; }
+    case 'off': { const m = idx(c.m, 128); if (m !== null) noteOff(m); return; }
+    case 'pad': { const r = idx(c.r, 16), v = num(c.v, 0.05, 1); if (r !== null && v !== null) padHit(r, v); return; }
+    case 'padUp': { const r = idx(c.r, 16); if (r !== null) padRelease(r); return; }
     default: return;
   }
   queueMicrotask(pushState);

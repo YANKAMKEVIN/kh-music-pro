@@ -11200,6 +11200,7 @@ test('RC01', 'Télécommande (V29)', 'Télécommande dans une autre fenêtre : �
     await S(() => window.kh.engine.stop()); await sleep(200);
     await rp.$eval('[data-vol="1"]', e => { e.value = '0.3'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(150);
     near(await S(() => window.kh.S.project.tracks[1].vol), 0.3, 0.001, 'volume piloté');
+    await rp.click('[data-tab=mix]');   // V37 : volumes et muets sont dans l'onglet Mixeur
     await rp.click('[data-mute="2"]'); await sleep(150); expect(await S(() => window.kh.S.project.tracks[2].mute), 'piste coupée');
     await rp.fill('[data-role=tempo]', '128'); await rp.dispatchEvent('[data-role=tempo]', 'change'); await sleep(150);
     expect(await S(() => window.kh.S.project.bpm) === 128, 'tempo changé');
@@ -11300,6 +11301,224 @@ async function makeVideo(file) {
   require('fs').writeFileSync(file, Buffer.from(b64, 'base64'));
 }
 const VIDEO = require('path').join(require('os').tmpdir(), 'kh-qa-video.webm');
+// ============ V37 : télécommande 2 ============
+/** Ouvre la télécommande (autre fenêtre du même navigateur) dans `c` (contexte), attend l'état ; ferme les autres télécommandes. */
+const openRemote = async (c = ctx, path = 'remote.html?bc=1') => { const rp = await c.newPage(); await rp.goto(BASE + path); await rp.waitForSelector('[data-act=play]'); return rp; };
+/** Ordre brut envoyé à l'application comme le ferait la télécommande. */
+const rmSend = (rp, cmd) => rp.evaluate(c => new BroadcastChannel('kh-remote').postMessage({ cmd: c }), cmd);
+const rmReset = () => S(() => { const k = window.kh; k.engine.stop(); const p = k.S.project; p.countIn = false; p.loop = false; p.metronome = false; for (const t of p.tracks) { t.solo = false; t.mute = false; t.midiIn && (t.midiIn.arm = false); } k.S.selTrack = p.tracks[0].id; k.session.ensureSession(p); k.commit(); });
+
+test('RM01', 'Télécommande 2 (V37)', 'Quatre onglets (Live, Mixeur, Jouer, Repères) : un seul panneau visible, choix gardé au rechargement, flèches du clavier, noms dans les trois langues', async () => {
+  for (const pg of ctx.pages()) if (pg !== page) await pg.close().catch(() => { });
+  await rmReset();
+  const rp = await openRemote();
+  try {
+    const vis = () => rp.$$eval('[data-panel]', ps => ps.filter(p => !p.hidden && p.offsetParent).map(p => p.dataset.panel));
+    expect((await rp.$$eval('[role=tab]', e => e.length)) === 4, 'quatre onglets');
+    expect(JSON.stringify(await vis()) === '["live"]', 'Live d’abord : ' + JSON.stringify(await vis()));
+    for (const tb of ['mix', 'play', 'marks', 'live']) {
+      await rp.click(`[data-tab=${tb}]`);
+      expect(JSON.stringify(await vis()) === JSON.stringify([tb]), `onglet ${tb} : ${JSON.stringify(await vis())}`);
+      expect(await rp.getAttribute(`[data-tab=${tb}]`, 'aria-selected') === 'true', `onglet ${tb} marqué choisi`);
+    }
+    await rp.focus('[data-tab=live]'); await rp.keyboard.press('ArrowRight');
+    expect(JSON.stringify(await vis()) === '["mix"]' && await rp.evaluate(() => document.activeElement.dataset.tab) === 'mix', 'flèche droite : Mixeur, focus suivi');
+    await rp.keyboard.press('ArrowLeft'); await rp.keyboard.press('ArrowLeft');
+    expect(JSON.stringify(await vis()) === '["marks"]', 'flèche gauche depuis Live : Repères (tour complet)');
+    await rp.reload(); await rp.waitForSelector('[data-act=play]');
+    expect(JSON.stringify(await vis()) === '["marks"]', 'onglet gardé au rechargement');
+    await rp.click('[data-tab=live]');
+  } finally { await rp.close(); }
+  for (const [loc, words] of [['en-US', ['Live', 'Mixer', 'Play', 'Markers', 'Undo']], ['es-ES', ['Live', 'Mezclador', 'Tocar', 'Marcadores', 'Deshacer']], ['fr-FR', ['Live', 'Mixeur', 'Jouer', 'Repères', 'Annuler']]]) {
+    const c2 = await browser.newContext({ locale: loc });
+    try {
+      const ap = await c2.newPage(); await ap.addInitScript(PAGE_HELPERS); await ap.goto(BASE); await ap.waitForSelector('.clip'); await settle(ap);
+      const rp2 = await openRemote(c2);
+      const txt = (await rp2.innerText('.tabs')) + ' ' + await rp2.getAttribute('[data-act=undo]', 'aria-label');
+      const miss = words.filter(w => !txt.includes(w)), leak = (await rp2.innerText('body')).match(/\brm\.\w+/);
+      expect(!miss.length && !leak, `${loc} : manque ${miss} ; clé ${leak}`);
+    } finally { await c2.close(); }
+  }
+});
+test('RM02', 'Télécommande 2 (V37)', 'Mixeur : solo, panoramique, volume général ; vumètres qui bougent pendant la lecture ; pistes rendues muettes par un solo grisées ; chaque geste s’annule d’un Ctrl+Z dans l’application', async () => {
+  await rmReset();
+  const rp = await openRemote();
+  try {
+    await rp.click('[data-tab=mix]');
+    expect(await rp.$$eval('.fader', e => e.length) === await S(() => Math.min(16, window.kh.S.project.tracks.length)) + 1, 'une tranche par piste + le général');
+    expect(/Général/.test(await rp.innerText('.fader.master')), 'tranche du général nommée');
+    await rp.click('[data-solo="1"]'); await sleep(200);
+    expect(await S(() => window.kh.S.project.tracks[1].solo), 'solo de la basse');
+    await rp.waitForFunction(() => document.querySelector('[data-solo="1"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('.fader.silenced').length >= 2);
+    expect(!(await rp.$eval('[data-solo="1"]', e => e.closest('.fader').classList.contains('silenced'))), 'la piste en solo reste claire');
+    await rp.$eval('[data-pan="2"]', e => { for (const v of ['-0.2', '-0.5', '-0.8']) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } });
+    await sleep(700);
+    near(await S(() => window.kh.S.project.tracks[2].pan), -0.8, 0.001, 'panoramique piloté');
+    await rp.$eval('[data-role=mvol]', e => { e.value = '0.6'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(700);
+    near(await S(() => window.kh.S.project.master), 0.6, 0.001, 'volume général piloté');
+    // Un geste = une étape d'annulation : le glissé du panoramique (trois valeurs) s'annule d'un coup.
+    await page.keyboard.press('Control+z'); await sleep(150);
+    const after1 = await S(() => ({ m: window.kh.S.project.master, pan: window.kh.S.project.tracks[2].pan, solo: window.kh.S.project.tracks[1].solo }));
+    expect(after1.m !== 0.6 && after1.pan === -0.8, 'Ctrl+Z : le volume général revient, le panoramique reste : ' + JSON.stringify(after1));
+    await page.keyboard.press('Control+z'); await sleep(150);
+    const after2 = await S(() => ({ pan: window.kh.S.project.tracks[2].pan, solo: window.kh.S.project.tracks[1].solo }));
+    expect(after2.pan !== -0.8 && after2.pan > -0.2 && after2.solo, 'Ctrl+Z : tout le glissé du panoramique revient en une fois : ' + JSON.stringify(after2));
+    await rp.click('[data-solo="1"]'); await sleep(150);
+    // Vumètres : pendant la lecture ils montent, à l'arrêt ils retombent.
+    await rp.click('[data-act=play]');
+    await rp.waitForFunction(() => [...document.querySelectorAll('[data-meter]')].some(m => +m.style.getPropertyValue('--l') > 0.2), null, { timeout: 4000 });
+    expect(await rp.$eval('[data-meter="m"]', m => +m.style.getPropertyValue('--l')) > 0.2, 'vumètre du général');
+    await rp.click('[data-act=stop]');
+    await rp.waitForFunction(() => [...document.querySelectorAll('[data-meter]')].every(m => +m.style.getPropertyValue('--l') === 0), null, { timeout: 3000 });
+  } finally { await rp.close(); await S(() => window.kh.engine.stop()); }
+});
+test('RM03', 'Télécommande 2 (V37)', 'Transport : boucle, annuler et rétablir (grisés quand impossible), tempo −/+ et « Tap » ; début et repères depuis l’onglet Repères', async () => {
+  await rmReset();
+  await S(() => { const p = window.kh.S.project; p.bpm = 100; p.markers = [{ s: 32, name: 'Couplet' }, { s: 96, name: 'Refrain' }]; window.kh.commit(); });
+  const rp = await openRemote();
+  try {
+    await rp.click('[data-act=loop]'); await sleep(150); expect(await S(() => window.kh.S.project.loop), 'boucle allumée');
+    await rp.waitForSelector('[data-act=loop][aria-pressed=true]');
+    await rp.click('[data-act=tup]'); await rp.click('[data-act=tup]'); await sleep(150); expect(await S(() => window.kh.S.project.bpm) === 102, 'tempo +2');
+    await rp.click('[data-act=tdown]'); await sleep(150); expect(await S(() => window.kh.S.project.bpm) === 101, 'tempo −1');
+    // Appuis rapides : les deux + comptent, même avant la réponse de l'application.
+    await rp.evaluate(() => { const b = document.querySelector('[data-act=tup]'); b.click(); b.click(); b.click(); }); await sleep(250);
+    expect(await S(() => window.kh.S.project.bpm) === 104, 'trois + rapides : ' + await S(() => window.kh.S.project.bpm));
+    // Tap : appuis espacés de 500 ms par une horloge de la page (les clics du pilote de test ont un délai variable).
+    await rp.evaluate(() => new Promise(res => { let n = 0; const b = document.querySelector('[data-act=tap]'); const go = () => { b.click(); if (++n < 4) setTimeout(go, 500); else res(); }; go(); }));
+    await sleep(200); near(await S(() => window.kh.S.project.bpm), 120, 8, 'tempo tapé toutes les 500 ms');
+    await rp.waitForFunction(() => !document.querySelector('[data-act=undo]').disabled);
+    const bpmTap = await S(() => window.kh.S.project.bpm);
+    await rp.click('[data-act=undo]'); await sleep(200);
+    expect(await S(() => window.kh.S.project.bpm) !== bpmTap, 'annuler depuis la télécommande');
+    await rp.waitForFunction(() => !document.querySelector('[data-act=redo]').disabled);
+    await rp.click('[data-act=redo]'); await sleep(200);
+    expect(await S(() => window.kh.S.project.bpm) === bpmTap, 'rétablir depuis la télécommande');
+    await rp.waitForFunction(() => document.querySelector('[data-act=redo]').disabled, null, { timeout: 2000 });
+    await rp.click('[data-tab=marks]');
+    expect((await rp.innerText('[data-panel=marks]')).includes('Couplet') && (await rp.innerText('[data-panel=marks]')).includes('Refrain'), 'repères listés');
+    await rp.click('[data-mark="1"]'); await sleep(150); near(await S(() => window.kh.engine.currentStep()), 96, 0.5, 'aller au refrain');
+    await rp.click('[data-act=home]'); await sleep(150); near(await S(() => window.kh.engine.currentStep()), 0, 0.5, 'retour au début');
+    await rp.waitForFunction(() => document.querySelector('[data-role=pos]').textContent === '1.1');
+    await S(() => { window.kh.S.project.markers = []; window.kh.commit(); });
+    await rp.waitForFunction(() => /Pas de repère/.test(document.querySelector('[data-panel=marks]').textContent));
+  } finally { await rp.close(); await S(() => { const p = window.kh.S.project; p.loop = false; p.markers = []; window.kh.commit(); }); }
+});
+test('RM04', 'Télécommande 2 (V37)', 'Jouer, batterie : 16 pads nommés comme dans l’application (1 en bas à gauche) ; un pad sonne ; avec ● la frappe s’enregistre, plus forte touchée vers le bas', async () => {
+  await rmReset();
+  const rp = await openRemote();
+  try {
+    await rp.click('[data-tab=play]');
+    expect(await rp.$$eval('[data-sel]', e => e.length) === await S(() => window.kh.S.project.tracks.slice(0, 16).filter(t => t.type === 'synth' || t.type === 'drums').length), 'une puce par piste jouable');
+    await rp.click('[data-sel="0"]'); await rp.waitForSelector('.pads');
+    const pads = await rp.$$eval('.pad', e => e.map(p => ({ r: +p.dataset.pad, label: p.getAttribute('aria-label'), y: p.getBoundingClientRect().top, x: p.getBoundingClientRect().left })));
+    expect(pads.length === 16, '16 pads');
+    const p0 = pads.find(p => p.r === 0), p15 = pads.find(p => p.r === 15);
+    expect(p0.y > p15.y && p0.x <= Math.min(...pads.map(p => p.x)) + 1, 'pad 1 en bas à gauche');
+    const names = await S(() => { const t = window.kh.S.project.tracks[0]; return Array.from({ length: 16 }, (_, r) => window.kh.padName(t, r)); });
+    expect(pads.sort((a, b) => a.r - b.r).every((p, i) => p.label === names[i]), 'noms des pads : ' + pads.map(p => p.label).join());
+    // Un pad sonne (application à l'arrêt).
+    const lvlP = S(() => window.qa.level(500)); await rp.click('[data-pad="0"]'); expect(await lvlP > 0.05, 'le pad sonne dans l’application');
+    // Enregistrement : deux frappes, une en haut du pad (douce), une en bas (forte).
+    await rp.click('[data-act=rec]'); await rp.waitForFunction(() => document.querySelector('[data-act=rec]').getAttribute('aria-pressed') === 'true', null, { timeout: 3000 });
+    await sleep(300);
+    const b = await (await rp.$('[data-pad="1"]')).boundingBox();
+    await rp.mouse.click(b.x + b.width / 2, b.y + 4); await sleep(450); await rp.mouse.click(b.x + b.width / 2, b.y + b.height - 4); await sleep(400);
+    await rp.click('[data-act=stop]'); await sleep(400);
+    const hits = await S(() => window.kh.S.project.tracks[0].clips.flatMap(c => c.drums?.[1] ?? []).filter(v => v > 0));
+    expect(hits.length >= 2 && Math.min(...hits) < 0.5 && Math.max(...hits) > 0.85, 'frappes enregistrées avec leur force : ' + JSON.stringify(hits.slice(0, 8)));
+  } finally { await rp.close(); await S(() => window.kh.engine.stop()); }
+});
+test('RM05', 'Télécommande 2 (V37)', 'Jouer, clavier : une touche tient la note jusqu’au relâcher ; glissando d’une touche à l’autre ; accord à deux doigts ; octaves ; avec ● les notes s’enregistrent à la bonne hauteur', async () => {
+  await rmReset();
+  const rp = await openRemote();
+  const voices = () => S(() => [...window.kh.engine.voices.keys()].filter(k => k.startsWith(window.kh.S.project.tracks[1].id + ':')).map(k => +k.split(':')[1]).sort((a, b) => a - b));
+  const ptr = (type, id, sel, fy = 0.85) => rp.$eval(sel, (el, [type, id, fy]) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { pointerId: id, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * fy, pointerType: 'touch', isPrimary: id === 1 })); }, [type, id, fy]);
+  try {
+    await rp.click('[data-tab=play]'); await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+    expect(await S(() => window.kh.S.selTrack === window.kh.S.project.tracks[1].id), 'la basse devient la piste choisie dans l’application');
+    expect(/Do4/.test(await rp.innerText('[data-role=oct]')) && await rp.$('[data-key="60"]'), 'octave Do4 au départ');
+    await ptr('pointerdown', 1, '[data-key="60"]'); await sleep(250);
+    expect(JSON.stringify(await voices()) === '[60]', 'Do4 tenu : ' + JSON.stringify(await voices()));
+    expect(await rp.$eval('[data-key="60"]', e => e.classList.contains('down')), 'touche enfoncée affichée');
+    await ptr('pointermove', 1, '[data-key="62"]'); await sleep(200);
+    expect(JSON.stringify(await voices()) === '[62]', 'glissando : Ré4 remplace Do4 : ' + JSON.stringify(await voices()));
+    await ptr('pointerdown', 2, '[data-key="65"]'); await sleep(200);
+    expect(JSON.stringify(await voices()) === '[62,65]', 'deux doigts : ' + JSON.stringify(await voices()));
+    await ptr('pointerup', 1, '[data-key="62"]'); await ptr('pointerup', 2, '[data-key="65"]'); await sleep(250);
+    expect((await voices()).length === 0 && !(await rp.$('.key.down')), 'relâché : plus de note tenue');
+    await rp.click('[data-act=octup]');
+    expect(/Do5/.test(await rp.innerText('[data-role=oct]')) && await rp.$('[data-key="72"]') && !(await rp.$('[data-key="60"]')), 'octave au-dessus');
+    await rp.click('[data-act=octdown]'); await rp.waitForSelector('[data-key="60"]');
+    // Enregistrement
+    await rp.click('[data-act=rec]'); await rp.waitForFunction(() => document.querySelector('[data-act=rec]').getAttribute('aria-pressed') === 'true', null, { timeout: 3000 });
+    await sleep(300);
+    for (const k of [60, 64, 67]) { await ptr('pointerdown', 3, `[data-key="${k}"]`); await sleep(260); await ptr('pointerup', 3, `[data-key="${k}"]`); await sleep(120); }
+    await rp.click('[data-act=stop]'); await sleep(400);
+    const got = await S(() => window.kh.S.project.tracks[1].clips.flatMap(c => c.notes ?? []).filter(n => [60, 64, 67].includes(n.p)).map(n => n.p));
+    expect([60, 64, 67].every(p => got.includes(p)), 'notes enregistrées : ' + JSON.stringify(got));
+  } finally { await rp.close(); await S(() => window.kh.engine.stop()); }
+});
+test('RM06', 'Télécommande 2 (V37)', 'Aucune note ne reste coincée : fenêtre de la télécommande quittée ou fermée pendant qu’une touche est tenue', async () => {
+  await rmReset();
+  const rp = await openRemote();
+  const held = () => S(() => window.kh.engine.voices.size);
+  try {
+    await rp.click('[data-tab=play]'); await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+    await rp.$eval('[data-key="60"]', el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.8, pointerType: 'touch' })); });
+    await sleep(200); expect(await held() >= 1, 'note tenue');
+    await rp.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(250);
+    expect(await held() === 0, 'la fenêtre perd la main : note relâchée');
+    await rp.$eval('[data-key="62"]', el => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.8, pointerType: 'touch' })); });
+    await sleep(200); expect(await held() >= 1, 'seconde note tenue');
+    await rp.$eval('.keys', el => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 8, bubbles: true })));
+    await sleep(200); expect(await held() === 0, 'geste annulé par le système : note relâchée');
+  } finally { await rp.close(); }
+});
+test('RM07', 'Télécommande 2 (V37)', 'Au doigt sur téléphone (390 px) et tablette (1024 px) : tout ce qui se touche fait 44 px, rien ne déborde, les onglets ne cachent rien, touches du clavier assez larges', async () => {
+  for (const vp of [{ width: 390, height: 844 }, { width: 1024, height: 768 }]) {
+    const c2 = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: vp.width < 600, locale: 'fr-FR' });
+    try {
+      const ap = await c2.newPage(); await ap.addInitScript(PAGE_HELPERS); await ap.goto(BASE); await ap.waitForSelector('.clip'); await settle(ap);
+      await ap.evaluate(() => { const p = window.kh.S.project; p.markers = [{ s: 0, name: 'Intro' }, { s: 64, name: 'Refrain très long pour voir la coupe' }]; window.kh.session.ensureSession(p); window.kh.commit(); });
+      const rp = await openRemote(c2);
+      for (const tb of ['live', 'mix', 'play', 'marks']) {
+        await rp.click(`[data-tab=${tb}]`);
+        if (tb === 'play') {
+          await rp.click('[data-sel="1"]'); await rp.waitForSelector('.keys');
+          const keyW = await rp.$$eval('.key.white', e => Math.min(...e.map(k => k.getBoundingClientRect().width)));
+          const blackW = await rp.$$eval('.key.black', e => Math.min(...e.map(k => k.getBoundingClientRect().width)));
+          expect(keyW >= 44 && blackW >= 26, `${vp.width} px : touches ${keyW} / ${blackW} px`);
+          if (vp.width > 900) expect(await rp.$$eval('.key.white', e => e.length) >= 15, 'tablette : deux octaves');
+        }
+        await rp.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+        const small = await rp.$$eval('button, input', e => e.filter(b => { if (!b.offsetParent || b.classList.contains('black')) return false; const r = b.getBoundingClientRect(); return r.height < 43.5 || (r.width < 43.5 && b.type !== 'range'); }).map(b => (b.textContent || b.outerHTML).slice(0, 40)));
+        expect(!small.length, `${vp.width} px, ${tb} : trop petits ${small.slice(0, 4)}`);
+        expect(await rp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${vp.width} px, ${tb} : la page déborde en largeur`);
+        // Les onglets flottent en bas : en fin de défilement, rien ne reste dessous.
+        const hidden = await rp.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const t = document.querySelector('.tabs').getBoundingClientRect(), p = document.querySelector('[data-panel]:not([hidden])').getBoundingClientRect(); return getComputedStyle(document.querySelector('.tabs')).position === 'fixed' && p.bottom > t.top + 1; });
+        expect(!hidden, `${vp.width} px, ${tb} : les onglets cachent le bas du panneau`);
+      }
+    } finally { await c2.close(); }
+  }
+});
+test('RM08', 'Télécommande 2 (V37)', 'Ordres mal formés ou hors limites ignorés (note, pad, piste, repère, panoramique, volume général) ; l’application reste intacte', async () => {
+  await rmReset();
+  const before = await S(() => JSON.stringify(window.kh.S.project));
+  const rp = await openRemote();
+  try {
+    for (const c of [{ t: 'on', m: 'x', v: 1 }, { t: 'on', m: 60 }, { t: 'pad', r: 99, v: 1 }, { t: 'sel', i: 999 }, { t: 'mark', i: 5 }, { t: 'pan', i: 1, v: 'a' }, { t: 'mvol', v: null }, { t: 'solo', i: -4 }, { t: 'nope' }, null, 'texte', { t: 'off', m: Infinity }])
+      await rmSend(rp, c);
+    await sleep(400);
+    const r = await S(() => ({ voices: window.kh.engine.voices.size, playing: window.kh.engine.playing }));
+    expect(r.voices === 0 && !r.playing, 'rien ne joue : ' + JSON.stringify(r));
+    expect(await S(() => JSON.stringify(window.kh.S.project)) === before, 'projet inchangé');
+    // Valeurs hors limites ramenées dans les bornes.
+    await rmSend(rp, { t: 'pan', i: 1, v: 7 }); await rmSend(rp, { t: 'mvol', v: 9 }); await sleep(700);
+    const v = await S(() => ({ pan: window.kh.S.project.tracks[1].pan, m: window.kh.S.project.master }));
+    expect(v.pan === 1 && v.m === 1.25, 'bornes : ' + JSON.stringify(v));
+  } finally { await rp.close(); await page.keyboard.press('Control+z'); }
+});
 test('VI01', 'Vidéo (V29)', 'Importer une vidéo : fenêtre flottante, l’image suit la tête de lecture (arrêt, lecture, départ décalé), retrouvée après rechargement', async () => {
   await makeVideo(VIDEO);
   await S(() => { const p = window.kh.S.project; p.bpm = 120; p.loop = false; p.tempos = []; window.kh.engine.seek(0); });
