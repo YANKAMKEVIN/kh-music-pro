@@ -22,6 +22,17 @@ import Oclarinet from './expressive/oclarinet';
 import Ooboe from './expressive/ooboe';
 import Obassoon from './expressive/obassoon';
 import Oharp from './expressive/oharp';
+import Otimpani from './expressive/otimpani';
+import Oglock from './expressive/oglock';
+import Oxylo from './expressive/oxylo';
+import Omarimba from './expressive/omarimba';
+import Obells from './expressive/obells';
+import Otrem from './expressive/otrem';
+import Otrumpetmute from './expressive/otrumpetmute';
+import Obrassstac from './expressive/obrassstac';
+import Owindstac from './expressive/owindstac';
+import Opiccolo from './expressive/opiccolo';
+import Oupright from './expressive/oupright';
 export type { ExpressiveBank, ExpressiveEntry } from './expressive/types';
 
 /** Banques expressives (nuances et répétitions réellement enregistrées), une par fichier dans ./expressive. */
@@ -48,4 +59,15 @@ export const EXPRESSIVE: Record<string, ExpressiveBank> = {
   ooboe: Ooboe,
   obassoon: Obassoon,
   oharp: Oharp,
+  otimpani: Otimpani,
+  oglock: Oglock,
+  oxylo: Oxylo,
+  omarimba: Omarimba,
+  obells: Obells,
+  otrem: Otrem,
+  otrumpetmute: Otrumpetmute,
+  obrassstac: Obrassstac,
+  owindstac: Owindstac,
+  opiccolo: Opiccolo,
+  oupright: Oupright,
 };

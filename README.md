@@ -18,14 +18,17 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 ## Version 0.36.0 (09/12/2026)
 
-- **Un orchestre enregistré, en plusieurs nuances.** 16 nouveaux instruments dans le menu Son, tous joués par de vrais musiciens (VS Chamber Orchestra, domaine public) :
-  - cordes en ensemble (tenues, staccato, pizzicato), violon solo, violoncelles, contrebasse à l'archet et **contrebasse jazz en pizzicato** ;
-  - trompette, trombone, cor, tuba ;
-  - flûte, clarinette, hautbois, basson ;
-  - harpe.
+- **Un orchestre enregistré, en plusieurs nuances.** 27 nouveaux instruments dans le menu Son, tous joués par de vrais musiciens (VS Chamber Orchestra, domaine public) :
+  - cordes en ensemble (tenues, staccato, pizzicato, **trémolo**), violon solo, violoncelles, contrebasse à l'archet et **contrebasse jazz en pizzicato** ;
+  - trompette (aussi **avec sourdine**), trombone, cor, tuba, et les **cuivres en staccato** ;
+  - flûte, **piccolo**, clarinette, hautbois, basson, et les **bois en staccato** ;
+  - harpe ;
+  - percussions d'orchestre : **timbales, glockenspiel, xylophone, marimba, cloches tubulaires** ;
+  - un **piano droit**, en trois nuances.
 - Joué doucement, l'instrument prend l'enregistrement doux (plus sombre) ; joué fort, l'enregistrement fort. Jusqu'à 6 nuances pour le cor.
 - Une note tenue plus longtemps que l'enregistrement continue sans trou : une partie stable du son boucle en douceur.
-- Chaque instrument n'est téléchargé que lorsqu'on le choisit (1,5 à 4 Mo), puis reste disponible hors ligne.
+- Le glockenspiel, le xylophone et le piccolo sonnent à la note jouée (la partition les écrit une octave plus bas) ; les timbales, un peu désaccordées dans l'enregistrement, sont remises justes à la lecture.
+- Chaque instrument n'est téléchargé que lorsqu'on le choisit (0,3 à 8 Mo), puis reste disponible hors ligne.
 
 ## Version 0.35.1 (09/12/2026)
 

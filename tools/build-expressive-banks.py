@@ -52,7 +52,24 @@ ORCH = {
     'ooboe': (['OboeSusVib.sfz'], None, 1, 8, '128k'),
     'obassoon': (['BassoonSus.sfz'], None, 1, 8, '128k'),
     'oharp': (['Harp.sfz'], None, 2, 8, '128k'),
+    'otimpani': (['Timpani.sfz'], None, 2, 6, '128k'),
+    'oglock': (['Glockenspiel.sfz'], None, 2, 4, '128k'),
+    'oxylo': (['Xylophone.sfz'], None, 2, 3, '128k'),
+    'omarimba': (['Marimba.sfz'], None, 2, 4, '128k'),
+    'obells': (['TubularBells.sfz'], None, 2, 8, '128k'),
+    'otrem': (['CelloEnsTrem.sfz', 'ViolaEnsTrem.sfz', 'ViolinEnsTrem.sfz'], [(0, 54), (55, 66), (67, 127)], 2, 8, '128k'),
+    'otrumpetmute': (['TrumpetStraightMuteSus.sfz'], None, 1, 8, '128k'),
+    'obrassstac': (['TubaStac.sfz', 'TromboneStac.sfz', 'FHornStac.sfz', 'TrumpetStac.sfz'], [(0, 40), (41, 52), (53, 64), (65, 127)], 1, 2, '128k'),
+    'owindstac': (['BassoonStac.sfz', 'ClarinetStac.sfz', 'OboeStac.sfz', 'FluteStac.sfz'], [(0, 52), (53, 64), (65, 76), (77, 127)], 1, 2, '128k'),
+    'opiccolo': (['PiccoloSus.sfz'], None, 1, 8, '128k'),
+    'oupright': (['UprightPiano.sfz'], None, 2, 8, '128k'),
 }
+# Instruments transpositeurs : la source les range à la note écrite, ils sonnent une octave plus haut (mesuré).
+# Dans KH Music Pro, une touche joue la note qui sonne.
+ORCH_SHIFT = {'oglock': 12, 'oxylo': 12, 'opiccolo': 12}
+# Timbales : les fûts enregistrés sont accordés à côté de leur note ; écart du ton principal mesuré
+# (pic du spectre, médiane des nuances et variantes, à 5 cents près) et corrigé à la lecture.
+ORCH_TUNE = {'otimpani': {42: 54, 46: -81, 49: -49, 52: -42, 54: -59}}
 for _bank in ORCH: SOURCES[_bank] = VSCO
 # Banks published only as release archives: URL, SHA256 of the archive, folder inside it.
 ARCHIVES = {
@@ -143,11 +160,12 @@ def orch_bank(bank):
             if 'sample' not in r or 'pitch_keycenter' not in r: continue
             key = int(r['pitch_keycenter'])
             if bands and not (bands[i][0] <= key <= bands[i][1]): continue
+            shift, fix = ORCH_SHIFT.get(bank, 0), ORCH_TUNE.get(bank, {}).get(key, 0)
             path = (r.get('default_path', '') + r['sample']).replace('\\', '/')
             rr = int(r.get('seq_position', 1)) - 1
             if 'lorand' in r: rr = round(float(r['lorand']) * 4)   # variantes au hasard (0, 0,25…) : rangées dans l'ordre
-            rows.append(dict(key=key, lo=int(r.get('lokey', key)), hi=int(r.get('hikey', key)), lovel=int(r.get('lovel', 0)), hivel=int(r.get('hivel', 127)),
-                             rr=rr, tune=float(r.get('tune', 0)), path=path))
+            rows.append(dict(key=key + shift, lo=int(r.get('lokey', key)) + shift, hi=int(r.get('hikey', key)) + shift, lovel=int(r.get('lovel', 0)), hivel=int(r.get('hivel', 127)),
+                             rr=rr, tune=float(r.get('tune', 0)) + fix, path=path))
     # Couches : toutes les bornes hautes de nuance de la source ; une région couvre chaque couche comprise dans sa plage.
     ends = sorted({r['hivel'] for r in rows})
     starts = [0] + [e + 1 for e in ends[:-1]]

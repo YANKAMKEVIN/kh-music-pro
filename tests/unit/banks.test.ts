@@ -5,10 +5,11 @@ import { PRESETS, blankProject, makeSynth } from '../../src/types';
 
 /** V36 : nombre d'entrées (note, nuance, variante) des instruments d'orchestre. */
 const ORCH: Record<string, number> = { ostrings: 48, ospic: 64, opizz: 64, oviolin: 30, ocellos: 39, obass: 26, obasspizz: 56, otrumpet: 20,
-  otrombone: 44, ohorn: 66, otuba: 27, oflute: 20, oclarinet: 33, ooboe: 18, obassoon: 26, oharp: 23 };
+  otrombone: 44, ohorn: 66, otuba: 27, oflute: 20, oclarinet: 33, ooboe: 18, obassoon: 26, oharp: 23,
+  otimpani: 40, oglock: 6, oxylo: 8, omarimba: 10, obells: 4, otrem: 32, otrumpetmute: 16, obrassstac: 192, owindstac: 144, opiccolo: 5, oupright: 69 };
 
 describe('manifeste des banques expressives', () => {
-  it('1 224 entrées : les six banques d’avant et les 16 instruments d’orchestre (V36)', () => {
+  it('1 750 entrées : les six banques d’avant et les 27 instruments d’orchestre (V36)', () => {
     const counts = Object.fromEntries(Object.entries(EXPRESSIVE).map(([k, b]) => [k, b.samples.length]));
     expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76, ...ORCH });
   });

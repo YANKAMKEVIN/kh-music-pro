@@ -1767,10 +1767,14 @@ test('GR07', 'Grille fine', 'Mode Live, scission et copier/coller fonctionnent a
 });
 
 // ============ V10 : vrais instruments ============
-/** V36 : les 16 instruments d'orchestre (préréglage, banque, note de milieu de tessiture, tenu ou non). */
+/** V36 : les 27 instruments d'orchestre (préréglage, banque, note de milieu de tessiture, tenu ou non). */
 const ORCH = [['r_ostrings', 'ostrings', 62, 1], ['r_ospic', 'ospic', 62, 0], ['r_opizz', 'opizz', 62, 0], ['r_oviolin', 'oviolin', 72, 1], ['r_ocellos', 'ocellos', 50, 1],
   ['r_obass', 'obass', 43, 1], ['r_obasspizz', 'obasspizz', 44, 0], ['r_oharp', 'oharp', 64, 0], ['r_otrumpet', 'otrumpet', 67, 1], ['r_otrombone', 'otrombone', 53, 1],
-  ['r_ohorn', 'ohorn', 57, 1], ['r_otuba', 'otuba', 41, 1], ['r_oflute', 'oflute', 76, 1], ['r_oclarinet', 'oclarinet', 67, 1], ['r_ooboe', 'ooboe', 72, 1], ['r_obassoon', 'obassoon', 50, 1]];
+  ['r_ohorn', 'ohorn', 57, 1], ['r_otuba', 'otuba', 41, 1], ['r_oflute', 'oflute', 76, 1], ['r_oclarinet', 'oclarinet', 67, 1], ['r_ooboe', 'ooboe', 72, 1], ['r_obassoon', 'obassoon', 50, 1],
+  ['r_otrem', 'otrem', 62, 1], ['r_otrumpetmute', 'otrumpetmute', 69, 1], ['r_obrassstac', 'obrassstac', 55, 0], ['r_owindstac', 'owindstac', 67, 0], ['r_opiccolo', 'opiccolo', 79, 1],
+  ['r_otimpani', 'otimpani', 48, 0], ['r_oglock', 'oglock', 84, 0], ['r_oxylo', 'oxylo', 76, 0], ['r_omarimba', 'omarimba', 64, 0], ['r_obells', 'obells', 67, 0], ['r_oupright', 'oupright', 60, 0]];
+/** Instruments enregistrés en une seule nuance dans la source (harpe, claviers de percussion, cloches, piccolo). */
+const ORCH_ONE_LAYER = ['oharp', 'oglock', 'oxylo', 'omarimba', 'obells', 'opiccolo'];
 const ORCH_PRESETS = ORCH.map(o => o[0]);
 const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_strings', 'r_cello', 'r_brass', 'r_sax', 'r_flute', 'r_choir', 'r_honky', 'r_epiano', 'r_clavinet', 'r_drawbar', 'r_church', 'r_steel', 'r_overdrive', 'r_slap', 'r_violin', 'r_contrabass', 'r_trumpet', 'r_trombone', 'r_marimba', 'r_vibes', 'r_steelpan', 'r_air', 'r_cinema', 'r_synthchoir', 'r_wurli', 'r_fashionbass', 'r_salamander', 'r_fsbsguitar',
   // V36 : orchestre enregistré (VSCO 2 CE)
@@ -1778,7 +1782,7 @@ const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_string
 /** Piste instrument seule jouant un vrai instrument, sans réverb. */
 const realProj = (id, notes, len = 16) => page.evaluate(([id, notes, len]) => { const k = window.kh; return window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = len; c.patLen = len; c.notes = notes; }); }, [id, notes, len]);
 
-test('RI01', 'Vrais instruments', 'Les 49 instruments enregistrés se chargent et produisent un signal propre (16 d’orchestre depuis la 0.36.0)', async () => {
+test('RI01', 'Vrais instruments', 'Les 60 instruments enregistrés se chargent et produisent un signal propre (27 d’orchestre depuis la 0.36.0)', async () => {
   const r = await S(async () => { const k = window.kh, out = {}; for (const id of Object.keys(k.PRESETS).filter(x => k.PRESETS[x].p.engine === 'multi')) { const p = window.qa.only(1, (p, t) => { t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [48, 60, 64, 67].map((n, i) => ({ p: n, s: i * 4, l: 4, v: 0.8 })); }); out[id] = await window.qa.stats(p); } return out; });
   expect(Object.keys(r).join() === REAL.join(), `instruments : ${Object.keys(r)}`);
   for (const [id, s] of Object.entries(r)) { expect(s.bad === 0, `${id} : valeurs invalides`); expect(s.rms > 0.01, `${id} : inaudible (rms ${s.rms.toFixed(5)})`); expect(s.peak <= 0.97, `${id} : saturation (${s.peak})`); }
@@ -2391,7 +2395,7 @@ test('BN01', 'Banque généraliste', 'Les 18 nouveaux sons sont classés par fam
     await page.evaluate(l => window.kh.setLang(l), lang);
     const groups = await page.$$eval('[data-role=preset] optgroup', gs => gs.map(g => ({ label: g.label, ids: [...g.children].map(o => o.value), names: [...g.children].map(o => o.textContent) })));
     expect(groups.length === 19 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
-    const all = groups.flatMap(g => g.ids); expect(all.length === 96 && new Set(all).size === 96, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36
+    const all = groups.flatMap(g => g.ids); expect(all.length === 107 && new Set(all).size === 107, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36, 107 avec ses onze ajouts
     for (const id of NEW_BANK_PRESETS) {
       const g = groups.find(g => g.ids.includes(id));
       expect(g && g.names[g.ids.indexOf(id)] && !g.names[g.ids.indexOf(id)].startsWith('ins.'), `${id} non traduit en ${lang}`);
@@ -2653,10 +2657,10 @@ test('GE06', 'Gestes réels', 'Au clavier seul : un curseur du mixeur garde le f
   const still = await page.evaluate(m => document.activeElement === document.querySelector(m), m); await page.keyboard.press('Enter'); await sleep(100);
   expect(still && !(await proj()).tracks[0].mute, `bouton : focus gardé ${still}, piste rétablie au second appui`);
 });
-test('SB01', 'Navigateur de sons', 'Les 96 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
+test('SB01', 'Navigateur de sons', 'Les 107 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang); await soundsOpen();
-    near(await page.$$eval('#sounds [data-sound]', es => es.length), 96, 0, 'sons');
+    near(await page.$$eval('#sounds [data-sound]', es => es.length), 107, 0, 'sons');
     near(await page.$$eval('[data-role=sound-family] option', es => es.length), 20, 0, 'familles');
     expect(await page.$eval('[data-role=sound-search]', e => document.activeElement === e), 'recherche non focalisée');
     const bad = await page.$$eval('#sounds button, #sounds input, #sounds select', es => es.filter(e => !(e.getAttribute('aria-label') || e.textContent.trim())).length); near(bad, 0, 0, 'commandes sans nom');
@@ -2733,7 +2737,7 @@ test('SB08', 'Navigateur de sons', 'Des favoris invalides sont ignorés et le sa
   near(await page.$$eval('#sounds [data-sound]', es => es.length), 1, 0, 'favoris valides'); expect(await page.$(soundRow('r_air')), 'favori valide absent');
   await page.click('[data-act=sound-favorites]'); await page.fill('[data-role=sound-search]', 'sampler');
   await page.click(soundRow('sampler') + ' [data-act=sound-preview]'); expect((await page.textContent('.sound-status')).includes('Chargez'), 'sampler vide non expliqué'); await closeSounds();
-  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 96, 0, 'favoris corrompus'); await closeSounds();
+  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 107, 0, 'favoris corrompus'); await closeSounds();
 });
 test('SB09', 'Navigateur de sons', 'Une préécoute indisponible signale l’échec puis fonctionne après réessai', async () => {
   await reset(); await sleep(750); await page.reload(); await page.waitForSelector('.clip'); await reset();
@@ -2800,7 +2804,7 @@ test('NU07', 'Nuances', 'Une touche jouée doucement au clavier MIDI sonne plus 
   const soft = await hit(25), loud = await hit(127);
   expect(soft.l > 0 && loud.l > soft.l && soft.b < loud.b, `doux ${JSON.stringify(soft)}, fort ${JSON.stringify(loud)}`);
 });
-test('LP01', 'Raccords de boucle', 'Les 283 boucles de maintien (46 de l’orchestre V36) : ni clic ni saut de niveau au raccord, mesurés note par note', async () => {
+test('LP01', 'Raccords de boucle', 'Les 290 boucles de maintien (53 de l’orchestre V36) : ni clic ni saut de niveau au raccord, mesurés note par note', async () => {
   const r = await S(async () => {
     const k = window.kh.banks, res = [];
     for (const id of k.SUSTAIN_BANKS) { await k.loadBank(id);
@@ -2816,7 +2820,7 @@ test('LP01', 'Raccords de boucle', 'Les 283 boucles de maintien (46 de l’orche
       } }
     return res;
   });
-  near(r.length, 283, 0, 'nombre de boucles');
+  near(r.length, 290, 0, 'nombre de boucles');
   const bad = r.filter(x => x.jump > 1.5 || x.click > 1.5); expect(!bad.length, 'raccords défaillants : ' + JSON.stringify(bad.slice(0, 5)));
 });
 test('LP02', 'Raccords de boucle', 'Une note tenue dix secondes ne varie pas plus que l’enregistrement d’origine, sans pulsation à chaque tour', async () => {
@@ -3059,7 +3063,7 @@ test('MD05', 'Pads MIDI', 'L’enregistrement conserve les frappes douces et for
 
 // ============ V17.1 : piano électrique, basse et percussions ============
 // ============ V36 : orchestre enregistré en plusieurs nuances (VSCO 2 CE) ============
-test('OR01', 'Orchestre (V36)', 'Les 16 instruments d’orchestre sont dans le menu Son, rangés par famille, nommés dans les trois langues ; crédits', async () => {
+test('OR01', 'Orchestre (V36)', 'Les 27 instruments d’orchestre sont dans le menu Son, rangés par famille, nommés dans les trois langues ; crédits', async () => {
   await page.click(await headSel(1));
   for (const [l, word] of [['en', 'Orchestra'], ['es', 'Orquesta'], ['fr', 'Orchestre']]) {
     await page.evaluate(l => window.kh.setLang(l), l); await page.click(await headSel(1));
@@ -3068,7 +3072,8 @@ test('OR01', 'Orchestre (V36)', 'Les 16 instruments d’orchestre sont dans le m
     const bad = opts.filter(o => o && (o.text.startsWith('ins.') || !o.text.includes(word))); expect(!bad.length, `${l} : noms ${JSON.stringify(bad.slice(0, 3))}`);
     if (l === 'fr') {
       const fam = Object.fromEntries(ORCH_PRESETS.map((id, i) => [id, opts[i].group]));
-      expect(/Cordes/.test(fam.r_ostrings) && /Cordes/.test(fam.r_oharp) && /[Cc]uivres/.test(fam.r_otrumpet) && /[Vv]ents|[Bb]ois/.test(fam.r_oflute) && /[Bb]asses/.test(fam.r_obasspizz), 'familles : ' + JSON.stringify(fam));
+      expect(/Cordes/.test(fam.r_ostrings) && /Cordes/.test(fam.r_oharp) && /[Cc]uivres/.test(fam.r_otrumpet) && /[Vv]ents|[Bb]ois/.test(fam.r_oflute) && /[Bb]asses/.test(fam.r_obasspizz)
+        && /[Pp]ercussions/.test(fam.r_otimpani) && /[Pp]ercussions/.test(fam.r_obells) && /[Cc]laviers/.test(fam.r_oupright) && /[Cc]uivres/.test(fam.r_obrassstac) && /[Bb]ois/.test(fam.r_owindstac) && /Cordes/.test(fam.r_otrem), 'familles : ' + JSON.stringify(fam));
     }
   }
   await page.selectOption('[data-role=preset]', 'r_ostrings');
@@ -3076,7 +3081,7 @@ test('OR01', 'Orchestre (V36)', 'Les 16 instruments d’orchestre sont dans le m
   expect((await proj()).tracks[1].synth.bank === 'ostrings', 'banque appliquée');
   const fs = require('fs'), P = require('path');
   expect(/VSCO-2-CE/.test(fs.readFileSync(P.join(__dirname, '../src/ui/top.ts'), 'utf8')) && /VS Chamber Orchestra: Community Edition/.test(fs.readFileSync(P.join(__dirname, '../public/banks/CREDITS.txt'), 'utf8')), 'crédits VSCO');
-  for (const b of ['ostrings', 'otrumpet', 'oharp']) expect(/CC0/.test(fs.readFileSync(P.join(__dirname, '../public/banks', b, 'SOURCE-LICENSE'), 'utf8')), 'licence ' + b);
+  for (const b of ['ostrings', 'otrumpet', 'oharp', 'otimpani', 'oupright', 'obrassstac']) expect(/CC0/.test(fs.readFileSync(P.join(__dirname, '../public/banks', b, 'SOURCE-LICENSE'), 'utf8')), 'licence ' + b);
 });
 test('OR02', 'Orchestre (V36)', 'Chaque instrument couvre tout le clavier à toutes les forces ; les nuances sont de vrais enregistrements différents ; un enregistrement partagé n’est téléchargé qu’une fois', async () => {
   const r = await page.evaluate(async (ORCH) => {
@@ -3094,7 +3099,8 @@ test('OR02', 'Orchestre (V36)', 'Chaque instrument couvre tout le clavier à tou
     }
     return out;
   }, ORCH);
-  const bad = r.filter(x => x.gaps || x.fetched !== x.unique || (x.bank !== 'oharp' && x.layers < 2));
+  near(r.length, 27, 0, 'instruments vérifiés');
+  const bad = r.filter(x => x.gaps || x.fetched !== x.unique || (!ORCH_ONE_LAYER.includes(x.bank) && x.layers < 2));
   expect(!bad.length, JSON.stringify(bad));
 });
 test('OR03', 'Orchestre (V36)', 'Justesse : chaque instrument joue la bonne note au milieu de sa tessiture et une tierce plus haut (note transposée)', async () => {
@@ -3103,7 +3109,8 @@ test('OR03', 'Orchestre (V36)', 'Justesse : chaque instrument joue la bonne note
   // sa transposition est vérifiée par le rapport de vitesse de lecture.
   const rate = await page.evaluate(async () => { const b = window.kh.banks; await b.loadBank('obasspizz'); return b.sampleFor('obasspizz', 48, 0.8).rate; });
   near(1200 * Math.log2(rate), -100, 1, 'contrebasse pizzicato : Do3 joué depuis l’enregistrement de Do#3');
-  for (const [id, , mid, held] of ORCH) for (const midi of id === 'r_obasspizz' ? [mid] : [mid, mid + 4]) {
+  // Timbales, cloches et glockenspiel : partiels non harmoniques qui trompent les détecteurs de période, vérifiés par leur spectre (OR07).
+  for (const [id, , mid, held] of ORCH.filter(o => !['r_otimpani', 'r_obells', 'r_oglock'].includes(o[0]))) for (const midi of id === 'r_obasspizz' ? [mid] : [mid, mid + 4]) {
     const p = await realProj(id, [{ p: midi, s: 0, l: 8, v: 0.8 }]);
     // Notes courtes (staccato, pizzicato, harpe) : mesurées juste après l'attaque, sur une fenêtre plus courte.
     const hz = await page.evaluate(async ([p, held]) => {
@@ -3122,10 +3129,10 @@ test('OR03', 'Orchestre (V36)', 'Justesse : chaque instrument joue la bonne note
   }
   expect(!off.length, 'fausses notes : ' + off.join(' ; '));
 });
-test('OR04', 'Orchestre (V36)', 'Note tenue 12 secondes (plus longue que l’enregistrement) : cordes, trompette et flûte continuent sans trou ni à-coup ; staccato et pizzicato restent courts', async () => {
+test('OR04', 'Orchestre (V36)', 'Note tenue 12 secondes (plus longue que l’enregistrement) : cordes (aussi en trémolo), trompette (aussi en sourdine), flûte et piccolo continuent sans trou ni à-coup ; staccato, pizzicato et xylophone restent courts', async () => {
   const r = await page.evaluate(async (ORCH) => {
     const k = window.kh, out = {};
-    for (const [id, , mid, held] of ORCH.filter(o => ['r_ostrings', 'r_otrumpet', 'r_oflute', 'r_ospic', 'r_opizz', 'r_obass'].includes(o[0]))) {
+    for (const [id, , mid, held] of ORCH.filter(o => ['r_ostrings', 'r_otrumpet', 'r_oflute', 'r_ospic', 'r_opizz', 'r_obass', 'r_otrem', 'r_otrumpetmute', 'r_opiccolo', 'r_obrassstac', 'r_owindstac', 'r_oxylo'].includes(o[0]))) {
       const p = window.qa.only(1, (p, t) => { p.bpm = 120; p.loop = false; t.rev = 0; t.dly = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 112; c.patLen = 112; c.notes = [{ p: mid, s: 0, l: 96, v: 0.8 }]; });
       const b = await k.renderOffline(p, false), x = b.getChannelData(0), sr = b.sampleRate, w = Math.floor(sr * 0.25), lv = [];
       for (let i = Math.floor(sr * 0.5); i + w < sr * 12; i += w) { let e = 0; for (let j = i; j < i + w; j++) e += x[j] * x[j]; lv.push(Math.sqrt(e / w)); }
@@ -3141,10 +3148,10 @@ test('OR04', 'Orchestre (V36)', 'Note tenue 12 secondes (plus longue que l’enr
     else expect(x.last < x.first * 0.05, `${id} : une note courte devrait s'éteindre ${JSON.stringify(x)}`);
   }
 });
-test('OR05', 'Orchestre (V36)', 'Nuances : jouées doucement, cordes, trompette et cor sonnent moins fort et plus sombres que jouées fort', async () => {
+test('OR05', 'Orchestre (V36)', 'Nuances : jouées doucement, cordes, trompette, cor, piano droit et cuivres staccato sonnent moins fort et plus sombres que jouées fort', async () => {
   const r = await page.evaluate(async (ORCH) => {
     const k = window.kh, out = {};
-    for (const [id, , mid] of ORCH.filter(o => ['r_ostrings', 'r_otrumpet', 'r_ohorn', 'r_oviolin'].includes(o[0]))) {
+    for (const [id, , mid] of ORCH.filter(o => ['r_ostrings', 'r_otrumpet', 'r_ohorn', 'r_oviolin', 'r_oupright', 'r_obrassstac'].includes(o[0]))) {
       out[id] = {};
       for (const v of [0.25, 1]) {
         const p = await window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.dly = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [{ p: mid, s: 0, l: 8, v }]; });
@@ -3167,6 +3174,28 @@ test('OR06', 'Orchestre (V36)', 'Petit orchestre (cordes, contrebasse jazz, harp
   await page.setInputFiles('#fProj', f); await sleep(750); await page.reload(); await page.waitForSelector('.clip');
   const r = await S(async () => { const k = window.kh, p = k.S.project; return { ids: [1, 2, 3].map(i => p.tracks[i].synth.bank), stats: await window.qa.stats(p) }; });
   expect(r.ids.join() === 'ostrings,obasspizz,oharp' && r.stats.rms > 0.005 && !r.stats.bad && r.stats.peak <= 0.97, JSON.stringify(r));
+});
+test('OR07', 'Orchestre (V36)', 'Timbales, glockenspiel et cloches tubulaires justes, mesurés sur leur spectre : ton principal des timbales (corrigé à la lecture), note du glockenspiel (qui sonne où on la joue) et partiels d’octave et de quinte des cloches', async () => {
+  // Balayage fin (2 cents) de l'énergie autour d'une fréquence attendue : renvoie l'écart en cents du pic.
+  const peak = async (id, midi, partial, from = 0.1) => page.evaluate(async ([p, midi, partial, from]) => {
+    const k = window.kh, b = await k.renderOffline(p, false), x = b.getChannelData(0), sr = b.sampleRate, a = Math.floor(sr * from), n = Math.floor(sr * 1.2);
+    const f0 = 440 * 2 ** ((midi - 69) / 12) * partial; let best = -1, at = 0;
+    for (let c = -150; c <= 150; c += 2) {
+      const w = 2 * Math.PI * f0 * 2 ** (c / 1200) / sr; let re = 0, im = 0;
+      for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n), v = x[a + i] * h; re += v * Math.cos(w * i); im -= v * Math.sin(w * i); }
+      const e = re * re + im * im; if (e > best) { best = e; at = c; }
+    }
+    return at;
+  }, [await realProj(id, [{ p: midi, s: 0, l: 8, v: 0.8 }]), midi, partial, from]);
+  const off = [];
+  // Timbales : chaque fût enregistré (Ré1, Sib1, Do#2, Mi2, Fa#2) et une note transposée entre deux.
+  for (const midi of [42, 46, 49, 52, 54, 44]) { const c = await peak('r_otimpani', midi, 1); if (Math.abs(c) > 30) off.push(`timbales ${midi} : ${c} cents`); }
+  // Glockenspiel : la touche joue la note qui sonne (la source le range une octave plus bas, à la note écrite).
+  for (const midi of [84, 88, 96]) { const c = await peak('r_oglock', midi, 1, 0.05); if (Math.abs(c) > 30) off.push(`glockenspiel ${midi} : ${c} cents`); }
+  // Cloches : la note frappée est entendue par ses partiels à l'octave (x2) et à la quinte au-dessus (x3),
+  // cette dernière un peu étirée comme sur de vraies cloches (jusqu'à 50 cents mesurés sur l'enregistrement).
+  for (const midi of [60, 67, 72, 77, 64]) for (const [partial, tol] of [[2, 30], [3, 60]]) { const c = await peak('r_obells', midi, partial, 0.3); if (Math.abs(c) > tol) off.push(`cloches ${midi} x${partial} : ${c} cents`); }
+  expect(!off.length, 'fausses notes : ' + off.join(' ; '));
 });
 test('BX01', 'Nouvelles banques', 'Wurlitzer, basse et kit de percussions se choisissent dans les trois langues', async () => {
   for (const lang of ['fr','en','es']) {
@@ -10221,7 +10250,7 @@ test('SX01', 'Navigateur de sons', 'Tags de caractère : filtrer par plusieurs t
   const near12 = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound)); expect(near12.length === 12 && !near12.includes('ph_marimba'), 'sons semblables : ' + near12);
   expect(await page.$eval('#sounds .sound-tags', e => e.hidden), 'les tags se masquent en mode « semblables »');
   expect((await page.textContent('#sounds [data-sound] small')).includes('ressemblance'), 'ressemblance affichée');
-  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 96, 'retour à tous les sons');
+  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 107, 'retour à tous les sons');
   await page.click(soundRow('org_jazz') + ' [data-act=sound-use]'); expect(await S(() => window.kh.S.project.tracks[1].synth.preset === 'org_jazz'), 'choisir un son de la V25');
 });
 test('V25L', 'Synthés (V25)', 'Trois langues et accès au doigt : réglages des synthés, boucles et tags', async () => {
