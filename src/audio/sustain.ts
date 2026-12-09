@@ -1,5 +1,7 @@
 /** Instruments dont une portion tenue peut être prolongée, sans répéter l'attaque. */
-export const SUSTAIN_BANKS = new Set(['drawbar', 'church', 'strings', 'cello', 'violin', 'contrabass', 'choir', 'air', 'cinema', 'synthchoir']);
+export const SUSTAIN_BANKS = new Set(['drawbar', 'church', 'strings', 'cello', 'violin', 'contrabass', 'choir', 'air', 'cinema', 'synthchoir',
+  // V36 : orchestre enregistré (VSCO 2), notes tenues
+  'ostrings', 'oviolin', 'ocellos', 'obass', 'otrumpet', 'otrombone', 'ohorn', 'otuba', 'oflute', 'oclarinet', 'ooboe', 'obassoon']);
 export interface SustainLoop { start: number; end: number }
 
 /** Deux sons imparfaitement en phase s'additionnent mal pendant un fondu : le niveau creuse ou gonfle,

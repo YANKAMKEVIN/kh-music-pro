@@ -65,3 +65,19 @@ Archive : https://github.com/freepats/electric-guitar-FSBS-clean/releases/downlo
 Adaptation KH Music Pro : micro chevalet, deux nuances (douce et normale),
 deux des quatre prises de chaque note, zones de notes de la source ;
 MP3 mono 44,1 kHz / 160 kbit/s, maximum 6 secondes avec fondu final.
+
+Orchestre V36 (0.36.0) : « VS Chamber Orchestra: Community Edition » (VSCO 2 CE),
+Versilian Studios (Sam Gossner, Simon Dalzell ; découpe Elan Hickler/Soundemote).
+Licence CC0 1.0 : https://creativecommons.org/publicdomain/zero/1.0/
+Source : https://github.com/sgossner/VSCO-2-CE
+Révision des enregistrements : 440300901dfe9275fd84e0b7763af1f8443ae62e (branche master)
+Révision des mappages SFZ : 6dd651d55dde97fd4028699be9d4481f26917891 (branche SFZ)
+Instruments : ensemble de cordes tenu, staccato et pizzicato (violoncelles sous Sol2,
+altos jusqu’à Fa#3, violons au-dessus), violon solo, violoncelles, contrebasse à l’archet
+et pizzicato, trompette, trombone ténor, cor, tuba, flûte, clarinette, hautbois, basson, harpe.
+Adaptation KH Music Pro : notes, zones, nuances et variantes lues dans les mappages SFZ
+(sans les moteurs ni les opcodes d’enveloppe) ; un enregistrement qui sert plusieurs
+nuances n’est livré qu’une fois ; gain avant encodage pour les prises très douces ;
+MP3 44,1 kHz / 128 kbit/s (stéréo pour les cordes et la harpe, mono pour les vents),
+2 à 8 secondes avec fondu final ; les notes tenues plus longtemps bouclent une portion
+stable du son (raccord de phase et fondu croisé, calculés à l’ouverture).

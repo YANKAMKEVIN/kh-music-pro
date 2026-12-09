@@ -31,6 +31,29 @@ SOURCES = {
     'percussion': ('sgossner/VCSL', 'c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e'),
     'fsbs_guitar': ('freepats/electric-guitar-FSBS-clean', '2026-08-07'),
 }
+# V36 : orchestre de chambre VSCO 2 CE (CC0). Échantillons sur `master`, mappages SFZ sur la branche `SFZ`.
+VSCO = ('sgossner/VSCO-2-CE', '440300901dfe9275fd84e0b7763af1f8443ae62e')
+VSCO_SFZ = '6dd651d55dde97fd4028699be9d4481f26917891'
+# banque : (mappages SFZ, [(note-pivot min, max)] par mappage pour composer un ensemble, canaux, secondes, débit)
+ORCH = {
+    'ostrings': (['CelloEnsSusVib.sfz', 'ViolaEnsSusVib.sfz', 'ViolinEnsSusVib.sfz'], [(0, 54), (55, 66), (67, 127)], 2, 8, '128k'),
+    'ospic': (['CelloEnsSpic.sfz', 'ViolaEnsSpic.sfz', 'ViolinEnsSpic.sfz'], [(0, 54), (55, 66), (67, 127)], 2, 2, '128k'),
+    'opizz': (['CelloEnsPizz.sfz', 'ViolaEnsPizz.sfz', 'ViolinEnsPizz.sfz'], [(0, 54), (55, 66), (67, 127)], 2, 3, '128k'),
+    'oviolin': (['SViolinVib.sfz'], None, 2, 8, '128k'),
+    'ocellos': (['CelloEnsSusVib.sfz'], None, 2, 8, '128k'),
+    'obass': (['ContrabassSusVB.sfz'], None, 2, 8, '128k'),
+    'obasspizz': (['ContrabassPizz.sfz'], None, 2, 4, '128k'),
+    'otrumpet': (['TrumpetSus.sfz'], None, 1, 8, '128k'),
+    'otrombone': (['TromboneSus.sfz'], None, 1, 8, '128k'),
+    'ohorn': (['FHornSus.sfz'], None, 1, 8, '128k'),
+    'otuba': (['TubaSus.sfz'], None, 1, 8, '128k'),
+    'oflute': (['FluteSusVib.sfz'], None, 1, 8, '128k'),
+    'oclarinet': (['ClarinetSus.sfz'], None, 1, 8, '128k'),
+    'ooboe': (['OboeSusVib.sfz'], None, 1, 8, '128k'),
+    'obassoon': (['BassoonSus.sfz'], None, 1, 8, '128k'),
+    'oharp': (['Harp.sfz'], None, 2, 8, '128k'),
+}
+for _bank in ORCH: SOURCES[_bank] = VSCO
 # Banks published only as release archives: URL, SHA256 of the archive, folder inside it.
 ARCHIVES = {
     'fsbs_guitar': ('https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-SFZ+FLAC-20260807.7z',
@@ -38,7 +61,7 @@ ARCHIVES = {
 }
 SETTINGS = {'salamander': (2, 12, '192k'), 'studio_drums': (1, 6, '128k'),
             'wurli': (1, 8, '160k'), 'fashionbass': (1, 6, '160k'), 'percussion': (1, 6, '128k'),
-            'fsbs_guitar': (1, 6, '160k')}
+            'fsbs_guitar': (1, 6, '160k'), **{b: v[2:] for b, v in ORCH.items()}}
 previous_file = OUT / 'expressive-provenance.json'
 PREVIOUS = json.loads(previous_file.read_text()) if previous_file.exists() else {}
 PREVIOUS_SAMPLES = {r['file']: r for r in PREVIOUS.get('samples', [])}
@@ -76,6 +99,81 @@ def download(bank, path):
         subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', url, '-o', str(tmp)], check=True)
         tmp.replace(dest)
     return dest
+
+
+def vsco_sfz(name):
+    """Mappage SFZ de la branche `SFZ` (données lues, jamais exécutées), mis en cache."""
+    dest = CACHE / 'vsco-sfz' / VSCO_SFZ / name
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        url = f'https://raw.githubusercontent.com/{VSCO[0]}/{VSCO_SFZ}/' + urllib.parse.quote(name)
+        subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', url, '-o', str(dest)], check=True)
+    return dest.read_text(errors='replace')
+
+
+def sfz_regions(text):
+    """Régions d'un SFZ, opcodes de <control>/<global>/<group> hérités (un opcode par ligne ou plusieurs)."""
+    scopes, regions, mode = {'<control>': {}, '<global>': {}, '<group>': {}}, [], None
+    for line in text.splitlines():
+        line = line.split('//')[0].strip()
+        for token in re.split(r'(<\w+>)', line):
+            token = token.strip()
+            if not token: continue
+            if token.startswith('<'):
+                mode = token
+                if token == '<group>': scopes['<group>'] = {}
+                if token == '<region>': regions.append({}); 
+                continue
+            target = regions[-1] if mode == '<region>' else scopes.setdefault(mode, {})
+            for k, v in re.findall(r'(\w+)=(.*?)(?=\s+\w+=|$)', token): target[k] = v.strip()
+            if mode == '<region>': regions[-1]['__inherit'] = {**scopes['<control>'], **scopes['<global>'], **scopes['<group>']}
+    out = []
+    for r in regions:
+        merged = {**r.pop('__inherit', {}), **r}
+        out.append(merged)
+    return out
+
+
+def orch_bank(bank):
+    """Notes, nuances et variantes d'une banque VSCO : (pivot, couche, variante, chemin source, méta) + fins de nuances."""
+    maps, bands = ORCH[bank][0], ORCH[bank][1]
+    rows = []
+    for i, name in enumerate(maps):
+        for r in sfz_regions(vsco_sfz(name)):
+            if 'sample' not in r or 'pitch_keycenter' not in r: continue
+            key = int(r['pitch_keycenter'])
+            if bands and not (bands[i][0] <= key <= bands[i][1]): continue
+            path = (r.get('default_path', '') + r['sample']).replace('\\', '/')
+            rr = int(r.get('seq_position', 1)) - 1
+            if 'lorand' in r: rr = round(float(r['lorand']) * 4)   # variantes au hasard (0, 0,25…) : rangées dans l'ordre
+            rows.append(dict(key=key, lo=int(r.get('lokey', key)), hi=int(r.get('hikey', key)), lovel=int(r.get('lovel', 0)), hivel=int(r.get('hivel', 127)),
+                             rr=rr, tune=float(r.get('tune', 0)), path=path))
+    # Couches : toutes les bornes hautes de nuance de la source ; une région couvre chaque couche comprise dans sa plage.
+    ends = sorted({r['hivel'] for r in rows})
+    starts = [0] + [e + 1 for e in ends[:-1]]
+    entries = []
+    for r in rows:
+        for layer, (a, b) in enumerate(zip(starts, ends)):
+            if a >= r['lovel'] and b <= r['hivel']: entries.append({**r, 'layer': layer})
+    # Variantes renumérotées 0, 1… par note et couche.
+    groups = {}
+    for e in entries: groups.setdefault((e['key'], e['layer']), []).append(e)
+    for g in groups.values():
+        for n, e in enumerate(sorted(g, key=lambda e: (e['rr'], e['path']))): e['rr'] = n
+    if bands:
+        # Ensemble composé : chaque couche reçoit des zones jointives entre ses notes-pivots.
+        for layer in range(len(ends)):
+            roots = sorted({e['key'] for e in entries if e['layer'] == layer})
+            for e in entries:
+                if e['layer'] != layer: continue
+                i = roots.index(e['key'])
+                e['lo'] = 0 if i == 0 else (roots[i - 1] + e['key']) // 2 + 1
+                e['hi'] = 127 if i == len(roots) - 1 else (e['key'] + roots[i + 1]) // 2
+    else:
+        # Zones de la source ; les notes extrêmes s'étendent jusqu'au bout du clavier (transposées, comme les autres banques).
+        low, high = min(x['lo'] for x in entries), max(x['hi'] for x in entries)
+        for e in entries: e['lo'], e['hi'] = (0 if e['lo'] == low else e['lo']), (127 if e['hi'] == high else e['hi'])
+    return entries, [round(e / 127, 6) for e in ends]
 
 
 def jobs():
@@ -183,6 +281,12 @@ def jobs():
                 args = [rr+1] if pad in (12,14) else [level,rr+1]
                 yield 'percussion', pad, layer, rr, pattern.format(*args)
 
+    for bank in ORCH:
+        for e in orch_bank(bank)[0]:
+            meta = {'lo': e['lo'], 'hi': e['hi']}
+            if e['tune']: meta['tune'] = e['tune']
+            yield bank, e['key'], e['layer'], e['rr'], e['path'], meta
+
 
 def convert(job):
     bank, key, layer, rr, source, *metadata = job
@@ -190,17 +294,17 @@ def convert(job):
     relative = f'{bank}/{key}_{layer}_{rr}.mp3'
     dest = OUT / relative
     old = PREVIOUS_SAMPLES.get(relative)
-    if '--force' not in sys.argv and old and (bank != 'percussion' or 'preGain' in old) and old['source'] == source and dest.exists() and PREVIOUS.get('sources', {}).get(bank, {}).get('revision') == SOURCES[bank][1] and hashlib.sha256(dest.read_bytes()).hexdigest() == old['sha256']:
+    if '--force' not in sys.argv and old and (bank != 'percussion' and bank not in ORCH or 'preGain' in old) and old['source'] == source and dest.exists() and PREVIOUS.get('sources', {}).get(bank, {}).get('revision') == SOURCES[bank][1] and hashlib.sha256(dest.read_bytes()).hexdigest() == old['sha256']:
         return {**old, **extra}
     raw = download(bank, source)
     dest.parent.mkdir(parents=True, exist_ok=True)
     channels, seconds, bitrate = SETTINGS[bank]
     pre_gain = 1.0
-    if bank == 'percussion':
-        # Some VCSL recordings are very quiet: amplify before lossy encoding.
+    if bank == 'percussion' or bank in ORCH:
+        # Some VCSL/VSCO recordings are very quiet: amplify before lossy encoding.
         data = array.array('f'); data.frombytes(subprocess.check_output(['ffmpeg','-hide_banner','-loglevel','error','-i',str(raw),'-ac',str(channels),'-ar','44100','-t',str(seconds),'-f','f32le','-']))
         raw_peak = max(map(abs, data))
-        if raw_peak < 1e-7: raise ValueError('Silent percussion source: ' + source)
+        if raw_peak < 1e-7: raise ValueError('Silent source: ' + source)
         pre_gain = min(10000, 0.7 / raw_peak)
         extra['preGain'] = pre_gain
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(raw),
@@ -239,8 +343,20 @@ def main():
         mappings = {'wurli': 'Wurlitzer EP200/Wurlitzer EP200.sfz', 'fashionbass': 'fashionbass_clean.sfz', 'fsbs_guitar': 'EGuitarFSBS-clean bridge 20260807.sfz'}
         if bank in mappings: (dest / 'SOURCE-MAPPING.sfz').write_bytes(download(bank, mappings[bank]).read_bytes())
     tasks = list(jobs())
+    # Banques VSCO : un enregistrement qui sert plusieurs nuances n'est converti et livré qu'une fois.
+    first, unique = {}, []
+    for t in tasks:
+        if t[0] in ORCH and (t[0], t[4]) in first: continue
+        if t[0] in ORCH: first[(t[0], t[4])] = t
+        unique.append(t)
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        records = list(pool.map(convert, tasks))
+        done = dict(zip([id(t) for t in unique], pool.map(convert, unique)))
+    records = []
+    for t in tasks:
+        if t[0] in ORCH:
+            base = done[id(first[(t[0], t[4])])]
+            records.append({**base, 'key': t[1], 'layer': t[2], 'rr': t[3], **(t[5] if len(t) > 5 else {})})
+        else: records.append(done[id(t)])
     banks = {}
     for bank in SOURCES:
         rows = [r for r in records if r['bank'] == bank]
@@ -249,6 +365,7 @@ def main():
         if bank == 'wurli': banks[bank]['velocityEnds'] = [37/127,65/127,89/127,1]
         if bank == 'fashionbass': banks[bank]['velocityEnds'] = [40/127,65/127,85/127,110/127,1]
         if bank == 'fsbs_guitar': banks[bank]['velocityEnds'] = [92/127, 1]
+        if bank in ORCH: banks[bank]['velocityEnds'] = orch_bank(bank)[1]
     write_manifest(banks)   # un fichier par banque dans src/audio/expressive/ (tools/expressive_manifest.py)
     provenance = dict(sources={k: dict(repository=v[0], revision=v[1], **({'archive': ARCHIVES[k][0], 'archiveSha256': ARCHIVES[k][1]} if k in ARCHIVES else {})) for k, v in SOURCES.items()},
                       conversion='ffmpeg/libmp3lame; 44.1kHz; final150ms fade; runtime gain/onset/tuning metadata', settings=SETTINGS,

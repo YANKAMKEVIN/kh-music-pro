@@ -3,17 +3,36 @@ import { EXPRESSIVE } from '../../src/audio/expressive-manifest';
 import { BANKS, drumBank, recordedDynamics, usedBanks } from '../../src/audio/banks';
 import { PRESETS, blankProject, makeSynth } from '../../src/types';
 
+/** V36 : nombre d'entrées (note, nuance, variante) des instruments d'orchestre. */
+const ORCH: Record<string, number> = { ostrings: 48, ospic: 64, opizz: 64, oviolin: 30, ocellos: 39, obass: 26, obasspizz: 56, otrumpet: 20,
+  otrombone: 44, ohorn: 66, otuba: 27, oflute: 20, oclarinet: 33, ooboe: 18, obassoon: 26, oharp: 23 };
+
 describe('manifeste des banques expressives', () => {
-  it('620 échantillons répartis dans les six banques', () => {
+  it('1 224 entrées : les six banques d’avant et les 16 instruments d’orchestre (V36)', () => {
     const counts = Object.fromEntries(Object.entries(EXPRESSIVE).map(([k, b]) => [k, b.samples.length]));
-    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76 });
+    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76, ...ORCH });
   });
 
-  it('chaque fichier est rangé dans le dossier de sa banque, sans doublon', () => {
+  it('chaque fichier est rangé dans le dossier de sa banque ; un même enregistrement ne sert qu’une note et une variante', () => {
     for (const [bank, def] of Object.entries(EXPRESSIVE)) {
       const files = def.samples.map(s => s.file);
-      expect(new Set(files).size).toBe(files.length);
+      // Orchestre : un enregistrement peut couvrir plusieurs nuances (comme dans la source), jamais deux notes.
+      if (bank in ORCH) for (const f of new Set(files)) expect(new Set(def.samples.filter(s => s.file === f).map(s => `${s.key}/${s.rr}`)).size).toBe(1);
+      else expect(new Set(files).size).toBe(files.length);
       for (const f of files) expect(f.startsWith(bank + '/')).toBe(true);
+    }
+  });
+
+  it('orchestre : chaque nuance de chaque instrument couvre tout le clavier, zones jointives autour de chaque note enregistrée', () => {
+    for (const bank of Object.keys(ORCH)) {
+      const def = EXPRESSIVE[bank], layers = def.velocityEnds!.length;
+      for (let layer = 0; layer < layers; layer++) {
+        const zones = [...new Map(def.samples.filter(s => s.layer === layer).map(s => [s.key, s])).values()].sort((a, b) => a.lo! - b.lo!);
+        expect(zones.length, `${bank} nuance ${layer}`).toBeGreaterThan(3);
+        expect(zones[0].lo, bank).toBe(0); expect(zones.at(-1)!.hi, bank).toBe(127);
+        for (const z of zones) expect(z.lo! <= z.key && z.key <= z.hi!, `${bank} ${z.key}`).toBe(true);
+        for (let i = 1; i < zones.length; i++) expect(zones[i].lo, `${bank} ${zones[i].key}`).toBe(zones[i - 1].hi! + 1);
+      }
     }
   });
 
