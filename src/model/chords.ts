@@ -47,6 +47,7 @@ export function parseChord(text: string): { root: number; q: string; bass?: numb
 }
 /** Lit une grille entière : un accord par mesure, séparés par des espaces ou des barres ; « - » ou « % » reprend l'accord précédent. */
 export function parseProgression(text: string, start = 0, bar = BAR): ChordEv[] | null {
+  // Un accord par mot, qualité collée (« Lam », « Sol7 ») : « La m » ferait deux mots, ce qui prête à confusion (choix du propriétaire).
   const toks = text.split(/[\s|,;]+/).filter(Boolean), out: ChordEv[] = [];
   let prev: ChordEv | null = null;
   for (let i = 0; i < toks.length; i++) {

@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { hasServer, remote, toggleServer } from '../remote';
 import { helloSurfaces, saveSurf, surf, surfaceFor, SURFACES, type Surface } from '../surfaces';
 import { h } from './dom';
+import { qrSvg, remoteLink } from './qr';
 
 /** Fenêtre des connexions ; `back` reprend le focus à la fermeture. */
 export function showConnections(back?: HTMLElement | null) {
@@ -49,7 +50,10 @@ export function showConnections(back?: HTMLElement | null) {
         h('p', { class: 'tip' }, t(hasServer() ? 'cx.remoteHelpDesk' : 'cx.remoteHelpWeb')),
         hasServer()
           ? h('div', {}, sw('remotesrv', t('cx.remoteOn'), !!srv, () => { void toggleServer().then(render); }),
-            srv && h('p', { class: 'remoteinfo', role: 'status', data: { role: 'remoteinfo' } }, t('cx.remoteAt', srv.urls[0] ?? `http://…:${srv.port}/`), h('br', {}), t('cx.pin'), ' ', h('strong', { class: 'pincode' }, srv.pin), h('br', {}), t('cx.clients', remote.clients)))
+            srv && h('div', { class: 'remotebox' },
+              // Le QR code ouvre la télécommande avec le code déjà donné : viser l'écran avec l'appareil photo suffit.
+              srv.urls[0] && h('figure', { class: 'qrbox', data: { role: 'remoteqr', url: remoteLink(srv.urls[0], srv.pin) } }, qrSvg(remoteLink(srv.urls[0], srv.pin), 184, t('cx.qrAlt')), h('figcaption', {}, t('cx.qr'))),
+              h('p', { class: 'remoteinfo', role: 'status', data: { role: 'remoteinfo' } }, t('cx.remoteAt', srv.urls[0] ?? `http://…:${srv.port}/`), h('br', {}), t('cx.pin'), ' ', h('strong', { class: 'pincode' }, srv.pin), h('br', {}), t('cx.clients', remote.clients))))
           : h('button', { class: 'pill', data: { act: 'remotewin' }, onclick: () => { window.open('remote.html?bc=1', 'kh-remote', 'width=900,height=700'); } }, '⧉ ' + t('cx.remoteWin'))),
       h('form', { method: 'dialog', class: 'fxfoot' }, h('button', { class: 'pill accent' }, t('lib.close'))));
   };

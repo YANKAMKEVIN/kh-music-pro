@@ -97,16 +97,18 @@ export class Mix extends MixChains {
   }
 
   /**
-   * Chaîne d'effets du général (V22) : entre le volume du général et son filtre, avant égaliseur, largeur et limiteur. Créée au
-   * premier effet ajouté ; vidée, elle laisse passer le son tel quel. Ses effets ne sont pas automatisables (pas de piste où dessiner).
+   * Chaîne d'effets du général (V22) : tout au bout, après le volume, le filtre, l'égaliseur, la largeur et le limiteur de sécurité
+   * du général (0.35.1 : avant, elle passait avant eux, et le compresseur de sécurité du navigateur, qui ajoute de lui-même 1,1 dB,
+   * faisait dépasser de 1,1 dB le plafond d'un limiteur posé là). Créée au premier effet ajouté ; vidée, le son passe tel quel.
+   * Ses effets ne sont pas automatisables (pas de piste où dessiner).
    */
   private syncMasterChain(p: Project) {
     let n = this.tracks.get(MASTER_ID);
     if (!n) {
       if (!p.mstrip?.inserts.length) return;
       n = this.makeTrack(); this.tracks.set(MASTER_ID, n);
-      n.insOut.disconnect(); n.insOut.connect(this.mlp);
-      this.mIn.disconnect(); this.mIn.connect(n.insIn);
+      n.insOut.disconnect(); n.insOut.connect(this.final);
+      this.mChainIn.disconnect(); this.mChainIn.connect(n.insIn);
     }
     this.syncInserts(p.mstrip ?? ({ id: MASTER_ID, inserts: [] } as unknown as Track), n, p);
   }

@@ -45,6 +45,10 @@ describe('lecture des accords', () => {
     expect(parseProgression('C Xyz')).toBeNull();
     expect(parseProgression('   ')).toEqual([]);
   });
+  it('grille : un accord par mot, qualité collée ; « La m Fa » est refusé (deux mots), « Lam Fa » accepté (0.35.1)', () => {
+    expect(parseProgression('Lam Fa Do Sol')!.map(chordLabel)).toEqual(['Am', 'F', 'C', 'G']);
+    expect(parseProgression('La m Fa Do Sol')).toBeNull();
+  });
   it('notes d’un accord, basse en premier pour un renversement étranger', () => {
     expect(chordPcs({ root: 0, q: 'maj7' })).toEqual([0, 4, 7, 11]);
     expect(chordPcs({ root: 9, q: 'm', bass: 7 })).toEqual([7, 9, 0, 4]);

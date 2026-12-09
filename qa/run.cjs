@@ -6579,16 +6579,16 @@ test('PO04', 'Analyse', 'Basse jouée liée (la hauteur change sans nouvelle att
   await poSound(PO_BASS, 8.5, 'sine'); const s2 = poScore(PO_BASS, await poRun('bass-notes')); poLog('basse sons purs', s2);
   expect(s2.F >= 0.9, 'sons purs ' + JSON.stringify(s2));
 });
-test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d\'accord par mesure (Do, La m, Fa, Sol 7)', async () => {
+test('PO05', 'Analyse', 'Accords de 3 et 4 notes au timbre de piano (F ≥ 0,9) ; noms d\'accord par mesure, qualité collée (Do, Lam, Fa, Sol7)', async () => {
   const ref = poChords(); await poSound(ref, 9, 'piano', { stem: 'other' });
   const s = poScore(ref, await poRun('piano-notes')); poLog('accords piano', s);
   expect(s.F >= 0.9, JSON.stringify(s));
-  // une mesure = 2 s à 120 : Do, La m, Fa, Sol 7
+  // une mesure = 2 s à 120 : Do, Lam, Fa, Sol7
   const bars = [[48, 52, 55, 60], [45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 53]].flatMap((c, i) => c.map(m => [m, i * 2 + 0.05, 1.8]));
   await poSound(bars, 8.2, 'piano', { stem: 'other' }); await S(() => { window.kh.analysis.AN.result.bpm = 120; window.kh.analysis.AN.result.beatOffset = 0; });
   await menu('bAnalyze'); await poRun('piano-notes');
   const chips = await page.$$eval('[data-po="piano"] .po-chords li', l => l.map(x => x.getAttribute('aria-label')));
-  expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : La m | Mesure 3 : Fa | Mesure 4 : Sol 7', 'accords : ' + chips.join(' | '));
+  expect(chips.slice(0, 4).join(' | ') === 'Mesure 1 : Do | Mesure 2 : Lam | Mesure 3 : Fa | Mesure 4 : Sol7', 'accords : ' + chips.join(' | '));
   // V26 : la grille trouvée devient la piste d’accords du morceau.
   await page.click('[data-po="piano"] [data-act=po-tochords]');
   expect((await S(() => window.kh.S.project.chords.slice(0, 4).map(c => c.s + ':' + window.kh.v26.chordLabel(c)))).join(' ') === '0:C 16:Am 32:F 48:G7', 'vers la piste d’accords');
@@ -8283,6 +8283,19 @@ test('SEP23', 'Analyse', 'Demucs : premier lancement, le modèle se télécharge
   expect(dm.drums.gain >= dsp.drums.gain + 5 && dm.bass.gain >= dsp.bass.gain + 10, 'Demucs doit nettement battre le mode rapide sur la batterie et la basse');
   await page.keyboard.press('Escape');
 });
+test('SEP36', 'Analyse', 'Version bureau : la fenêtre dit que le modèle Demucs est déjà dans l\'appareil, sans parler de téléchargement ; dans le navigateur, elle annonce toujours le téléchargement unique (0.35.1)', async () => {
+  await page.evaluate(() => { window.khDemucs = { open: async () => ({ ok: true, ep: 'native' }), separate: async () => ({}), take: async () => null, cancel: () => {} }; });
+  try {
+    await stOpen();
+    const d = await page.textContent('#stModel');
+    expect(d.includes('gardé dans l\'appareil') && !d.includes('télécharge'), 'version bureau : ' + d);
+    await page.keyboard.press('Escape');
+  } finally { await page.evaluate(() => { delete window.khDemucs; }); }
+  await stOpen();
+  const w = await page.textContent('#stModel');
+  expect(w.includes('177 Mo') || w.includes('gardé dans l\'appareil'), 'navigateur : ' + w);
+  await page.keyboard.press('Escape');
+});
 test('SEP34', 'Analyse', 'Version bureau : Demucs passe par le moteur natif quand il est là (avancement et mention « moteur natif »), les six pistes arrivent ; Annuler l\'arrête net', async () => {
   await stOpen(); await stLoad({ dur: 4, mode: 'best' });
   // moteur natif simulé : rend le mélange réparti en six pistes, avec un avancement, après un court calcul
@@ -8867,6 +8880,22 @@ test('DY08', 'Mixage de pro', 'Porte et limiteur à l\'écoute : leurs processeu
   const st = await page.evaluate(() => window.qa.stats(window.kh.S.project));
   expect(ok, 'processeurs non chargés à l\'écoute');
   expect(st.bad === 0 && st.peak > 0.05, 'rendu : ' + JSON.stringify(st));
+});
+
+test('DY09', 'Mixage de pro', 'Limiteur sur le général : le plafond réglé (−12, −6, −0,3 dB) est exactement celui du fichier exporté, au bout d\'une chaîne (compresseur, limiteur, utilitaire), même avec deux pistes fortes (0.35.1)', async () => {
+  await v21();
+  const r = await S(async () => {
+    const v = window.v21, k = window.kh; v.tone('dy9', [[110, 0.9], [2300, 0.4]], 2);
+    const pk = b => { let m = 0; for (const ch of [0, 1]) for (const x of b.getChannelData(ch)) m = Math.max(m, Math.abs(x)); return 20 * Math.log10(m); };
+    const out = {};
+    for (const ceil of [-12, -6, -0.3]) {
+      const p = v.proj([{ buf: 'dy9' }, { buf: 'dy9', pan: 0.6 }]), m = k.master.masterStrip(p), l = k.newInsert('limiter');
+      Object.assign(l.p, { ceil, drive: 6 }); m.inserts = [k.newInsert('glue'), l, k.newInsert('util')];
+      out[ceil] = pk(await v.render(p));
+    }
+    return out;
+  });
+  for (const c of [-12, -6, -0.3]) expect(r[c] <= c + 0.01 && r[c] >= c - 0.5, `plafond ${c} dB : crête ${r[c].toFixed(2)} dB`);
 });
 
 test('GP01', 'Groupes', 'Ctrl+G groupe la piste sélectionnée : tête de groupe, piste décalée dessous, son identique ; Ctrl+Z dégroupe', async () => {
@@ -10139,6 +10168,14 @@ test('AC02', 'Accompagnement (V26)', 'Saisie en solfège, altérations, renverse
   expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).length === 6, '« % » sans accord avant refusé');
   await page.keyboard.press('Escape');
 });
+test('AC02b', 'Accompagnement (V26)', 'Grille : un accord par mot, qualité collée comme l\'appli l\'affiche (« Lam Fa Do Sol7 ») ; « La m » en deux mots est refusé avec la grille gardée (0.35.1)', async () => {
+  await bandOpen();
+  await page.fill('[data-role=band-prog]', 'Lam Fa Do Sol7'); await page.keyboard.press('Enter');
+  expect((await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G7', 'Lam Fa Do Sol7 : ' + await chordsOf());
+  await page.fill('[data-role=band-prog]', 'La m Fa Do Sol'); await page.click('#band [data-act=band-write]');
+  expect(await page.$eval('[data-role=band-prog]', e => e.getAttribute('aria-invalid') === 'true') && (await chordsOf()).join(' ') === '0:Am 16:F 32:C 48:G7', 'refusé, grille gardée : ' + await chordsOf());
+  await page.keyboard.press('Escape');
+});
 test('AC03', 'Accompagnement (V26)', 'Reconnaître la grille dans mes pistes (piste d’accords de la démo) ; rien à reconnaître dans un projet vide', async () => {
   await bandOpen(); await page.click('#band [data-act=band-detect]');
   const l = await chordsOf();
@@ -11040,6 +11077,67 @@ test('RC02', 'Télécommande (V29)', 'Sur téléphone : boutons au doigt, trois 
   } finally { await ctx2.close(); }
 });
 
+test('RC03', 'Télécommande (V29)', 'QR code de la télécommande (version bureau) : visible en entier, se lit vraiment (adresse + code), trois langues, disparaît à l’arrêt, tient sur petit écran', async () => {
+  const jsQR = require('jsqr');
+  // Faux pont de la version bureau : le vrai serveur réseau est couvert par tests/unit/remote-server.test.ts.
+  const BRIDGE = () => {
+    let cl = () => { };
+    window.khRemote = {
+      start: async () => ({ port: 8765, pin: '4821', urls: ['http://192.168.1.23:8765/', 'http://10.0.0.5:8765/'] }),
+      stop: async () => true, state: () => { }, onCmd: () => { }, onClients: fn => { cl = fn; },
+    };
+    window.__clients = n => cl(n);
+  };
+  const read = pg => pg.$eval('[data-role=remoteqr] svg', async svg => {
+    const r = svg.getBoundingClientRect(), img = new Image(), w = Math.round(r.width), hh = Math.round(r.height);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    await img.decode();
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, hh);
+    return { w, h: hh, data: Array.from(g.getImageData(0, 0, w, hh).data) };
+  });
+  for (const [vw, vh, mobile] of [[1500, 900, false], [390, 844, true]]) {
+    const c2 = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: mobile, isMobile: mobile, locale: 'fr-FR' });
+    try {
+      const pg = await c2.newPage(); await pg.addInitScript(PAGE_HELPERS); await pg.addInitScript(BRIDGE);
+      await pg.goto(BASE); await pg.waitForSelector('.clip'); await settle(pg); await closeWelcome(pg);
+      await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open]');
+      expect(!(await pg.$('[data-role=remoteqr]')), 'pas de QR code tant que la télécommande est éteinte');
+      expect(/QR code/.test(await pg.innerText('#conn')), 'l’aide parle du QR code');
+      await pg.click('#conn [data-act=remotesrv]'); await pg.waitForSelector('[data-role=remoteqr] svg');
+      expect(await pg.getAttribute('[data-act=remotesrv]', 'aria-checked') === 'true', 'interrupteur allumé');
+      const url = await pg.getAttribute('[data-role=remoteqr]', 'data-url');
+      expect(url === 'http://192.168.1.23:8765/remote.html?pin=4821', 'adresse du QR code : ' + url);
+      // Visible en entier dans la fenêtre une fois amené à l'écran, assez grand pour être visé de loin, carré.
+      await pg.$eval('[data-role=remoteqr]', e => e.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(450);
+      const box = await pg.$eval('[data-role=remoteqr] svg', s => { const r = s.getBoundingClientRect(), d = document.getElementById('conn').getBoundingClientRect(); return { w: r.width, h: r.height, inDlg: r.left >= d.left - 0.5 && r.right <= d.right + 0.5 && r.top >= d.top - 0.5 && r.bottom <= d.bottom + 0.5, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('svg') === s }; });
+      expect(box.w >= 160 && Math.abs(box.w - box.h) < 1, 'taille du QR code : ' + JSON.stringify(box));
+      expect(box.inDlg && box.inView && box.top, 'QR code coupé ou caché : ' + JSON.stringify(box));
+      const cap = await pg.textContent('[data-role=remoteqr] figcaption'); expect(/appareil photo/.test(cap), 'légende : ' + cap);
+      expect(/télécommande/.test(await pg.getAttribute('[data-role=remoteqr] svg', 'aria-label')), 'nom pour les lecteurs d’écran');
+      // Le QR code se lit vraiment (lecteur indépendant), à la taille affichée.
+      const im = await read(pg), code = jsQR(Uint8ClampedArray.from(im.data), im.w, im.h);
+      expect(code && code.data === url, 'QR code illisible ou faux : ' + (code && code.data));
+      // L'adresse et le code restent affichés en clair (si l'appareil photo ne lit pas le QR code).
+      const info = await pg.innerText('[data-role=remoteinfo]'); expect(info.includes('192.168.1.23:8765') && info.includes('4821'), 'adresse et code en clair : ' + info);
+      await pg.evaluate(() => window.__clients(1)); await pg.waitForFunction(() => /reliés : 1/.test(document.querySelector('[data-role=remoteinfo]').textContent));
+      expect(!!(await pg.$('[data-role=remoteqr] svg')), 'QR code toujours là après un appareil relié');
+      if (!mobile) {
+        for (const [l, cap2] of [['en', /camera/], ['es', /cámara/]]) {
+          await pg.evaluate(() => document.getElementById('conn')?.close()); await pg.waitForSelector('#conn', { state: 'detached' });
+          await pg.evaluate(l => window.kh.setLang(l), l);
+          await pg.evaluate(() => window.kh.v29.showConnections()); await pg.waitForSelector('#conn[open] [data-role=remoteqr] figcaption', { state: 'attached' });
+          const tx = await pg.innerText('#conn'); expect(cap2.test(await pg.textContent('[data-role=remoteqr] figcaption')) && !/\bcx\.[a-zA-Z]/.test(tx), `QR code (${l}) : ` + tx.match(/\bcx\.\S+/));
+        }
+        await pg.evaluate(() => window.kh.setLang('fr'));
+      } else {
+        const over = await pg.$eval('#conn', d => d.scrollWidth > d.clientWidth + 1); expect(!over, 'la fenêtre déborde en largeur sur téléphone');
+      }
+      await pg.click('#conn [data-act=remotesrv]'); await pg.waitForFunction(() => !document.querySelector('[data-role=remoteqr]'));
+      expect(!(await pg.$('[data-role=remoteinfo]')), 'adresse retirée à l’arrêt');
+    } finally { await c2.close(); }
+  }
+});
+
 /** Petite vidéo fabriquée dans la page (2,5 s, image qui change, son à 440 Hz), écrite sur le disque pour le sélecteur de fichier. */
 async function makeVideo(file) {
   const b64 = await page.evaluate(async () => {
@@ -11180,6 +11278,34 @@ test('UP02', 'Mises à jour (V30)', 'Mac non signé : « Télécharger » ouvre 
   } finally { await c2.close(); }
   expect(!(await page.$('#bUpd')), 'version web : pas de menu « Mises à jour »');
   expect(await S(() => window.kh.v30.update.hasUpdater()) === false, 'version web : pas de pont');
+});
+
+test('UP03', 'Mises à jour (V30)', 'Mac non signé : la fenêtre explique l\'avertissement « endommagé » et donne la ligne Terminal ; « Copier » la met dans le presse-papiers ; rien de tout ça en mise à jour automatique ; trois langues (0.35.1)', async () => {
+  const { c2, pg } = await updPage('link', { permissions: ['clipboard-read', 'clipboard-write'] });
+  try {
+    await pg.evaluate(() => window.updEmit({ t: 'available', version: '0.35.1', mode: 'link' }));
+    await pg.waitForSelector('#updbar [data-act=updmore]'); await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
+    const box = await pg.textContent('#upd [data-role=updunblock]');
+    expect(box.includes('endommagée') && box.includes('xattr -dr com.apple.quarantine "KH Music Pro.app"') && box.includes('cd /Applications'), 'ligne affichée : ' + box);
+    // Fin de l'apparition de la fenêtre (léger zoom) : sur une machine lente, 400 ms ne suffisaient pas (43,36 px mesurés en cours de zoom).
+    await pg.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'), null, { timeout: 5000 });
+    const b = await pg.$eval('#upd [data-act=updcopy]', e => { const r = e.getBoundingClientRect(); return { h: r.height, inView: r.top >= 0 && r.bottom <= innerHeight }; });
+    expect(b.h >= 43.5 && b.inView, 'bouton Copier visible et assez grand ' + JSON.stringify(b));
+    await pg.click('#upd [data-act=updcopy]');
+    await pg.waitForFunction(() => /Ligne copiée/.test(document.querySelector('#upd [data-role=updcopied]').textContent));
+    expect((await pg.evaluate(() => navigator.clipboard.readText())).startsWith('cd /Applications && xattr'), 'presse-papiers');
+    for (const [l, w] of [['en', 'is damaged'], ['es', 'está dañada']]) {
+      await pg.keyboard.press('Escape'); await pg.evaluate(l => window.kh.setLang(l), l);
+      await pg.click('#updbar [data-act=updmore]'); await pg.waitForSelector('#upd[open]');
+      expect((await pg.textContent('#upd [data-role=updunblock]')).includes(w), 'langue ' + l);
+    }
+  } finally { await c2.close(); }
+  const { c2: c3, pg: p3 } = await updPage('auto');
+  try {
+    await p3.evaluate(() => window.updEmit({ t: 'available', version: '0.35.1' }));
+    await p3.waitForSelector('#updbar [data-act=updmore]'); await p3.click('#updbar [data-act=updmore]'); await p3.waitForSelector('#upd[open]');
+    expect(!(await p3.$('#upd [data-role=updunblock]')), 'pas de ligne Terminal quand la mise à jour s\'installe seule');
+  } finally { await c3.close(); }
 });
 
 /** Six pistes d'instrument (deux lourdes : réverbs), rendus faits avec une graine fixe. */

@@ -253,7 +253,8 @@ function options(): HTMLElement {
   const m = getMode();
   const radio = (v: Mode, txt: string, tip: string) => h('label', { class: 'st-mode' },
     h('input', { type: 'radio', name: 'stMode', value: v, checked: m === v, onchange: () => { setMode(v); } }), h('span', {}, h('b', {}, txt), ' — ', tip));
-  const info = h('p', { class: 'tip', id: 'stModel' }, t('st.modelInfo'));
+  // Version bureau : le modèle est livré avec l'appli (0.35.1 : le message parlait à tort d'un téléchargement).
+  const info = h('p', { class: 'tip', id: 'stModel' }, t(nativeApi() ? 'st.modelHere' : 'st.modelInfo'));
   modelCached(MODEL_BASE()).then(c => { if (c) info.textContent = t('st.modelHere'); }).catch(() => { /* sans cache */ });
   return h('div', { class: 'st-opts' },
     h('fieldset', { style: 'border:0;padding:0;margin:4px 0;display:grid;gap:6px' },

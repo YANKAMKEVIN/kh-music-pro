@@ -126,7 +126,7 @@ export function buildProFx(c: BaseAudioContext, type: string, input: GainNode, o
 /** Porte et limiteur : le processeur calcule le gain à partir du son (avant l'anticipation pour le limiteur) et le pose sur `vca`. */
 function dyn(c: BaseAudioContext, type: 'gate' | 'limiter', input: GainNode, out: GainNode, env: ProEnv): ProNode {
   const vca = c.createGain(), limit = type === 'limiter', L = lookaheadSamples(c.sampleRate), pre = c.createGain();
-  let node: AudioWorkletNode | undefined, low = 1;
+  let node: AudioWorkletNode | undefined, low = 1, primed = false;
   input.connect(pre);
   if (limit) { const d = c.createDelay(0.05); d.delayTime.value = L / c.sampleRate; pre.connect(d).connect(vca); } else pre.connect(vca);
   vca.connect(out);
@@ -139,9 +139,12 @@ function dyn(c: BaseAudioContext, type: 'gate' | 'limiter', input: GainNode, out
     if (!node) { if (env.ready()) attach(); else env.need(); }
     set(pre.gain, limit ? Math.pow(10, i.p.drive / 20) : 1);
     if (!node) return;
-    const prm = (k: string) => node!.parameters.get(k)!;
-    if (limit) { set(prm('ceil'), i.p.ceil); set(prm('rel'), i.p.rel); }
-    else { set(prm('thr'), i.p.thr); set(prm('floor'), i.p.floor); set(prm('att'), i.p.att); set(prm('hold'), i.p.hold); set(prm('rel'), i.p.rel); }
+    // Premier réglage après la création du processeur : valeurs posées tout de suite. Avec le glissement habituel, le plafond
+    // partait de sa valeur par défaut (−0,3 dB) et laissait passer des crêtes au début de la lecture ou de l'export (0.35.1).
+    const now = !primed; primed = true;
+    const prm = (k: string) => node!.parameters.get(k)!, put = (k: string, v: number) => { if (now) prm(k).setValueAtTime(v, 0); else set(prm(k), v); };
+    if (limit) { put('ceil', i.p.ceil); put('rel', i.p.rel); }
+    else { put('thr', i.p.thr); put('floor', i.p.floor); put('att', i.p.att); put('hold', i.p.hold); put('rel', i.p.rel); }
   } };
 }
 

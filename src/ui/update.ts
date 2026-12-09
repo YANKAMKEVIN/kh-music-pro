@@ -75,6 +75,24 @@ function renderBar() {
 }
 
 /** Fenêtre « Mises à jour » (menu Réglages de la version bureau). */
+/** Ligne Terminal qui retire la « quarantaine » posée par macOS sur une application téléchargée par le navigateur. */
+export const UNBLOCK_CMD = 'cd /Applications && xattr -dr com.apple.quarantine "KH Music Pro.app" && open "KH Music Pro.app"';
+/**
+ * Mac sans signature Apple (0.35.1) : une application téléchargée par le navigateur est annoncée « endommagée ». La fenêtre donne
+ * la ligne à coller dans Terminal, avec un bouton Copier (essai du propriétaire, 09/12/2026).
+ */
+function unblockBox(): HTMLElement {
+  const done = h('p', { class: 'tip', role: 'status', data: { role: 'updcopied' } });
+  return h('div', { class: 'upd-unblock', data: { role: 'updunblock' } },
+    h('p', { class: 'tip' }, t('upd.unblock')),
+    h('div', { class: 'mirow' },
+      h('code', { style: 'user-select:all;font-size:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;flex:1' }, UNBLOCK_CMD),
+      h('button', { class: 'pill', style: 'min-height:44px;min-width:44px', data: { act: 'updcopy' }, onclick: () => {
+        void navigator.clipboard?.writeText(UNBLOCK_CMD).then(() => { done.textContent = t('upd.copied'); }, () => { done.textContent = UNBLOCK_CMD; });
+      } }, t('upd.copy'))),
+    done);
+}
+
 export function showUpdates(back?: HTMLElement | null) {
   if (document.getElementById('upd')) return;
   const dlg = h('dialog', { id: 'upd', 'aria-labelledby': 'upd-title' });
@@ -84,6 +102,7 @@ export function showUpdates(back?: HTMLElement | null) {
       h('h2', { id: 'upd-title' }, t('upd.title')),
       h('p', {}, t('upd.current', upd.version || '—')),
       h('p', { class: 'tip' }, upd.mode === 'link' ? t('upd.linkHelp') : upd.mode === 'off' ? t('upd.offHelp') : t('upd.autoHelp')),
+      upd.mode === 'link' ? unblockBox() : '',
       h('div', { class: 'mirow' },
         h('button', { class: 'pill switch' + (upd.auto ? ' on' : ''), role: 'switch', 'aria-checked': String(upd.auto), data: { act: 'updauto' }, onclick: () => { setAutoCheck(!upd.auto); render(); } }, t('upd.auto')),
         h('button', { class: 'pill', data: { act: 'updcheck' }, disabled: upd.mode === 'off' || m?.t === 'checking' || m?.t === 'progress', onclick: () => { void checkNow(); } }, '⟳ ' + t('upd.check'))),

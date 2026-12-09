@@ -44,7 +44,14 @@ const os = require('os');
     await check('barre', 'Toutes les commandes sont dans la barre, en français', async () => {
       // La barre passe en français un instant après le changement de langue (système anglais sur le Mac de GitHub).
       let labels = [];
-      for (let i = 0; i < 30; i++) { labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => i.label)); if (labels.includes('Fichier')) break; await win.waitForTimeout(100); }
+      // Mac de GitHub au premier lancement : le changement peut prendre plusieurs secondes (vu le 09/12 : 3 s ne suffisaient
+      // pas) ; on attend jusqu'à 20 s et on redemande le français toutes les 5 s, sans jamais accepter une barre en anglais.
+      for (let i = 0; i < 200; i++) {
+        labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map(i => i.label));
+        if (labels.includes('Fichier')) break;
+        if (i % 50 === 49) await win.evaluate(() => window.kh.setLang('fr'));
+        await win.waitForTimeout(100);
+      }
       const want = (process.platform === 'darwin' ? ['KH Music Pro'] : []).concat(['Fichier', 'Édition', 'Piste', 'Transport', 'Présentation', 'Outils', 'Fenêtre', 'Aide']);
       expect(labels.join() === want.join(), 'menus : ' + labels);
       const ids = await S(() => window.kh.v33.model.COMMANDS.filter(c => !['app.updates', 'file.saveAs', 'file.recentClear'].includes(c)));

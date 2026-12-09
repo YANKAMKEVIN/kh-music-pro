@@ -1041,6 +1041,10 @@ details.tmenu.kept[open] > .menu-list { animation: none; }
 #conn { width: min(640px, 94vw); max-height: calc(100dvh - 32px); overflow: auto; }
 #conn section { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 10px; }
 #conn .remoteinfo { font-size: 15px; line-height: 1.7; user-select: text; }
+#conn .remotebox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 8px; }
+#conn .qrbox { margin: 0; display: grid; justify-items: center; gap: 6px; }
+#conn .qrbox svg { display: block; border-radius: 10px; box-shadow: 0 0 0 1px var(--line), 0 0 22px rgba(34, 211, 238, .25); }
+#conn .qrbox figcaption { font-size: 13px; color: var(--dim); max-width: 200px; text-align: center; }
 #conn .pincode { font: 800 26px ui-monospace, monospace; letter-spacing: .2em; color: var(--a1); text-shadow: 0 0 12px rgba(34, 211, 238, .5); }
 #midiin input[type=number], #conn input[type=number] { width: 7ch; height: 36px; }
 @media (pointer: coarse) { #midiin input[type=number], #conn input[type=number], #midiin select, #conn select, #video input { min-height: 44px; } }
