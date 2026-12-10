@@ -471,7 +471,7 @@ test('I02', 'Instruments', 'Choisir un son dans la liste change le moteur et l\'
   expect(!(await page.textContent('.synth')).includes('Étouffé'), 'les réglages détaillés devraient être repliés');
   await page.click('[data-act=synthopen]');
   expect((await page.textContent('.synth')).includes('Étouffé'), 'réglage propre au son absent');
-  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 19, 0, 'catégories');
+  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 21, 0, 'catégories');
 });
 test('I03', 'Piano roll', 'Ajouter une note d\'un clic', async () => {
   await page.click(await clipSel(1, 0)); const n0 = (await proj()).tracks[1].clips[0].notes.length;
@@ -1778,11 +1778,13 @@ const ORCH_ONE_LAYER = ['oharp', 'oglock', 'oxylo', 'omarimba', 'obells', 'opicc
 const ORCH_PRESETS = ORCH.map(o => o[0]);
 const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_strings', 'r_cello', 'r_brass', 'r_sax', 'r_flute', 'r_choir', 'r_honky', 'r_epiano', 'r_clavinet', 'r_drawbar', 'r_church', 'r_steel', 'r_overdrive', 'r_slap', 'r_violin', 'r_contrabass', 'r_trumpet', 'r_trombone', 'r_marimba', 'r_vibes', 'r_steelpan', 'r_air', 'r_cinema', 'r_synthchoir', 'r_wurli', 'r_fashionbass', 'r_salamander', 'r_fsbsguitar',
   // V36 : orchestre enregistré (VSCO 2 CE)
-  ...ORCH_PRESETS];
+  ...ORCH_PRESETS,
+  // V38 : instruments africains et saxophone ténor (VCSL)
+  'r_abalafon', 'r_akalimba', 'r_ambira', 'r_osaxtenor'];
 /** Piste instrument seule jouant un vrai instrument, sans réverb. */
 const realProj = (id, notes, len = 16) => page.evaluate(([id, notes, len]) => { const k = window.kh; return window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = len; c.patLen = len; c.notes = notes; }); }, [id, notes, len]);
 
-test('RI01', 'Vrais instruments', 'Les 60 instruments enregistrés se chargent et produisent un signal propre (27 d’orchestre depuis la 0.36.0)', async () => {
+test('RI01', 'Vrais instruments', 'Les 64 instruments enregistrés se chargent et produisent un signal propre (27 d’orchestre depuis la 0.36.0, balafon, kalimba, mbira et saxophone ténor depuis la 0.38.0)', async () => {
   const r = await S(async () => { const k = window.kh, out = {}; for (const id of Object.keys(k.PRESETS).filter(x => k.PRESETS[x].p.engine === 'multi')) { const p = window.qa.only(1, (p, t) => { t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [48, 60, 64, 67].map((n, i) => ({ p: n, s: i * 4, l: 4, v: 0.8 })); }); out[id] = await window.qa.stats(p); } return out; });
   expect(Object.keys(r).join() === REAL.join(), `instruments : ${Object.keys(r)}`);
   for (const [id, s] of Object.entries(r)) { expect(s.bad === 0, `${id} : valeurs invalides`); expect(s.rms > 0.01, `${id} : inaudible (rms ${s.rms.toFixed(5)})`); expect(s.peak <= 0.97, `${id} : saturation (${s.peak})`); }
@@ -1804,7 +1806,7 @@ test('RI03', 'Vrais instruments', 'Les notes partent à l\'heure (pas de retard 
 test('RI04', 'Vrais instruments', 'Choisir un vrai instrument dans la liste, le jouer au clavier, le retrouver après rechargement', async () => {
   await page.click(await headSel(3)); await page.selectOption('[data-role=preset]', 'r_piano'); await sleep(500);
   const sp = (await proj()).tracks[3].synth; expect(sp.engine === 'multi' && sp.bank === 'piano', 'instrument non appliqué');
-  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 19, 0, 'catégories'); expect((await page.textContent('.synth')).includes('enregistré'), 'mention absente');
+  near(await page.$$eval('[data-role=preset] optgroup', e => e.length), 21, 0, 'catégories'); expect((await page.textContent('.synth')).includes('enregistré'), 'mention absente');
   await page.keyboard.down('a'); const on = await S(() => window.qa.level(300)); await page.keyboard.up('a'); expect(on > 0.1, `piano inaudible au clavier (${on})`);
   await sleep(700); await page.reload(); await page.waitForSelector('.clip');
   const r = await S(async () => { const k = window.kh, p = JSON.parse(JSON.stringify(k.S.project)); p.tracks = [p.tracks[3]]; return { bank: p.tracks[0].synth.bank, st: await window.qa.stats(p) }; });
@@ -2394,8 +2396,8 @@ test('BN01', 'Banque généraliste', 'Les 18 nouveaux sons sont classés par fam
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang);
     const groups = await page.$$eval('[data-role=preset] optgroup', gs => gs.map(g => ({ label: g.label, ids: [...g.children].map(o => o.value), names: [...g.children].map(o => o.textContent) })));
-    expect(groups.length === 19 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
-    const all = groups.flatMap(g => g.ids); expect(all.length === 107 && new Set(all).size === 107, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36, 107 avec ses onze ajouts
+    expect(groups.length === 21 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
+    const all = groups.flatMap(g => g.ids); expect(all.length === 120 && new Set(all).size === 120, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36, 107 avec ses onze ajouts, 120 avec la V38
     for (const id of NEW_BANK_PRESETS) {
       const g = groups.find(g => g.ids.includes(id));
       expect(g && g.names[g.ids.indexOf(id)] && !g.names[g.ids.indexOf(id)].startsWith('ins.'), `${id} non traduit en ${lang}`);
@@ -2657,11 +2659,11 @@ test('GE06', 'Gestes réels', 'Au clavier seul : un curseur du mixeur garde le f
   const still = await page.evaluate(m => document.activeElement === document.querySelector(m), m); await page.keyboard.press('Enter'); await sleep(100);
   expect(still && !(await proj()).tracks[0].mute, `bouton : focus gardé ${still}, piste rétablie au second appui`);
 });
-test('SB01', 'Navigateur de sons', 'Les 107 sons, les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
+test('SB01', 'Navigateur de sons', 'Les 120 sons (9 bruitages et 4 instruments de la V38 compris), les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang); await soundsOpen();
-    near(await page.$$eval('#sounds [data-sound]', es => es.length), 107, 0, 'sons');
-    near(await page.$$eval('[data-role=sound-family] option', es => es.length), 20, 0, 'familles');
+    near(await page.$$eval('#sounds [data-sound]', es => es.length), 120, 0, 'sons');
+    near(await page.$$eval('[data-role=sound-family] option', es => es.length), 22, 0, 'familles');
     expect(await page.$eval('[data-role=sound-search]', e => document.activeElement === e), 'recherche non focalisée');
     const bad = await page.$$eval('#sounds button, #sounds input, #sounds select', es => es.filter(e => !(e.getAttribute('aria-label') || e.textContent.trim())).length); near(bad, 0, 0, 'commandes sans nom');
     expect(!/sounds\.|cat\.|ins\./.test(await page.innerText('#sounds')), `texte manquant en ${lang}`);
@@ -2737,7 +2739,7 @@ test('SB08', 'Navigateur de sons', 'Des favoris invalides sont ignorés et le sa
   near(await page.$$eval('#sounds [data-sound]', es => es.length), 1, 0, 'favoris valides'); expect(await page.$(soundRow('r_air')), 'favori valide absent');
   await page.click('[data-act=sound-favorites]'); await page.fill('[data-role=sound-search]', 'sampler');
   await page.click(soundRow('sampler') + ' [data-act=sound-preview]'); expect((await page.textContent('.sound-status')).includes('Chargez'), 'sampler vide non expliqué'); await closeSounds();
-  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 107, 0, 'favoris corrompus'); await closeSounds();
+  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 120, 0, 'favoris corrompus'); await closeSounds();
 });
 test('SB09', 'Navigateur de sons', 'Une préécoute indisponible signale l’échec puis fonctionne après réessai', async () => {
   await reset(); await sleep(750); await page.reload(); await page.waitForSelector('.clip'); await reset();
@@ -2804,7 +2806,7 @@ test('NU07', 'Nuances', 'Une touche jouée doucement au clavier MIDI sonne plus 
   const soft = await hit(25), loud = await hit(127);
   expect(soft.l > 0 && loud.l > soft.l && soft.b < loud.b, `doux ${JSON.stringify(soft)}, fort ${JSON.stringify(loud)}`);
 });
-test('LP01', 'Raccords de boucle', 'Les 290 boucles de maintien (53 de l’orchestre V36) : ni clic ni saut de niveau au raccord, mesurés note par note', async () => {
+test('LP01', 'Raccords de boucle', 'Les 292 boucles de maintien (53 de l’orchestre V36, 2 du saxophone ténor V38) : ni clic ni saut de niveau au raccord, mesurés note par note', async () => {
   const r = await S(async () => {
     const k = window.kh.banks, res = [];
     for (const id of k.SUSTAIN_BANKS) { await k.loadBank(id);
@@ -2820,7 +2822,7 @@ test('LP01', 'Raccords de boucle', 'Les 290 boucles de maintien (53 de l’orche
       } }
     return res;
   });
-  near(r.length, 290, 0, 'nombre de boucles');
+  near(r.length, 292, 0, 'nombre de boucles');
   const bad = r.filter(x => x.jump > 1.5 || x.click > 1.5); expect(!bad.length, 'raccords défaillants : ' + JSON.stringify(bad.slice(0, 5)));
 });
 test('LP02', 'Raccords de boucle', 'Une note tenue dix secondes ne varie pas plus que l’enregistrement d’origine, sans pulsation à chaque tour', async () => {
@@ -10251,7 +10253,7 @@ test('SX01', 'Navigateur de sons', 'Tags de caractère : filtrer par plusieurs t
   const near12 = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound)); expect(near12.length === 12 && !near12.includes('ph_marimba'), 'sons semblables : ' + near12);
   expect(await page.$eval('#sounds .sound-tags', e => e.hidden), 'les tags se masquent en mode « semblables »');
   expect((await page.textContent('#sounds [data-sound] small')).includes('ressemblance'), 'ressemblance affichée');
-  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 107, 'retour à tous les sons');
+  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 120, 'retour à tous les sons');
   await page.click(soundRow('org_jazz') + ' [data-act=sound-use]'); expect(await S(() => window.kh.S.project.tracks[1].synth.preset === 'org_jazz'), 'choisir un son de la V25');
 });
 test('V25L', 'Synthés (V25)', 'Trois langues et accès au doigt : réglages des synthés, boucles et tags', async () => {
@@ -12360,6 +12362,212 @@ test('MN08', 'Barre de menus (V33)', 'Raccourci joué une seule fois : ⌘Z gér
 test('MN09', 'Barre de menus (V33)', 'Dans le navigateur (sans version bureau) : rien n’est envoyé, la page garde ses boutons ; la description reste complète pour la version bureau', async () => {
   const r = await S(() => { window.kh.v33.push(); const s = window.kh.v33.spec(); return { bridge: 'khMenu' in window, menus: s.menus.length, top: !!document.getElementById('bSave') }; });
   expect(!r.bridge && r.menus >= 8 && r.top, JSON.stringify(r));
+});
+
+// ============ V38 : musique de jeu — boucle parfaite, OGG, un fichier par section, bruitages, instruments africains ============
+/** Fichiers d'une archive ZIP (nom, contenu en base64), lus par Python comme le ferait un moteur de jeu. */
+const zipFiles = f => JSON.parse(require('child_process').execFileSync('python3', ['-c', 'import zipfile,json,sys,base64\nz=zipfile.ZipFile(sys.argv[1])\nprint(json.dumps({"bad":z.testzip(),"files":[[i.filename,base64.b64encode(z.read(i)).decode()] for i in z.infolist()]}))', f], { maxBuffer: 1 << 28 }).toString());
+/** Décode un fichier audio (base64) dans la page : longueur, crête, niveau RMS et volume perçu (LUFS). */
+const decodeIn = b64 => page.evaluate(async b64 => {
+  const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(u.buffer);
+  let pk = 0, e = 0; const d = b.getChannelData(0); for (const v of d) { pk = Math.max(pk, Math.abs(v)); e += v * v; }
+  return { len: b.length, rate: b.sampleRate, ch: b.numberOfChannels, pk, rms: Math.sqrt(e / d.length), lufs: window.kh.lufs(b) };
+}, b64);
+test('GM01', 'Musique de jeu (V38)', 'Boucle pour jeu vidéo : le fichier dure exactement la boucle, la fin du son (réverb, notes qui sonnent encore) est reportée sur son début, nom en « _loop »', async () => {
+  await S(() => { const p = window.kh.S.project; p.loopStart = 1; p.loopLen = 2; window.kh.commit(); });
+  await menu('bExpOpts'); await page.check('[data-range=loop]'); await page.check('[data-role=expgame]');
+  expect((await proj()).exp.game === true, 'réglage non gardé dans le projet');
+  expect(await page.isDisabled('[data-role=exptail]'), 'la case « queue de son » doit être inactive pour une boucle de jeu');
+  expect(/boucle pour jeu/.test(await page.textContent('#expSum')), 'résumé : ' + await page.textContent('#expSum'));
+  const { buf, name } = await expDownload(() => page.click('#bExpGo'), 'game.wav');
+  const w = wavInfos(buf)[0], want = await S(() => { const k = window.kh, p = k.S.project; return Math.round((k.timeOf(p, 48) - k.timeOf(p, 16)) * 44100); });
+  near(w.frames, want, 0, 'longueur exacte de la boucle (échantillons)'); expect(/_m2-3_loop\.wav$/.test(name), 'nom : ' + name);
+  // Repli vérifié échantillon par échantillon : boucle = extrait sans queue + ce qui sonne après sa fin, ramené au début.
+  const r = await S(async () => {
+    // Son pur à longue relâche (la réverb tire son impulsion au hasard : deux rendus ne seraient pas identiques à l'échantillon près).
+    const k = window.kh, p = k.demoProject(); p.target = 0; p.bpm = 120; p.tracks = [p.tracks[1]]; const tr = p.tracks[0]; eval(window.__PURE); tr.synth.r = 1.5; tr.rev = 0; tr.dly = 0; tr.inserts = [];
+    tr.clips = [{ id: 'c', name: 'c', start: 0, len: 64, offset: 0, patLen: 64, notes: [{ p: 57, s: 16, l: 8, v: 0.8 }, { p: 64, s: 40, l: 8, v: 0.8 }] }];
+    const L = (await k.renderOffline(p, false, { from: 16, to: 48, loop: true })).getChannelData(0), D = (await k.renderOffline(p, false, { from: 16, to: 48, tail: false })).getChannelData(0), F = (await k.renderOffline(p, false, { from: 16, to: 48 })).getChannelData(0);
+    const n = L.length; let fold = 0, plain = 0, tail = 0;
+    for (let i = 0; i < n; i++) { const t = n + i < F.length ? F[n + i] : 0; tail = Math.max(tail, Math.abs(t)); fold = Math.max(fold, Math.abs(L[i] - D[i] - t)); plain = Math.max(plain, Math.abs(L[i] - D[i])); }
+    // Raccord : le saut entre le dernier et le premier échantillon, comparé aux écarts habituels d'un échantillon au suivant près de la fin.
+    const dif = []; for (let i = n - 2000; i < n; i++) dif.push(Math.abs(L[i] - L[i - 1])); dif.sort((a, b) => a - b);
+    return { n, dn: D.length, fold, plain, tail, seam: Math.abs(L[0] - L[n - 1]) / (dif[Math.floor(dif.length * 0.99)] || 1e-9) };
+  });
+  near(r.n, r.dn, 0, 'même longueur que l’extrait sans queue');
+  expect(r.tail > 0.01, 'la dernière note doit sonner après la fin de la boucle : ' + r.tail);
+  expect(r.fold < 1e-5 && r.plain > r.tail * 0.5, `queue mal reportée sur le début : écart ${r.fold.toFixed(4)}, sans repli ${r.plain.toFixed(4)}`);
+  expect(r.seam < 3, 'clic au raccord de la boucle : ' + r.seam.toFixed(2));
+});
+test('GM02', 'Musique de jeu (V38)', 'Exporter en OGG (menu et options) : fichier Ogg Vorbis valide, relu à l’échantillon près à la durée du WAV, même volume, sans saturer', async () => {
+  await S(() => { const p = window.kh.S.project; Object.assign(p.exp, { range: 'bars', from: 1, to: 2, tail: false }); window.kh.commit(); });
+  const og = await expDownload(() => menu('bOgg'), 'x.ogg');
+  expect(og.buf.toString('latin1', 0, 4) === 'OggS' && og.buf.includes('vorbis'), 'en-tête Ogg Vorbis absent'); expect(/_m1-2\.ogg$/.test(og.name), 'nom : ' + og.name);
+  const wv = await expDownload(() => page.click('#bExport'), 'x.wav'); expect(/_m1-2\.wav$/.test(wv.name), 'le bouton Exporter reste en WAV : ' + wv.name);
+  const a = await decodeIn(og.buf.toString('base64')), b = await decodeIn(wv.buf.toString('base64'));
+  near(a.len, b.len, 0, 'longueur décodée (échantillons) : un OGG sans silence ajouté, qui boucle juste');
+  // L'OGG est ramené sous 0,89 de crête une fois relu (les décodeurs des jeux débordent sinon) : au plus 1,6 dB sous le WAV, jamais au-dessus.
+  const dB = 20 * Math.log10(a.rms / b.rms); expect(dB > -1.6 && dB < 0.3, 'volume OGG / WAV : ' + dB.toFixed(2) + ' dB'); expect(a.pk <= 0.9 && a.ch === 2, `crête ${a.pk.toFixed(3)}, canaux ${a.ch}`);
+  expect(og.buf.length < wv.buf.length / 4, `OGG pas plus léger : ${og.buf.length} contre ${wv.buf.length}`);
+  await menu('bExpOpts'); await page.selectOption('[data-role=expfmt]', 'ogg');
+  expect((await proj()).exp.fmt === 'ogg' && await page.isDisabled('[data-role=expbits]'), 'OGG : la profondeur en bits doit être inactive');
+  expect(/Ogg Vorbis/.test(await page.textContent('#expSum')), 'résumé : ' + await page.textContent('#expSum'));
+  const go = await expDownload(() => page.click('#bExpGo'), 'y.ogg'); expect(/\.ogg$/.test(go.name) && go.buf.toString('latin1', 0, 4) === 'OggS', 'Exporter depuis les options : ' + go.name);
+});
+test('GM03', 'Musique de jeu (V38)', 'Un fichier par section entre repères : une archive, chaque fichier nommé d’après son repère, de la durée de sa section, au volume visé ; en boucles de jeu ; sans repère, un message clair', async () => {
+  await S(() => { const k = window.kh, p = k.S.project; p.markers = [{ s: 32, name: 'Combat' }, { s: 0, name: 'Écran titre' }, { s: 48, name: 'Fin' }]; p.target = -16; p.exp.tail = true; k.commit(); });
+  const secs = await S(() => { const k = window.kh, p = k.S.project; return k.v38.markerSections(p).map(s => ({ ...s, d: k.timeOf(p, s.to) - k.timeOf(p, s.from) })); });
+  expect(secs.length === 3 && secs[0].name === 'Écran titre' && secs[0].to === 32, 'sections : ' + JSON.stringify(secs));
+  await menu('bExpOpts'); await page.check('[data-range=marks]');
+  expect(/3 sections entre repères/.test(await page.textContent('#expSum')), 'résumé : ' + await page.textContent('#expSum'));
+  let { buf, name } = await expDownload(() => page.click('#bExpGo'), 'sec.zip');
+  expect(name === 'Demo_sections.zip', 'nom de l’archive : ' + name);
+  let z = zipFiles(path.join(TMP, 'sec.zip')); expect(z.bad === null, 'archive corrompue');
+  expect(z.files.map(f => f[0]).join() === '01_Ecran_titre.wav,02_Combat.wav,03_Fin.wav', 'fichiers : ' + z.files.map(f => f[0]));
+  for (const [i, [fn, b64]] of z.files.entries()) {
+    const w = wavInfos(Buffer.from(b64, 'base64'))[0]; near(w.dur, secs[i].d + 2.5, 2 / 44100, fn + ' : durée (section + queue)');
+    const d = await decodeIn(b64); near(d.lufs, -16, 1, fn + ' : volume perçu (LUFS)'); expect(d.pk <= 0.97, fn + ' : saturation');
+  }
+  await menu('bExpOpts'); await page.check('[data-role=expgame]');
+  ({ buf, name } = await expDownload(() => page.click('#bExpGo'), 'secloop.zip'));
+  expect(name === 'Demo_loop_sections.zip', 'nom : ' + name); z = zipFiles(path.join(TMP, 'secloop.zip'));
+  for (const [i, [fn, b64]] of z.files.entries()) near(wavInfos(Buffer.from(b64, 'base64'))[0].frames, Math.round(secs[i].d * 44100), 0, fn + ' : boucle à la durée exacte');
+  await S(() => { window.kh.S.project.markers = []; window.kh.commit(); });
+  const got = page.waitForEvent('download', { timeout: 2500 }).catch(() => null);
+  await menu('bExpOpts'); await page.click('#bExpGo');
+  expect(/Pas de repère/.test(await page.textContent('#toast')), 'message : ' + await page.textContent('#toast')); expect(!(await got), 'aucun fichier sans repère');
+});
+test('GM04', 'Musique de jeu (V38)', 'Options d’export du jeu traduites (anglais, espagnol), réglables au clavier ; le niveau d’export se choisit dans la même fenêtre', async () => {
+  for (const [l, words] of [['en', ['Video game loop', 'Ogg Vorbis (video games)', 'between markers']], ['es', ['Bucle para videojuego', 'Ogg Vorbis (videojuegos)', 'entre marcadores']]]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await menu('bExpOpts');
+    const txt = await page.textContent('#expopts'); for (const w of words) expect(txt.includes(w), `${l} : « ${w} » absent`);
+    expect(!/Boucle pour jeu|chaque section/i.test(txt), l + ' : texte resté en français');
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(() => window.kh.setLang('fr')); await menu('bExpOpts');
+  await page.focus('[data-role=expgame]'); await page.keyboard.press('Space'); expect((await proj()).exp.game === true, 'case cochée au clavier');
+  await page.selectOption('[data-role=explevel]', '-14'); near((await proj()).target, -14, 0, 'niveau d’export');
+  // Échap sur une liste ouverte ne referme que la liste : on revient sur une case avant de fermer la fenêtre.
+  await page.focus('[data-role=expgame]'); await page.keyboard.press('Escape'); expect(!(await page.$eval('#expopts', d => d.open)), 'Échap referme la fenêtre');
+  await sleep(300); await page.keyboard.press('Control+z'); await sleep(150); near(await S(() => window.kh.S.project.target), 0, 0, 'annuler ramène le niveau');
+});
+
+// ---- Bruitages : source de bruit ----
+test('NZ01', 'Bruitages (V38)', 'Trois couleurs de bruit : blanc plat, rose −3 dB par octave, brun −6 dB par octave ; tirage fixe, crête maîtrisée', async () => {
+  const r = await S(() => {
+    const k = window.kh, n = 1 << 17, F = [172, 689, 2756], out = {};
+    for (const c of ['white', 'pink', 'brown']) {
+      const d = k.v38.noiseData(c, n, 7), N = 1024, pw = F.map(() => 0);
+      for (let o = 0; o + N <= n; o += N) F.forEach((f, j) => { let re = 0, im = 0; for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N), a = 2 * Math.PI * f * i / 44100; re += d[o + i] * w * Math.cos(a); im += d[o + i] * w * Math.sin(a); } pw[j] += re * re + im * im; });
+      let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v));
+      out[c] = { slope: [10 * Math.log10(pw[1] / pw[0]) / 2, 10 * Math.log10(pw[2] / pw[1]) / 2], pk };
+    }
+    const a = k.v38.noiseData('pink', 5000, 7), b = k.v38.noiseData('pink', 5000, 7), c = k.v38.noiseData('pink', 5000, 8);
+    out.same = a.every((v, i) => v === b[i]); out.other = c.some((v, i) => v !== a[i]); return out;
+  });
+  for (const [c, want, tol] of [['white', 0, 1.2], ['pink', -3, 1.2], ['brown', -6, 1.5]]) for (const s of r[c].slope) near(s, want, tol, `${c} : pente en dB par octave`);
+  for (const c of ['white', 'pink', 'brown']) near(r[c].pk, 0.9, 0.001, c + ' : crête');
+  expect(r.same && r.other, 'le même tirage doit redonner le même bruit, un autre tirage un autre bruit');
+});
+test('NZ02', 'Bruitages (V38)', 'Les 9 bruitages sonnent proprement et à l’identique d’un rendu à l’autre ; la bande suit la note jouée', async () => {
+  const r = await S(async () => {
+    const k = window.kh, ids = Object.keys(k.PRESETS).filter(x => k.PRESETS[x].cat === 'noise'), out = { ids, st: {} };
+    for (const id of ids) {
+      const mk = () => window.qa.only(1, (p, t) => { t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 64; c.patLen = 64; c.notes = [48, 60, 72].map((n, i) => ({ p: n, s: i * 20, l: 16, v: 0.9 })); });
+      const a = await k.renderOffline(mk(), false), b = await k.renderOffline(mk(), false); let diff = 0; const x = a.getChannelData(0), y = b.getChannelData(0); for (let i = 0; i < x.length; i++) diff = Math.max(diff, Math.abs(x[i] - y[i]));
+      out.st[id] = { ...(await window.qa.stats(mk())), diff };
+    }
+    return out;
+  });
+  expect(r.ids.join() === 'nz_breath,nz_wind,nz_whoosh,nz_rain,nz_surf,nz_fire,nz_step,nz_riser,nz_hit', 'bruitages : ' + r.ids);
+  for (const [id, s] of Object.entries(r.st)) { expect(s.bad === 0 && s.peak > 0.15 && s.peak <= 0.97, `${id} : ${JSON.stringify(s)}`); expect(s.diff < 1e-3, `${id} : deux rendus diffèrent à plus de −60 dB, seuil d’AD07 et XP06 (${s.diff})`); }
+  const one = n => [{ p: n, s: 0, l: 8, v: 0.9 }], src = tr => `sp.nzColor = 'white'; sp.nzTrack = ${tr}; sp.nzWidth = 0.05; sp.nzSweep = 0; sp.cutoff = 18000; sp.envAmt = 0; sp.a = 0.005; sp.s = 1;`;
+  const lo = await syn25('nz_wind', src(1), one(48), [[0.3, 1.5]]), hi = await syn25('nz_wind', src(1), one(84), [[0.3, 1.5]]);
+  expect(hi[0].zc > lo[0].zc * 3, `bande sur la note : ${lo[0].zc.toFixed(0)} → ${hi[0].zc.toFixed(0)} passages par zéro par seconde (3 octaves plus haut)`);
+  const lo0 = await syn25('nz_wind', src(0), one(48), [[0.3, 1.5]]), hi0 = await syn25('nz_wind', src(0), one(84), [[0.3, 1.5]]);
+  near(hi0[0].zc / lo0[0].zc, 1, 0.25, 'sans bande, la note ne change pas le bruit');
+});
+test('NZ03', 'Bruitages (V38)', 'Balayage à l’attaque : la bande part de haut (élan d’arme) ou de bas, puis glisse vers la note dans le temps réglé', async () => {
+  const one = [{ p: 60, s: 0, l: 16, v: 0.9 }], src = sw => `sp.nzColor = 'white'; sp.nzTrack = 1; sp.nzWidth = 0.05; sp.nzSweep = ${sw}; sp.nzSweepT = 1; sp.cutoff = 18000; sp.envAmt = 0; sp.a = 0.005; sp.s = 1;`;
+  const up = await syn25('nz_whoosh', src(36), one, [[0.03, 0.12], [1.4, 1.9]]);
+  expect(up[0].zc > up[1].zc * 3, `départ 3 octaves au-dessus : ${up[0].zc.toFixed(0)} puis ${up[1].zc.toFixed(0)}`);
+  const dn = await syn25('nz_whoosh', src(-24), one, [[0.03, 0.12], [1.4, 1.9]]);
+  expect(dn[0].zc < dn[1].zc / 2, `départ 2 octaves en dessous : ${dn[0].zc.toFixed(0)} puis ${dn[1].zc.toFixed(0)}`);
+});
+test('NZ04', 'Bruitages (V38)', 'Éditeur du bruit : couleur au doigt et au clavier, curseurs bande, largeur et balayage ; bruitages rangés et nommés dans les trois langues', async () => {
+  await editor25('nz_wind'); await page.waitForSelector('[data-role=nzcolor]');
+  await page.click('[data-role=nzcolor] [data-v=brown]'); expect(await S(() => window.kh.S.project.tracks[1].synth.nzColor) === 'brown', 'couleur au clic');
+  expect(await page.getAttribute('[data-role=nzcolor] [data-v=brown]', 'aria-pressed') === 'true', 'bouton enfoncé annoncé');
+  await page.focus('[data-role=nzcolor] [data-v=pink]'); await page.keyboard.press('Enter'); expect(await S(() => window.kh.S.project.tracks[1].synth.nzColor) === 'pink', 'couleur au clavier');
+  await setSlider('.engbox', 'Bande sur la note', 0.3); near(await S(() => window.kh.S.project.tracks[1].synth.nzTrack), 0.3, 0, 'bande');
+  await setSlider('.engbox', 'Balayage à l\'attaque', 12); near(await S(() => window.kh.S.project.tracks[1].synth.nzSweep), 12, 0, 'balayage');
+  await setSlider('.engbox', 'Niveau du bruit', 6); near(await S(() => window.kh.S.project.tracks[1].synth.nzGain), 6, 0, 'niveau du bruit');
+  const h = await page.$eval('[data-role=nzcolor] [data-v=white]', e => e.getBoundingClientRect().height); expect(h >= 24, 'bouton de couleur trop petit : ' + h);
+  for (const [l, cat] of [['fr', 'Bruitages'], ['en', 'Sound effects'], ['es', 'Efectos de sonido']]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await editor25('nz_wind');
+    const g = await page.$$eval('[data-role=preset] optgroup', (gs, cat) => { const x = gs.find(g => g.label === cat); return x ? [...x.querySelectorAll('option')].map(o => o.textContent) : null; }, cat);
+    expect(g && g.length === 9 && g.every(t => !t.startsWith('ins.')), `${l} : bruitages ${JSON.stringify(g)}`);
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+});
+
+// ---- Instruments africains et saxophone ténor (VCSL, domaine public) ----
+const AFRO = [['r_abalafon', 'abalafon', [61, 63, 65, 70, 72, 77, 84, 89]], ['r_akalimba', 'akalimba', [59, 63, 66, 68, 71, 73, 78, 81, 85]],
+  ['r_ambira', 'ambira', [48, 51, 56, 61, 64, 66, 71, 76, 80, 85]], ['r_osaxtenor', 'osaxtenor', [46, 52, 55, 60, 67, 72, 79, 84]]];
+test('AF01', 'Instruments africains (V38)', 'Balafon, kalimba, mbira et saxophone ténor sont dans le menu Son, rangés et nommés dans les trois langues ; crédits et licence', async () => {
+  for (const [l, fam, wind] of [['fr', 'Instruments africains enregistrés', 'Bois enregistrés'], ['en', 'Sampled African instruments', null], ['es', 'Instrumentos africanos muestreados', null]]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.click(await headSel(1));
+    const opts = await page.$$eval('[data-role=preset] option', (os, ids) => ids.map(id => { const o = os.find(o => o.value === id); return o && { text: o.textContent, group: o.parentElement.label }; }), AFRO.map(a => a[0]));
+    expect(opts.every(o => o && !o.text.startsWith('ins.')), `${l} : ${JSON.stringify(opts)}`);
+    expect(opts.slice(0, 3).every(o => o.group === fam), `${l} : famille ${JSON.stringify(opts.map(o => o.group))}`);
+    if (wind) expect(opts[3].group === wind && /ténor/.test(opts[3].text), 'saxophone ténor : ' + JSON.stringify(opts[3]));
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+  await page.click(await headSel(1)); await page.selectOption('[data-role=preset]', 'r_abalafon'); expect(await S(() => window.kh.engine.prepare()), 'balafon chargé');
+  expect((await proj()).tracks[1].synth.bank === 'abalafon', 'banque appliquée');
+  const fs = require('fs'), P = require('path'), cr = fs.readFileSync(P.join(__dirname, '../public/banks/CREDITS.txt'), 'utf8');
+  expect(/Versilian Community Sample Library/.test(cr) && /dfcf4a4918771eee884b96ad4493de82ef84daf6/.test(cr), 'crédits VCSL V38');
+  for (const [, b] of AFRO) expect(/CC0/.test(fs.readFileSync(P.join(__dirname, '../public/banks', b, 'SOURCE-LICENSE'), 'utf8')), 'licence ' + b);
+});
+test('AF02', 'Instruments africains (V38)', 'Chaque instrument couvre tout le clavier à toutes les forces ; le balafon a trois nuances enregistrées ; chaque fichier n’est téléchargé qu’une fois', async () => {
+  const r = await page.evaluate(async AFRO => {
+    const b = window.kh.banks, out = [];
+    for (const [, bank, keys] of AFRO) {
+      b.forgetBank(bank); performance.clearResourceTimings(); await b.loadBank(bank);
+      const files = new Set(performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/banks/' + bank + '/')).map(n => n.split('/').pop()));
+      const unique = new Set(b.EXPRESSIVE[bank].samples.map(s => s.file.split('/').pop()));
+      let gaps = 0; for (let m = 24; m <= 100; m++) for (const v of [0.1, 0.5, 0.75, 1]) { const x = b.sampleFor(bank, m, v); if (!x || !Number.isFinite(x.rate) || x.rate <= 0) gaps++; }
+      out.push({ bank, gaps, layers: new Set([0.1, 0.6, 0.95].map(v => b.sampleFor(bank, keys[4], v).s.buf)).size, fetched: files.size, unique: unique.size });
+    }
+    return out;
+  }, AFRO);
+  expect(r.every(x => !x.gaps && x.fetched === x.unique), JSON.stringify(r)); near(r[0].layers, 3, 0, 'nuances du balafon');
+});
+test('AF03', 'Instruments africains (V38)', 'Justesse : chaque instrument joue la note demandée à moins de 15 cents (20 pour le saxophone et son vibrato), notes enregistrées et transposées', async () => {
+  const off = [];
+  for (const [id, , notes] of AFRO) for (const midi of notes) {
+    const p = await realProj(id, [{ p: midi, s: 0, l: 8, v: 0.8 }]);
+    // Pic du spectre autour de la note (±70 cents, pas de 2 cents), 80 à 600 ms après l'attaque : percussions sans période nette.
+    const c = await page.evaluate(async ([p, midi, held]) => {
+      const k = window.kh, b = await k.renderOffline(p, false), x = b.getChannelData(0), sr = b.sampleRate, a = Math.floor(sr * (held ? 0.3 : 0.08)), n = Math.floor(sr * (held ? 0.8 : 0.5)), f0 = 440 * 2 ** ((midi - 69) / 12);
+      let best = -1, at = 0; for (let ct = -70; ct <= 70; ct += 2) { const w = 2 * Math.PI * f0 * 2 ** (ct / 1200) / sr; let re = 0, im = 0; for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); re += x[a + i] * h * Math.cos(w * i); im += x[a + i] * h * Math.sin(w * i); } const e = re * re + im * im; if (e > best) { best = e; at = ct; } }
+      return at;
+    }, [p, midi, id === 'r_osaxtenor']);
+    if (Math.abs(c) > (id === 'r_osaxtenor' ? 20 : 15)) off.push(`${id} ${midi} : ${c} cents`);
+  }
+  expect(!off.length, 'fausses notes : ' + off.join(' ; '));
+});
+test('AF04', 'Instruments africains (V38)', 'Jeu : balafon plus fort et plus brillant frappé fort ; kalimba et mbira résonnent puis s’éteignent ; saxophone tenu 10 s sans trou puis arrêté au relâchement', async () => {
+  const soft = await syn25('r_abalafon', '', [{ p: 72, s: 0, l: 4, v: 0.25 }], [[0.01, 0.25]]), loud = await syn25('r_abalafon', '', [{ p: 72, s: 0, l: 4, v: 1 }], [[0.01, 0.25]]);
+  expect(loud[0].l > soft[0].l * 1.5, `nuances du balafon : ${soft[0].l.toFixed(4)} → ${loud[0].l.toFixed(4)}`); expect(Math.abs(loud[0].hf - soft[0].hf) / soft[0].hf > 0.03, 'frappé fort, le timbre doit changer (autre enregistrement)');
+  for (const id of ['r_akalimba', 'r_ambira']) {
+    const w = await syn25(id, '', [{ p: 71, s: 0, l: 32, v: 0.9 }], [[0.02, 0.3], [1, 1.3], [3.5, 3.9]]);
+    expect(w[1].l > w[0].l * 0.01 && w[2].l < w[1].l && w.every(x => !x.bad), `${id} : ${w.map(x => x.l.toFixed(4))}`);
+  }
+  // Note de 10 s, plus longue que l'enregistrement (8 s) : la portion tenue boucle.
+  const sx = await page.evaluate(p => window.qa.wins(p, [[0.5, 1], [3, 3.5], [6, 6.5], [8.5, 9.5], [11, 12]]), await realProj('r_osaxtenor', [{ p: 60, s: 0, l: 80, v: 0.8 }], 96));
+  expect(sx.slice(1, 4).every(x => x.l > sx[0].l * 0.4), 'le saxophone doit tenir la note : ' + sx.map(x => x.l.toFixed(4)));
+  expect(sx[4].l < sx[0].l * 0.05, 'le saxophone doit s’arrêter au relâchement (10 s) : ' + sx[4].l.toFixed(4));
 });
 
 

@@ -85,3 +85,16 @@ qui sonne (une octave au-dessus de la note écrite) ; timbales réaccordées à 
 MP3 44,1 kHz / 128 kbit/s (stéréo pour les cordes, la harpe, les percussions et le piano, mono pour les vents),
 2 à 8 secondes avec fondu final ; les notes tenues plus longtemps bouclent une portion
 stable du son (raccord de phase et fondu croisé, calculés à l’ouverture).
+
+Instruments africains et saxophone ténor V38 (0.38.0) : « Versilian Community Sample Library » (VCSL),
+Versilian Studios (Sam Gossner et contributeurs).
+Licence CC0 1.0 : https://creativecommons.org/publicdomain/zero/1.0/
+Source : https://github.com/sgossner/VCSL
+Révision (mappages SFZ et enregistrements, branche sfz) : dfcf4a4918771eee884b96ad4493de82ef84daf6
+Instruments : balafon joué à la mailloche traditionnelle (trois nuances), kalimba du Kenya,
+mbira dzaVadzimu (accord Nyamaropa, Zimbabwe, Si grave), saxophone ténor avec vibrato.
+Adaptation KH Music Pro : notes, zones, nuances et variantes lues dans les mappages SFZ ;
+balafon, kalimba et mbira réaccordés au tempérament égal à la lecture (écart mesuré par
+enregistrement) ; la lame la plus aiguë de la kalimba (Si4), enregistrée sans sa note, est écartée ;
+MP3 44,1 kHz / 128 kbit/s (stéréo pour les percussions, mono pour le saxophone), 4 à 8 secondes
+avec fondu final ; les notes tenues du saxophone bouclent une portion stable du son.

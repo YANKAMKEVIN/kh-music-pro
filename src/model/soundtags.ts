@@ -13,7 +13,7 @@ export interface Traits { bright: number; attack: number; sustain: number; lengt
 const lin = (v: number, a: number, b: number) => Math.max(0, Math.min(1, (v - a) / (b - a)));
 const logn = (v: number, a: number, b: number) => lin(Math.log(Math.max(a, v)), Math.log(a), Math.log(b));
 /** Brillance « naturelle » des instruments enregistrés, par famille (leur filtre est grand ouvert). */
-const CAT_BRIGHT: Record<string, number> = { realKeys: 0.55, realGuitar: 0.6, realBass: 0.25, realStrings: 0.5, realBrass: 0.7, realWind: 0.55, realMallet: 0.75, realPad: 0.4 };
+const CAT_BRIGHT: Record<string, number> = { realKeys: 0.55, realGuitar: 0.6, realBass: 0.25, realStrings: 0.5, realBrass: 0.7, realWind: 0.55, realMallet: 0.75, realAfrica: 0.65, realPad: 0.4 };
 const CAT_REG: Record<string, number> = { realBass: 0.1, bass: 0.1, realStrings: 0.5, lead: 0.7, bell: 0.85, realMallet: 0.75, realWind: 0.7, pad: 0.5, realPad: 0.5, keys: 0.5, realKeys: 0.5, modelKeys: 0.5, plucked: 0.6 };
 /** Moteurs qui s'éteignent d'eux-mêmes (frappés ou pincés). */
 const STRUCK = new Set(['pluck', 'phys']);

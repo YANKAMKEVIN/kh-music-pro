@@ -16,6 +16,16 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.38.0 (10/12/2026)
+
+- **Musique de jeu vidéo.** Dans « Options d'export… » :
+  - **Boucle pour jeu vidéo** : le fichier dure exactement la partie choisie, et la fin du son (réverb, notes qui sonnent encore) est reportée sur le début. La boucle tourne dans le jeu sans coupure ni clic.
+  - **Ogg Vorbis**, le format qu'attendent Godot et Unity : le fichier relu fait exactement la durée du WAV, au sample près (il boucle juste), environ dix fois plus léger, sans saturation à la relecture. Aussi dans le menu ▾ : « Exporter en OGG ».
+  - **Chaque section entre repères, un fichier par section** : une archive ZIP, chaque fichier nommé d'après son repère (« 01_Ecran_titre.wav »), utile pour un lot de bruitages ou les morceaux d'un niveau. Chaque fichier sort au **niveau d'export** choisi, réglable dans la même fenêtre.
+- **Bruitages** : un nouveau moteur de bruit (blanc, rose ou brun), avec une bande qui suit la note jouée, un balayage à l'attaque et un niveau. 9 sons prêts à l'emploi : souffle, vent, élan d'arme, pluie, ressac, feu, pas, montée, impact.
+- **Instruments africains enregistrés** (domaine public, VCSL) : **balafon** (trois nuances), **kalimba** du Kenya, **mbira** du Zimbabwe. Ces instruments ne sont pas accordés comme un piano : chaque note a été mesurée et réaccordée, à moins de 7 cents. Ainsi qu'un **saxophone ténor** enregistré, avec vibrato, qui tient les notes longues.
+- Pas trouvé en enregistrement libre : kora et djembé. La harpe d'orchestre et les congas restent les plus proches.
+
 ## Version 0.37.1 (09/12/2026)
 
 - **Télécommande 2.1 : tout l'écran du téléphone sert à jouer.** Sur un petit téléphone (Galaxy S24), le bas des pads passait sous les onglets et on ne pouvait pas faire défiler : désormais l'en-tête, le transport et les onglets restent en place, et le panneau du milieu prend toute la place qui reste (il défile seul quand il y a beaucoup de scènes ou de repères).

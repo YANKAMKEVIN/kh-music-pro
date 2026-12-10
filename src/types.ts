@@ -25,7 +25,7 @@ import type { BandPart } from './model/band';
 import type { StretchAlgo } from './audio/stretch';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
-export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' | 'gran' | 'phys' | 'organ' | 'tine';
+export type Engine = 'sub' | 'fm' | 'pluck' | 'sampler' | 'multi' | 'au' | 'wt' | 'gran' | 'phys' | 'organ' | 'tine' | 'noise';
 export type SmpMode = 'classic' | 'oneshot' | 'slice';
 
 /** p = hauteur MIDI, s = début (en pas), l = durée (en pas), v = vélocité 0..1. s et l peuvent être fractionnaires (triolets, triples-croches). */
@@ -147,6 +147,9 @@ export interface SynthParams {
   phMat?: string; phDecay?: number; phHard?: number; phNoise?: number;
   dbar?: number[]; orgPerc?: number; orgClick?: number; orgLes?: number;
   epBark?: number; epBell?: number; epTrem?: number;
+  /** Source de bruit (V38, bruitages) : couleur (blanc, rose, brun), part du bruit passée dans une bande qui suit la note jouée (0 à 1),
+   *  largeur de cette bande (0 étroite, 1 large), balayage de la bande à l'attaque (demi-tons, vers la note) et sa durée (s). */
+  nzColor?: 'white' | 'pink' | 'brown'; nzTrack?: number; nzWidth?: number; nzSweep?: number; nzSweepT?: number; nzGain?: number;   // nzGain : niveau du bruit en dB
   /** Instrument du Mac (V19, moteur « au ») : identifiant « aumu:sous-type:fabricant », nom affiché, état complet (base64). */
   auUrl?: string; auName?: string; auState?: string;
 }
@@ -264,4 +267,5 @@ export interface Project {
 }
 
 /** Export (V19) : plage (tout, zone de boucle, ou mesures `from` à `to` comprises), queue de son après la fin, résolution et fréquence du WAV. */
-export interface ExportOpts { range: 'all' | 'loop' | 'bars'; from: number; to: number; tail: boolean; bits: 16 | 24; rate: 44100 | 48000 }
+/** V38 : `range: 'marks'` = un fichier par section entre repères (archive ZIP) ; `fmt` = WAV ou Ogg Vorbis ; `game` = boucle pour jeu vidéo. */
+export interface ExportOpts { range: 'all' | 'loop' | 'bars' | 'marks'; from: number; to: number; tail: boolean; bits: 16 | 24; rate: 44100 | 48000; fmt: 'wav' | 'ogg'; game: boolean }

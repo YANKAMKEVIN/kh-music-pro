@@ -7,7 +7,7 @@ import { COLORS, NPADS } from './music';
 import { SYNTH_BASE, makeSynth } from './presets';
 import { validOut } from './groups';
 
-export const defaultExport = (): ExportOpts => ({ range: 'all', from: 1, to: 4, tail: true, bits: 16, rate: 44100 });
+export const defaultExport = (): ExportOpts => ({ range: 'all', from: 1, to: 4, tail: true, bits: 16, rate: 44100, fmt: 'wav', game: false });
 export const emptyDrums = (len: number) => Array.from({ length: NPADS }, () => new Array(len).fill(0));
 
 export function newTrack(type: TrackType, index: number, preset = 'lead'): Track {
@@ -177,3 +177,9 @@ export const MIX_PRESETS: Record<string, Partial<Track>> = {
   pad: { eqLow: -3, eqMid: 0, eqHigh: 1.5, comp: false, drive: 0, filter: 0, rev: 0.4, dly: 0.1, chorus: 0.5, trem: 0, crush: 0 },
   lofi: { eqLow: 1, eqMid: 0, eqHigh: -4, comp: true, drive: 0.2, filter: -0.35, rev: 0.12, dly: 0, chorus: 0.15, trem: 0, crush: 0.35 },
 };
+/** Sections entre repères (V38) : de chaque repère au suivant, la dernière jusqu'à la fin du morceau ; les sections vides sont sautées. */
+export function markerSections(p: Project): { name: string; from: number; to: number }[] {
+  const ms = [...p.markers].sort((a, b) => a.s - b.s), end = contentEnd(p), out: { name: string; from: number; to: number }[] = [];
+  ms.forEach((m, i) => { const to = i + 1 < ms.length ? ms[i + 1].s : end; if (to > m.s) out.push({ name: m.name, from: m.s, to }); });
+  return out;
+}

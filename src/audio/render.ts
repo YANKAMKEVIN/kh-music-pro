@@ -82,7 +82,9 @@ export const needsPro = (p: Project) => allStrips(p).some(t => (t.inserts ?? [])
 export const renderOpts = { parallel: true };
 /** Plage d'un export (V19) : du pas `from` au pas `to`, queue de son de 2,5 s après la fin ou non, fréquence d'échantillonnage.
  *  `stem` : le son sort avant le général (ni son volume, ni sa chaîne, ni son limiteur), pour le gel d'une piste qui y repassera. */
-export interface RenderRange { from?: number; to?: number; tail?: boolean; rate?: number; stem?: boolean }
+export interface RenderRange { from?: number; to?: number; tail?: boolean; rate?: number; stem?: boolean;
+  /** V38 : boucle pour jeu vidéo — fichier de la longueur exacte de la plage, la queue de son (réverb, relâchements) repliée sur le début. */
+  loop?: boolean }
 export async function renderOffline(p: Project, normalize = true, range: RenderRange = {}): Promise<AudioBuffer> {
   const full = contentEnd(p), from = Math.max(0, range.from ?? 0), end = Math.max(from, range.to ?? full);
   if (!full || end <= from) throw new Error('empty');
@@ -117,8 +119,9 @@ export async function renderOffline(p: Project, normalize = true, range: RenderR
   const shift = Math.round(pdc * sr);
   if (shift > 0) for (let c = 0; c < out.numberOfChannels; c++) { const d = out.getChannelData(c); d.copyWithin(0, shift); d.fill(0, d.length - shift); }
   lastRender.pdc = pdc;
-  const i0 = Math.round(timeOf(p, from) * sr), i1 = Math.min(out.length, Math.round((timeOf(p, end) + (range.tail === false ? 0 : 2.5)) * sr));
-  if (i0 > 0 || i1 < out.length) {
+  const i0 = Math.round(timeOf(p, from) * sr), i1 = Math.min(out.length, Math.round((timeOf(p, end) + (range.tail === false && !range.loop ? 0 : 2.5)) * sr));
+  if (range.loop) out = foldLoop(out, i0, Math.round(timeOf(p, end) * sr), i1);
+  else if (i0 > 0 || i1 < out.length) {
     const cut = new AudioBuffer({ numberOfChannels: out.numberOfChannels, length: Math.max(1, i1 - i0), sampleRate: sr });
     for (let c = 0; c < out.numberOfChannels; c++) cut.copyToChannel(out.getChannelData(c).subarray(i0, i1), c);
     out = cut;
@@ -160,6 +163,20 @@ export async function measureLoad(p: Project, from = 0, sec = 4): Promise<{ rati
   mix.active.clear(); mix.disposePlugins();
   return { ratio: ms / 1000 / sec, ms, sec, tracks: p.tracks.length, inserts: p.tracks.reduce((n, t) => n + (t.inserts?.filter(i => i.on).length ?? 0), 0) };
 }
+/**
+ * Boucle pour jeu vidéo (V38) : garde les échantillons [a, e[ (longueur exacte de la plage) et ajoute la queue [e, b[
+ * par-dessus le début, comme quand le jeu relance la boucle : la réverb et les notes qui sonnent encore à la fin
+ * se prolongent au début, sans coupure ni trou au point de bouclage. Une queue plus longue que la boucle fait plusieurs tours.
+ */
+export function foldLoop(src: AudioBuffer, a: number, e: number, b: number): AudioBuffer {
+  const len = Math.max(1, e - a), out = new AudioBuffer({ numberOfChannels: src.numberOfChannels, length: len, sampleRate: src.sampleRate });
+  for (let c = 0; c < src.numberOfChannels; c++) {
+    const x = src.getChannelData(c), d = out.getChannelData(c);
+    d.set(x.subarray(a, Math.min(e, x.length)));
+    for (let i = e; i < Math.min(b, x.length); i++) d[(i - a) % len] += x[i];
+  }
+  return out;
+}
 /** Volume perçu et crête du morceau tel qu'il sera exporté. */
 export async function analyze(p: Project): Promise<{ lufs: number; peakDb: number }> {
   const b = await renderOffline(p);
@@ -192,6 +209,34 @@ export async function encodeMp3(b: AudioBuffer): Promise<Blob> {
     gain *= 0.87 / peak;
   }
   throw new Error('mp3 peak');
+}
+/**
+ * Ogg Vorbis (V38), le format que demandent les moteurs de jeu (Godot, Unity) : sans silence ajouté au début ni à la fin,
+ * une boucle reste sans couture. Qualité 6 (environ 190 kbit/s en stéréo). L'encodeur (WebAssembly) n'est chargé qu'à la première utilisation.
+ * Comme pour le MP3, le fichier décodé est vérifié : s'il dépasse −1 dB de crête, le son est baissé et réencodé.
+ */
+export async function encodeOgg(b: AudioBuffer, quality = 6): Promise<Blob> {
+  const { createOggEncoder } = await import('wasm-media-encoders');
+  const ch = Math.min(2, b.numberOfChannels), BLK = 8192;
+  const encode = async (gain: number) => {
+    const enc = await createOggEncoder(); enc.configure({ channels: ch as 1 | 2, sampleRate: b.sampleRate, vbrQuality: quality });
+    const parts: BlobPart[] = [], src = Array.from({ length: ch }, (_, c) => b.getChannelData(c));
+    for (let i = 0; i < b.length; i += BLK) {
+      const blk = src.map(d => { const o = d.slice(i, i + BLK); if (gain !== 1) for (let k = 0; k < o.length; k++) o[k] *= gain; return o; });
+      const out = enc.encode(blk); if (out.length) parts.push(out.slice() as BlobPart);
+    }
+    const end = enc.finalize(); if (end.length) parts.push(end.slice() as BlobPart);
+    return new Blob(parts, { type: 'audio/ogg' });
+  };
+  const check = new OfflineAudioContext(ch, 1, b.sampleRate);
+  let gain = 1;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const blob = await encode(gain), peak = peakOf(await check.decodeAudioData(await blob.arrayBuffer()));
+    if (Number.isFinite(peak) && peak <= 0.89) return blob;
+    if (!Number.isFinite(peak)) break;
+    gain *= 0.87 / peak;
+  }
+  throw new Error('ogg peak');
 }
 /** WAV PCM en 16 ou 24 bits (V19), à la fréquence du rendu. */
 export function encodeWav(b: AudioBuffer, bits: 16 | 24 = 16): Blob {

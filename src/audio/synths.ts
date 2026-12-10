@@ -175,3 +175,51 @@ export function playTine(mix: Mix, filt: AudioNode, p: SynthParams, freq: number
   return { srcs, level: 0.3 };
 }
 
+// ---------- Source de bruit (V38) ----------
+/** Bruits de 4 s en boucle, un par couleur et par contexte, tirés d'un hasard fixe : deux rendus du même projet sont identiques. */
+const noiseCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+export const NZ_COLORS = ['white', 'pink', 'brown'] as const;
+/** Échantillons d'un bruit de couleur donnée (valeur crête ramenée à 0,9). Rose : filtre de Paul Kellet ; brun : bruit blanc intégré, avec fuite. */
+export function noiseData(color: string, n: number, seed = 7): Float32Array {
+  const r = rng(seed), d = new Float32Array(n);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, br = 0;
+  for (let i = 0; i < n; i++) {
+    const w = r() * 2 - 1;
+    if (color === 'pink') {
+      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; d[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926;
+    } else if (color === 'brown') { br = (br + 0.02 * w) * 0.998; d[i] = br; }
+    else d[i] = w;
+  }
+  let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v));
+  if (pk > 0) for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;
+  return d;
+}
+function noiseBuffer(c: BaseAudioContext, color: string): AudioBuffer {
+  let m = noiseCache.get(c); if (!m) noiseCache.set(c, m = new Map());
+  let b = m.get(color);
+  if (!b) { const n = Math.floor(c.sampleRate * 4); b = c.createBuffer(1, n, c.sampleRate); b.copyToChannel(noiseData(color, n) as Float32Array<ArrayBuffer>, 0); m.set(color, b); }
+  return b;
+}
+/**
+ * Bruit (vent, souffle, pluie, élan d'arme, pas, feu) : bruit de la couleur choisie, en partie passé dans une bande centrée sur la note
+ * jouée (la note donne la « hauteur » du souffle) ; à l'attaque la bande part de `nzSweep` demi-tons et glisse vers la note (élan, sifflement).
+ * Le filtre, l'enveloppe de volume et les effets restent ceux de la piste. Départ dans la boucle tiré au hasard de la note : deux notes
+ * voisines ne sonnent pas pareil.
+ */
+export function playNoise(mix: Mix, filt: AudioNode, p: SynthParams, freq: number, t: number): EngineOut {
+  const c = mix.ctx, src = mix.reg(c.createBufferSource()); src.buffer = noiseBuffer(c, p.nzColor ?? 'white'); src.loop = true;
+  const track = clamp(p.nzTrack ?? 0.6, 0, 1), width = clamp(p.nzWidth ?? 0.4, 0, 1), sweep = clamp(p.nzSweep ?? 0, -48, 48), sweepT = clamp(p.nzSweepT ?? 0.25, 0.01, 4);
+  const dry = c.createGain(); dry.gain.value = 1 - track; src.connect(dry).connect(filt);
+  if (track > 0) {
+    const bp = c.createBiquadFilter(), bg = c.createGain(), nyq = c.sampleRate / 2.2, f0 = Math.min(nyq, freq);
+    bp.type = 'bandpass'; bp.Q.value = 0.6 + (1 - width) * 14;
+    const from = Math.max(20, Math.min(nyq, f0 * Math.pow(2, sweep / 12)));
+    bp.frequency.setValueAtTime(from, t); if (sweep) bp.frequency.exponentialRampToValueAtTime(Math.max(20, f0), t + sweepT);
+    // Une bande étroite garde peu d'énergie : on la remonte pour que le volume reste comparable.
+    bg.gain.value = track * (1 + (1 - width) * 3); src.connect(bp).connect(bg).connect(filt);
+  }
+  return { srcs: [src], level: 0.45 * Math.pow(10, clamp(p.nzGain ?? 0, -12, 24) / 20) };
+}
+/** Départ dans la boucle de bruit selon la note (secondes, 0 à 3,5) : deux notes voisines ne sonnent pas pareil, un rendu reste identique. */
+export const noiseOffset = (freq: number) => ((freq * 7.919) % 3.5 + 3.5) % 3.5;

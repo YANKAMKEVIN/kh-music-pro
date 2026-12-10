@@ -33,6 +33,10 @@ import Obrassstac from './expressive/obrassstac';
 import Owindstac from './expressive/owindstac';
 import Opiccolo from './expressive/opiccolo';
 import Oupright from './expressive/oupright';
+import Abalafon from './expressive/abalafon';
+import Akalimba from './expressive/akalimba';
+import Ambira from './expressive/ambira';
+import Osaxtenor from './expressive/osaxtenor';
 export type { ExpressiveBank, ExpressiveEntry } from './expressive/types';
 
 /** Banques expressives (nuances et répétitions réellement enregistrées), une par fichier dans ./expressive. */
@@ -70,4 +74,8 @@ export const EXPRESSIVE: Record<string, ExpressiveBank> = {
   owindstac: Owindstac,
   opiccolo: Opiccolo,
   oupright: Oupright,
+  abalafon: Abalafon,
+  akalimba: Akalimba,
+  ambira: Ambira,
+  osaxtenor: Osaxtenor,
 };
