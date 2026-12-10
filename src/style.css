@@ -512,6 +512,10 @@ dialog form { gap: 8px; }
 /* ================= V12 ================= */
 .eqc { width: 100%; height: 46px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 8px; color: var(--c); }
 .strip.bus { border-top-style: double; background: rgba(192, 132, 252, .07); }
+.strip.vca { width: 160px; border-top-width: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, transparent), var(--panel) 45%); align-items: center; }
+.strip.vca .shead { display: flex; gap: 6px; align-items: center; } .strip.vca .tname { flex: 1; min-width: 0; width: 0; }
+.strip.vca .tip { margin: 0; font-size: 11px; color: var(--dim); text-align: center; }
+.strip .vcasel { width: 100%; margin-top: 4px; }
 .strip.bus .tname { flex: 1; min-width: 0; width: 0; }   /* largeur 0 + étirement : le nom ne pousse jamais le bouton ✕ hors de la tranche */
 .strip .shead, .strip .sout { align-self: stretch; min-width: 0; }
 .gr { font-size: 11px; color: var(--a2); min-height: 14px; }

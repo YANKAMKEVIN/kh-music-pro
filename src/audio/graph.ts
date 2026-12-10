@@ -5,6 +5,7 @@ import { AT_CENTS, AT_GAIN, CTL_KINDS, CTL_REST, Clip, CtlKind, FX, MASTER_ID, M
 import { CtlNodes, djFreqs, REST_Q, SWEEP_Q, TrackNodes, crushCurve, driveCurve } from './mix-nodes';
 import { autoKeysOf, MixChains } from './mix-chains';
 import { applyMods, moddedKeys } from './mix-mods';
+import { vcaGain } from '../model/vca';
 export * from './mix-nodes';
 export * from './mix-chains';
 
@@ -79,7 +80,7 @@ export class Mix extends MixChains {
       this.syncInst(t, n);
       // Solo (V21) : le solo d'un groupe vaut pour tous ses membres ; un bus ou un groupe reste ouvert (sauf s'il est coupé).
       const audible = !t.mute && (isBus || soloOk(p, t, anySolo));
-      this.set(n.fader.gain, audible ? t.vol : 0);
+      this.set(n.fader.gain, audible ? t.vol * vcaGain(p, t) : 0);   // VCA (V39) : multiplie le fader, sans changer la piste
       if (!au?.pan?.length && !md?.has('pan')) this.set(n.pan.pan, t.pan);
       if (!au?.rev?.length) this.set(n.revSend.gain, t.rev);
       if (!au?.dly?.length) this.set(n.dlySend.gain, t.dly);

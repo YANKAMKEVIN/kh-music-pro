@@ -12729,6 +12729,49 @@ test('AT03', 'Articulations (V39)', 'Au rendu : une même piste de cordes joue t
   expect(banks.join() === 'otrumpetmute', 'la sourdine est chargée avec le projet : ' + banks);
 });
 
+// ============ V39 : faders VCA ============
+test('VC01', 'Faders VCA (V39)', 'Mixeur : créer un VCA, y rattacher deux pistes depuis leur tranche, régler, couper, reporter dans les faders puis supprimer ; nommé dans les trois langues', async () => {
+  await tab('mixer'); expect(!(await page.$('[data-role=vca]')), 'sans VCA, pas de choix de VCA dans les tranches');
+  await page.click('[data-act=vcaadd]'); let p = await proj();
+  expect(p.vcas?.length === 1 && p.vcas[0].name === 'VCA 1' && p.vcas[0].vol === 1 && await page.$('.strip.vca'), 'VCA créé : ' + JSON.stringify(p.vcas));
+  const id = p.vcas[0].id, vols = p.tracks.map(t => t.vol);
+  near(await page.$$eval('.strip:not(.vca):not(.master) [data-role=vca]', e => e.length), p.tracks.length, 0, 'choix du VCA sur chaque piste');
+  await page.selectOption('.strip >> nth=0 >> [data-role=vca]', id); await page.selectOption('.strip >> nth=1 >> [data-role=vca]', id);
+  p = await proj(); expect(p.tracks[0].vca === id && p.tracks[1].vca === id && !p.tracks[2].vca, 'appartenances : ' + p.tracks.map(t => t.vca));
+  expect(/2 tranche/.test(await page.textContent('[data-role=vcacount]')), 'compte des tranches');
+  await page.$eval('[data-role=vcavol]', e => { e.value = '0.5'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(150);
+  const g = await page.evaluate(() => { const k = window.kh, p = k.S.project; return p.tracks.map(t => ({ g: k.engine.mix.tracks.get(t.id)?.fader.gain.value, v: t.vol, mute: t.mute, solo: p.tracks.some(x => x.solo) })); });
+  near(g[0].g, g[0].v * 0.5, 0.02, 'piste 1 suit le VCA'); near(g[1].g, g[1].v * 0.5, 0.02, 'piste 2 suit le VCA');
+  if (!g[2].mute && !g[2].solo) near(g[2].g, g[2].v, 0.02, 'piste 3 hors VCA inchangée');
+  p = await proj(); expect(p.tracks.every((t, i) => t.vol === vols[i]), 'les faders des pistes ne bougent pas');
+  await page.click('[data-act=vcamute]'); await page.waitForTimeout(150);
+  near(await page.evaluate(() => window.kh.engine.mix.tracks.get(window.kh.S.project.tracks[0].id).fader.gain.value), 0, 0.01, 'VCA coupé');
+  await page.click('[data-act=vcamute]');
+  await page.click('[data-act=vcacommit]'); p = await proj();
+  expect(p.vcas[0].vol === 1 && Math.abs(p.tracks[0].vol - vols[0] * 0.5) < 0.002 && Math.abs(p.tracks[1].vol - vols[1] * 0.5) < 0.002 && p.tracks[2].vol === vols[2], 'report dans les faders : ' + p.tracks.map(t => t.vol));
+  for (const [l, add] of [['en', 'VCA'], ['es', 'VCA']]) {
+    await page.evaluate(l => window.kh.setLang(l), l);
+    const tip = await page.getAttribute('[data-act=vcaadd]', 'title'), none = await page.$eval('[data-role=vca] option', o => o.textContent);
+    expect(tip && !tip.startsWith('vca.') && /VCA/.test(none) && !none.startsWith('vca.') && (await page.textContent('[data-act=vcaadd]')).includes(add), `${l} : ${tip} / ${none}`);
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+  await page.click('[data-act=vcadel]'); p = await proj();
+  expect(!p.vcas && p.tracks.every(t => !t.vca) && !(await page.$('.strip.vca')) && !(await page.$('[data-role=vca]')), 'VCA supprimé, pistes libérées');
+});
+test('VC02', 'Faders VCA (V39)', 'Au rendu : un VCA à 50 % baisse ses pistes de 6 dB, coupé il les fait taire, les autres pistes ne changent pas ; annuler revient en arrière', async () => {
+  const solo = 'p.tracks.forEach((t, i) => { if (i !== 1 && i !== 2) t.mute = true; });';
+  const ref = await mixStats(solo), half = await mixStats(solo + 'const v = k.v39.vca.addVca(p, [p.tracks[1], p.tracks[2]]); v.vol = 0.5;');
+  const muted = await mixStats(solo + 'const v = k.v39.vca.addVca(p, [p.tracks[1], p.tracks[2]]); v.mute = true;');
+  const other = await mixStats(solo + 'const v = k.v39.vca.addVca(p, [p.tracks[0], p.tracks[3]]); v.vol = 0.2;');
+  near(20 * Math.log10(half.rms / ref.rms), -6.02, 0.6, 'VCA à 50 % (dB)');
+  expect(muted.rms < ref.rms * 0.01, `VCA coupé : ${muted.rms} / ${ref.rms}`);
+  near(other.rms / ref.rms, 1, 0.01, 'un VCA sur des pistes muettes ne change rien aux autres');
+  await tab('mixer'); await page.click('[data-act=vcaadd]'); expect((await proj()).vcas?.length === 1, 'VCA créé');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  expect(!(await proj()).vcas?.length && !(await page.$('.strip.vca')), 'annuler retire le VCA');
+});
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });
