@@ -82,3 +82,29 @@ describe('assistant de mastering', () => {
     expect(MA_BANDS).toHaveLength(5);
   });
 });
+
+describe('V39 : durée réelle des espaces de la réverb à convolution', () => {
+  /** T30 par intégration de Schroeder (de -5 à -35 dB, doublé), comme on mesure une salle. */
+  const t30 = (d: Float32Array, sr: number) => {
+    const e = new Float64Array(d.length); let acc = 0;
+    for (let i = d.length - 1; i >= 0; i--) { acc += d[i] * d[i]; e[i] = acc; }
+    const db = (i: number) => 10 * Math.log10(e[i] / e[0]);
+    let a = 0; while (db(a) > -5) a++; let b = a; while (b < d.length - 1 && db(b) > -35) b++;
+    return 2 * (b - a) / sr;
+  };
+  it('chaque espace dure ce qu\'il annonce (à 12 % près), sur les deux canaux, à 44,1 et 48 kHz', () => {
+    for (const sr of [44100, 48000]) for (const n of IR_NAMES) for (const ch of makeIr(n, 1, sr)) {
+      const t = t30(ch, sr); expect(Math.abs(t - irRt(n, 1)) / irRt(n, 1), `${n} ${sr} : ${t.toFixed(2)} s`).toBeLessThan(0.12);
+    }
+  });
+  it('la cathédrale dure plus longtemps que la salle, la salle que la plaque, la plaque que la chambre, la chambre que le studio et la pièce (bug du test de nuit du 9/12 : mesure faussée par la mélodie, pas par la réverb)', () => {
+    const T = Object.fromEntries(IR_NAMES.map(n => [n, t30(makeIr(n, 1, 44100)[0], 44100)]));
+    expect(T.cathedral).toBeGreaterThan(2 * T.hall); expect(T.hall).toBeGreaterThan(T.plate); expect(T.plate).toBeGreaterThan(T.chamber);
+    expect(T.chamber).toBeGreaterThan(T.studio); expect(T.studio).toBeGreaterThan(T.room);
+  });
+  it('le réglage « durée » étire l\'espace : 2 × plus long à 2, moitié moins à 0,5', () => {
+    const base = t30(makeIr('hall', 1, 44100)[0], 44100);
+    expect(t30(makeIr('hall', 2, 44100)[0], 44100) / base).toBeGreaterThan(1.8);
+    expect(t30(makeIr('hall', 0.5, 44100)[0], 44100) / base).toBeLessThan(0.6);
+  });
+});

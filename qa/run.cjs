@@ -8972,6 +8972,15 @@ test('DY03', 'Mixage de pro', 'Porte de bruit : le passage faible (-46 dB) est c
   near(db(r.loudB, r.loudA), 0, 0.2, 'passage fort');
   expect(db(r.softB, r.softA) < -60, 'passage faible : ' + db(r.softB, r.softA).toFixed(1) + ' dB');
 });
+test('DY10', 'Mixage de pro', 'V39 · Porte de bruit sur une mélodie détachée (piano électrique, notes espacées) : les queues sous le seuil deviennent du silence, les attaques passent', async () => {
+  const r = await page.evaluate(async () => {
+    const k = window.kh, mk = gate => window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.dly = 0; t.synth = k.makeSynth('epiano'); t.strip = 'chaine'; const c = t.clips[0]; c.len = 32; c.patLen = 32; c.notes = [0, 8, 16, 24].map(s => ({ p: 64, s, l: 1, v: 0.9 })); t.inserts = gate ? [Object.assign(k.newInsert('gate'), { p: { ...k.newInsert('gate').p, thr: -20, rel: 30, floor: -80 } })] : []; });
+    const m = async p => { const b = await k.renderOffline(p, false), d = b.getChannelData(0), sr = b.sampleRate, end = Math.floor(sr * 4); let q = 0, pk = 0; for (let i = 0; i < end; i++) { if (Math.abs(d[i]) < 1e-4) q++; pk = Math.max(pk, Math.abs(d[i])); } return { quiet: q / end, pk }; };
+    return { off: await m(mk(false)), on: await m(mk(true)) };
+  });
+  expect(r.on.quiet > r.off.quiet + 0.3, `part de silence : ${(r.off.quiet * 100).toFixed(1)} % → ${(r.on.quiet * 100).toFixed(1)} %`);
+  expect(r.on.pk > r.off.pk * 0.8, 'les attaques doivent passer : ' + JSON.stringify(r));
+});
 test('DY04', 'Mixage de pro', 'Compresseur de bus (glue) : un son fort est réduit, le gain de compensation le remonte, dosage 0 % = son d\'origine', async () => {
   await v21();
   const r = await S(async () => {
