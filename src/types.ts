@@ -33,6 +33,8 @@ export interface Note {
   p: number; s: number; l: number; v: number;
   /** Expression par note (V28, MPE) : courbes depuis le début de la note (en pas) ; `pb` en demi-tons, `pr` (pression) et `sl` (glisse, CC74) de 0 à 1. */
   x?: NoteExpr;
+  /** Articulation (V39) : façon de jouer cette note sur une piste d'orchestre (indice dans `artsOf`, absent = le son de la piste). */
+  art?: number;
 }
 export interface NoteExpr { pb?: Pt[]; pr?: Pt[]; sl?: Pt[] }
 /** Groove (V28) : pour chaque double-croche d'un motif, décalage en pas (`d`, négatif = en avance) et facteur de force (`v`). */
@@ -226,6 +228,8 @@ export interface Track {
   slots?: (Clip | null)[];
   /** Musicien virtuel (V26) : piste écrite par le batteur, le bassiste ou le pianiste, avec ses réglages pour la relancer. */
   band?: BandPart;
+  /** Articulation choisie (V39) : celle que jouent le clavier et les notes ajoutées sur une piste d'orchestre (absent = la première). */
+  art?: number;
 }
 
 /** Envoi vers un bus : niveau 0..1 ; `pre` = pris avant le volume de la piste (indépendant du fader), sinon après. */

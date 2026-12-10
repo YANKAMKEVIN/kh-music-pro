@@ -4,6 +4,7 @@ import { COMP_XFADE, bpmAt, clipEnvAt, clipOn, durAt, stepDur as sd, synthAt, ti
 import { markKey, markedBuffer, warpCacheSize, warpedBy } from './warp';
 import { hitPad, noteExpr, playNote } from './voices';
 import { clipGroove, grooveAt } from '../model/groove';
+import { artSynth } from '../model/articulations';
 import type { Buffers, Mix, TrackNodes } from './graph';
 
 // ---------- Clips audio qui suivent le tempo (V17) ----------
@@ -169,7 +170,7 @@ function fireClip(mix: Mix, p: Project, buffers: Buffers, tr: Track, n: TrackNod
         if (mix.live) extNote(mix.ctx, tr.ext, nt.p, Math.min(1, nt.v * g.vm), t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98));
         if (!tr.ext.local) continue;
       }
-      playNote(mix, n.input, sp, nt.p, t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98), Math.min(1, nt.v * g.vm), buffers, nt.x && noteExpr(mix, nt.x, t + (f + g.dt) * dur, dur, nt.l));
+      playNote(mix, n.input, nt.art ? artSynth(sp, nt.art) : sp, nt.p, t + (f + g.dt) * dur, Math.max(0.02, Math.min(nt.l, remain - f) * dur * 0.98), Math.min(1, nt.v * g.vm), buffers, nt.x && noteExpr(mix, nt.x, t + (f + g.dt) * dur, dur, nt.l));
     }
     if (c.ctl && mix.liveCtl !== tr.id) mix.schedCtl(n, c, local, t, dur, remain, startAudio);
   }

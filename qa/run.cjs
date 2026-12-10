@@ -12667,6 +12667,68 @@ test('AF08', 'Kora et djembé (V39)', 'Djembés : les seize pads sonnent à tout
   expect(kick && kick[0] === true && kick[1] === false, 'kit à la main : ' + JSON.stringify(kick));
 });
 
+// ============ V39 : articulations au choix sur une même piste ============
+test('AT01', 'Articulations (V39)', 'Piano roll d’une piste de cordes : la liste « Articulation » change les notes choisies (lettre sur la note), puis les prochaines notes ; absente sur un piano ; nommée dans les trois langues', async () => {
+  await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1]; tr.synth = k.makeSynth('r_ostrings'); tr.art = undefined; k.commit(); });
+  await page.click(await clipSel(1, 0));
+  const opts = await page.$$eval('[data-role=art] option', os => os.map(o => o.textContent));
+  expect(opts.length === 4 && /Tenu/.test(opts[0]) && /Staccato/.test(opts[1]) && /Pizzicato/.test(opts[2]) && /Trémolo/.test(opts[3]), 'articulations des cordes : ' + opts);
+  expect(/0/.test(opts[2]), 'chaque articulation rappelle sa touche d’interrupteur : ' + opts[2]);
+  await page.keyboard.press('Control+a');
+  const n = (await notesOf()).length; expect(n > 0, 'notes dans le clip');
+  await page.selectOption('[data-role=art]', '2');
+  let ns = await notesOf(); expect(ns.every(x => x.art === 2), 'toutes les notes choisies passent en pizzicato');
+  expect(await page.$$eval('.note.art[data-art=P]', e => e.length) === n, 'la lettre P marque chaque note en pizzicato');
+  expect((await proj()).tracks[1].art === 2, 'la piste garde le pizzicato pour les prochaines notes');
+  await page.keyboard.press('Escape');
+  await page.selectOption('[data-role=art]', '0');
+  ns = await notesOf(); expect(ns.every(x => x.art === 2) && !(await proj()).tracks[1].art, 'sans sélection, seule la piste change');
+  await page.keyboard.press('Control+a'); await page.selectOption('[data-role=art]', '0');
+  ns = await notesOf(); expect(ns.every(x => !x.art) && !(await page.$$('.note.art')).length, 'retour au son tenu, plus de lettre');
+  for (const [l, label, pz] of [['en', 'Articulation', 'Pizzicato'], ['es', 'Articulación', 'Pizzicato']]) {
+    await page.evaluate(l => window.kh.setLang(l), l);
+    const lab = await page.$eval('[data-role=art]', s => s.getAttribute('aria-label')), o = await page.$$eval('[data-role=art] option', os => os.map(o => o.textContent));
+    expect(lab === label && o.every(x => !x.startsWith('art.')) && o[2].includes(pz), `${l} : ${lab} ${o}`);
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+  await page.evaluate(() => { const k = window.kh; k.S.project.tracks[1].synth = k.makeSynth('r_piano'); k.commit(); });
+  expect(!(await page.$('[data-role=art]')), 'pas d’articulations sur un piano');
+});
+test('AT02', 'Articulations (V39)', 'Au clavier, do 0 à ré♯ 0 changent l’articulation des cordes sans jouer ni écrire de note ; les notes jouées ensuite la gardent (capture) ; un piano joue ces touches normalement', async () => {
+  const r = await page.evaluate(async () => {
+    const k = window.kh, tr = k.S.project.tracks[1]; tr.synth = k.makeSynth('r_ostrings'); tr.art = undefined; k.S.selTrack = tr.id; k.commit();
+    const before = JSON.stringify(tr.clips.map(c => c.notes));
+    k.v28.capLog.clear(); k.noteOn(12 + 3, 0.8); const art3 = tr.art, voices3 = k.v28.capLog.ev.length; k.noteOff(12 + 3);
+    k.noteOn(12 + 1, 0.8); const art1 = tr.art; k.noteOff(12 + 1);
+    k.noteOn(12, 0.8); const art0 = tr.art; k.noteOff(12);
+    k.noteOn(12 + 2, 0.8); k.noteOff(12 + 2);
+    const same = before === JSON.stringify(tr.clips.map(c => c.notes));
+    const art2 = tr.art;
+    tr.synth = k.makeSynth('r_piano'); tr.art = undefined; k.commit();
+    k.v28.capLog.clear(); k.noteOn(12 + 2, 0.8); const piano = { art: tr.art, played: k.v28.capLog.ev.map(e => e.p) }; k.noteOff(12 + 2);
+    return { art3, voices3, art1, art0: art0 ?? null, art2, same, piano };
+  });
+  expect(r.art3 === 3 && r.art1 === 1 && r.art0 === null && r.art2 === 2, 'interrupteurs : ' + JSON.stringify(r));
+  expect(r.voices3 === 0 && r.same, 'un interrupteur ne joue ni n’écrit de note : ' + JSON.stringify(r));
+  expect(!r.piano.art && r.piano.played.join() === '14', 'le piano joue ses touches graves : ' + JSON.stringify(r.piano));
+  const cap = await page.evaluate(() => { const k = window.kh, tr = k.S.project.tracks[1]; tr.synth = k.makeSynth('r_ostrings'); tr.art = 2; k.commit(); k.v28.capLog.clear(); k.noteOn(60, 0.8); k.noteOff(60); const a = k.v28.capLog.ev.map(e => e.art); tr.art = undefined; k.commit(); return a; });
+  expect(cap.length === 1 && cap[0] === 2, 'la capture après coup garde l’articulation : ' + cap);
+});
+test('AT03', 'Articulations (V39)', 'Au rendu : une même piste de cordes joue tenu, staccato et pizzicato note par note ; le pizzicato s’éteint, le tenu dure ; les banques nécessaires se chargent seules', async () => {
+  const run = async art => page.evaluate(async p => {
+    const b = await window.kh.renderOffline(p, false), x = b.getChannelData(0), sr = b.sampleRate;
+    const rms = (t0, t1) => { let s = 0; const a = Math.floor(t0 * sr), z = Math.floor(t1 * sr); for (let i = a; i < z; i++) s += x[i] * x[i]; return Math.sqrt(s / (z - a)); };
+    let bad = 0; for (let i = 0; i < x.length; i++) if (!Number.isFinite(x[i])) bad++;
+    return { early: rms(0.05, 0.25), late: rms(1.2, 1.7), bad };
+  }, await realProj('r_ostrings', [{ p: 60, s: 0, l: 16, v: 0.8, ...(art ? { art } : {}) }]));
+  const sus = await run(0), pizz = await run(2), stac = await run(1);
+  for (const [n, r] of [['tenu', sus], ['pizzicato', pizz], ['staccato', stac]]) expect(r.bad === 0 && r.early > 0.005, `${n} audible et propre : ${JSON.stringify(r)}`);
+  expect(sus.late / sus.early > 0.3, 'le tenu dure : ' + JSON.stringify(sus));
+  expect(pizz.late / pizz.early < sus.late / sus.early / 3, `le pizzicato s’éteint : ${JSON.stringify(pizz)} / ${JSON.stringify(sus)}`);
+  const banks = await page.evaluate(() => { const k = window.kh, p = window.qa.only(1, (p, t) => { t.synth = k.makeSynth('r_otrumpet'); t.clips[0].notes = [{ p: 60, s: 0, l: 4, v: 0.8, art: 2 }]; }); return k.v39.art.artBanks(p.tracks[0]); });
+  expect(banks.join() === 'otrumpetmute', 'la sourdine est chargée avec le projet : ' + banks);
+});
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });

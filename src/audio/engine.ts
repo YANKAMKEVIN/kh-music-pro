@@ -3,6 +3,7 @@ import { detectPitch } from './pitch';
 import { meterPos, rmsStep } from './dsp-math';
 import { hitPad, playNote, setLiveInstOf, Voice } from './graph';
 import type { PerNote } from './voices';
+import { artSynth } from '../model/articulations';
 import { extCtl, extOff, extOn } from './midiout';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
@@ -65,7 +66,7 @@ class Engine extends EngineCore {
       bend.offset.value = 0; cut.offset.value = 0; amp.gain.value = 1; bend.start(); cut.start();
       pn = { bend, cut, amp }; this.exprLive.set(key, { bend, cut, amp });
     } else this.exprLive.delete(key);
-    const v = playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers, pn);
+    const v = playNote(this.mix, n.input, track.art ? artSynth(track.synth, track.art) : track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers, pn);
     if (v) this.voices.set(key, v);
   }
   /** Réglages par note des voix MPE en cours (V28). */
@@ -96,10 +97,10 @@ class Engine extends EngineCore {
     const e = this.exprLive.get(key);
     if (e) { this.exprLive.delete(key); const end = this.ctx.currentTime + 4; e.bend.stop(end); e.cut.stop(end); }
   }
-  previewNote(track: Track, midi: number, dur = 0.25) {
+  previewNote(track: Track, midi: number, dur = 0.25, art = track.art) {
     this.ctx.resume(); this.sync();
     const n = this.mix.tracks.get(track.id);
-    if (n && track.synth) playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.005, dur, 0.8, buffers);
+    if (n && track.synth) playNote(this.mix, n.input, artSynth(track.synth, art), midi, this.ctx.currentTime + 0.005, dur, 0.8, buffers);
   }
   private auditionToken = 0;
   private auditionGain?: GainNode;
