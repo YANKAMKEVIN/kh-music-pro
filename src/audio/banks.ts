@@ -44,7 +44,9 @@ export const forgetBank = (id: string) => { loaded.delete(id); expressiveLoaded.
 
 /** New kits have their own IDs: old projects keep the original acoustic kit. */
 export const recordedDynamics = (bank?: string) => !!bank && EXPRESSIVE[bank]?.kind === 'instrument';
-export const drumBank = (kit?: string): string | undefined => kit === 'acoustic' ? 'drums' : kit === 'studio' ? 'studio_drums' : kit === 'percussion' ? 'percussion' : undefined;
+export const drumBank = (kit?: string): string | undefined => kit === 'acoustic' ? 'drums' : kit === 'studio' ? 'studio_drums' : kit === 'percussion' ? 'percussion' : kit === 'djembe' ? 'adjembe' : undefined;
+/** Kits sans grosse caisse ni caisse claire : chaque pad est une percussion (noms et couleurs à part, pas de « pompage » sur la grosse caisse). */
+export const handKit = (kit?: string) => kit === 'percussion' || kit === 'djembe';
 
 /** Lecture d'un fichier embarqué. XMLHttpRequest fonctionne aussi dans la version bureau (fichiers locaux). */
 function fetchBytes(url: string): Promise<ArrayBuffer> {

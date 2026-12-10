@@ -71,6 +71,8 @@ const DEFS: [string, string, P][] = [
   ['r_abalafon', 'realAfrica', { ...real('abalafon', 0.002, 0.5), touch: 0 }],
   ['r_akalimba', 'realAfrica', { ...real('akalimba', 0.002, 0.8), touch: 0 }],
   ['r_ambira', 'realAfrica', { ...real('ambira', 0.002, 0.9), touch: 0 }],
+  // ---- V39 : kora modélisée (cordes pincées et calebasse, calculée note par note) ----
+  ['r_akora', 'realAfrica', { ...real('akora', 0.002, 1.2), touch: 0 }],
   ['r_osaxtenor', 'realWind', { ...real('osaxtenor', 0.012, 0.25), touch: 0 }],
   ['epiano', 'keys', { engine: 'fm', ratio: 1, fmAmt: 1.6, fmDecay: 0.35, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.003, d: 1.2, s: 0.25, r: 0.35 }],
   ['keys', 'keys', { wave: 'triangle', wave2: 'sine', detune: 3, mix2: 0.6, cutoff: 3200, reso: 0.5, envAmt: 0.2, a: 0.004, d: 0.5, s: 0.3, r: 0.3 }],

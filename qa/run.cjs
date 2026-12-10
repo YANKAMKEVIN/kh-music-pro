@@ -12589,6 +12589,75 @@ test('AF04', 'Instruments africains (V38)', 'Jeu : balafon plus fort et plus bri
 });
 
 
+// ---- V39 : kora modélisée et djembés enregistrés (freesound, CC0) ----
+test('AF05', 'Kora et djembé (V39)', 'La kora est dans le menu Son (instruments africains) et le kit « Djembés » dans la liste des kits, nommés dans les trois langues ; seize pads nommés ; crédits et licences', async () => {
+  for (const [l, fam, re] of [['fr', 'Instruments africains enregistrés', /Kora/], ['en', 'Sampled African instruments', /Kora/], ['es', 'Instrumentos africanos muestreados', /Kora/]]) {
+    await page.evaluate(l => window.kh.setLang(l), l); await page.click(await headSel(1));
+    const o = await page.$eval('[data-role=preset] option[value=r_akora]', o => ({ text: o.textContent, group: o.parentElement.label }));
+    expect(re.test(o.text) && o.group === fam, `${l} : ${JSON.stringify(o)}`);
+    await page.click(await headSel(0));
+    const kit = await page.$eval('[data-role=kit] option[value=djembe]', o => o.textContent);
+    expect(/[Dd]jemb/.test(kit) && !kit.startsWith('kit.'), `${l} : kit ${kit}`);
+    await page.selectOption('[data-role=kit]', 'djembe'); expect(await S(() => window.kh.engine.prepare()), 'djembés chargés');
+    await page.click('[data-view=pads]');
+    const names = await page.$$eval('.pad-name', es => es.map(e => e.textContent));
+    expect(names.length === 16 && names.every(x => x && !x.startsWith('djb.')) && new Set(names).size === 16, `${l} : ${names}`);
+  }
+  await page.evaluate(() => window.kh.setLang('fr'));
+  const fs = require('fs'), P = require('path'), B = P.join(__dirname, '../public/banks'), cr = fs.readFileSync(P.join(B, 'CREDITS.txt'), 'utf8');
+  expect(/Djembé V39/.test(cr) && /Kora V39/.test(cr) && /freesound/.test(cr), 'crédits V39');
+  expect(/CC0/.test(fs.readFileSync(P.join(B, 'adjembe/SOURCE-LICENSE'), 'utf8')), 'licence du djembé');
+  expect((fs.readFileSync(P.join(B, 'adjembe/SOURCE-README.md'), 'utf8').match(/freesound\.org\/people\//g) || []).length === 82, 'les 82 frappes sont listées avec leur adresse');
+  expect(/aucun enregistrement/.test(fs.readFileSync(P.join(B, 'akora/SOURCE-LICENSE'), 'utf8')), 'kora : calculée');
+});
+test('AF06', 'Kora et djembé (V39)', 'Kora : tout le clavier à toutes les forces, trois nuances, deux pincements qui alternent ; justesse à moins de 10 cents sur 12 notes enregistrées et transposées', async () => {
+  const r = await page.evaluate(async () => {
+    const b = window.kh.banks; await b.loadBank('akora'); let gaps = 0;
+    for (let m = 24; m <= 100; m++) for (const v of [0.1, 0.5, 0.8, 1]) { const x = b.sampleFor('akora', m, v); if (!x || !Number.isFinite(x.rate) || x.rate <= 0) gaps++; }
+    const layers = new Set([0.2, 0.6, 0.95].map(v => b.sampleFor('akora', 62, v).s.buf)).size;
+    const turns = new Set([0, 1].map(t => b.sampleFor('akora', 62, 0.6, t).s.buf)).size;
+    return { gaps, layers, turns };
+  });
+  expect(!r.gaps && r.layers === 3 && r.turns === 2, JSON.stringify(r));
+  const off = [];
+  for (const midi of [41, 43, 48, 53, 57, 60, 62, 65, 69, 72, 77, 83]) {
+    const p = await realProj('r_akora', [{ p: midi, s: 0, l: 8, v: 0.8 }]);
+    const c = await page.evaluate(async ([p, midi]) => {
+      const b = await window.kh.renderOffline(p, false), x = b.getChannelData(0), sr = b.sampleRate, a = Math.floor(sr * 0.08), n = Math.floor(sr * 0.6), f0 = 440 * 2 ** ((midi - 69) / 12);
+      let best = -1, at = 0; for (let ct = -60; ct <= 60; ct += 2) { const w = 2 * Math.PI * f0 * 2 ** (ct / 1200) / sr; let re = 0, im = 0; for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n); re += x[a + i] * h * Math.cos(w * i); im += x[a + i] * h * Math.sin(w * i); } const e = re * re + im * im; if (e > best) { best = e; at = ct; } }
+      return at;
+    }, [p, midi]);
+    if (Math.abs(c) > 10) off.push(`${midi} : ${c} cents`);
+  }
+  expect(!off.length, 'kora fausse : ' + off.join(' ; '));
+});
+test('AF07', 'Kora et djembé (V39)', 'Kora jouée : plus forte et plus brillante pincée fort ; la note résonne puis s’éteint ; les graves résonnent plus longtemps que les aigus ; rien au-delà de 0 dB', async () => {
+  const soft = await syn25('r_akora', '', [{ p: 60, s: 0, l: 8, v: 0.25 }], [[0.01, 0.3]]), loud = await syn25('r_akora', '', [{ p: 60, s: 0, l: 8, v: 1 }], [[0.01, 0.3]]);
+  expect(loud[0].l > soft[0].l * 1.5 && loud[0].hf > soft[0].hf * 1.03, `nuances : ${soft[0].l.toFixed(4)}/${soft[0].hf.toFixed(3)} → ${loud[0].l.toFixed(4)}/${loud[0].hf.toFixed(3)}`);
+  const ring = async midi => { const w = await syn25('r_akora', '', [{ p: midi, s: 0, l: 32, v: 0.8 }], [[0.05, 0.25], [1.2, 1.4]]); expect(w.every(x => !x.bad), 'valeurs invalides'); return w[1].l / w[0].l; };
+  const low = await ring(43), high = await ring(79);
+  expect(low > 0.05 && low < 1 && high < low, `résonance : grave ${low.toFixed(3)}, aigu ${high.toFixed(3)}`);
+  const st = await page.evaluate(p => window.qa.stats(p), await realProj('r_akora', [{ p: 48, s: 0, l: 4, v: 1 }, { p: 55, s: 0, l: 4, v: 1 }, { p: 60, s: 0, l: 4, v: 1 }, { p: 64, s: 0, l: 4, v: 1 }]));
+  expect(!st.bad && st.peak < 1 && st.rms > 0.005, 'accord de kora : ' + JSON.stringify(st));
+});
+test('AF08', 'Kora et djembé (V39)', 'Djembés : les seize pads sonnent à toutes les forces ; la basse est plus grave que le claqué ; les frappes répétées alternent leurs variantes ; pas de pompage de la grosse caisse', async () => {
+  const r = await S(async () => {
+    const k = window.kh; await k.banks.loadBank('adjembe'); const bad = [], cen = {};
+    for (let row = 0; row < 16; row++) {
+      for (const v of [0.1, 0.5, 1]) if (!k.banks.expressiveSample('adjembe', row, v)) bad.push('pad ' + row + ' force ' + v);
+      const p = window.qa.only(0, (p, tr) => { tr.kit = 'djembe'; tr.rev = 0; tr.dly = 0; const c = tr.clips[0]; c.len = 16; c.drums = c.drums.map((r, i) => r.map((_, s) => i === row && s === 0 ? 1 : 0)); });
+      const x = await window.qa.stats(p); if (x.bad || x.rms < 0.0005 || x.peak > 0.97) bad.push({ row, ...x });
+      if (row === 0 || row === 2) { const b = await k.renderOffline(p, false), d = b.getChannelData(0); let e = 0, hf = 0; for (let i = 1; i < Math.min(d.length, 9000); i++) { e += d[i] * d[i]; hf += (d[i] - d[i - 1]) ** 2; } cen[row] = Math.sqrt(hf / e); }
+    }
+    const t0 = k.banks.expressiveSample('adjembe', 4, 0.9, 0).s.buf, t1 = k.banks.expressiveSample('adjembe', 4, 0.9, 1).s.buf;
+    return { bad, cen, alt: t0 !== t1 };
+  });
+  expect(!r.bad.length && r.alt, JSON.stringify(r));
+  expect(r.cen[0] < r.cen[2], `basse (${r.cen[0].toFixed(3)}) plus sombre que le claqué (${r.cen[2].toFixed(3)})`);
+  const kick = await page.evaluate(() => { const m = window.kh.v39.handKit; return m ? [m('djembe'), m('studio')] : null; });
+  expect(kick && kick[0] === true && kick[1] === false, 'kit à la main : ' + JSON.stringify(kick));
+});
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });

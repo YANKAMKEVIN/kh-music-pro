@@ -1,7 +1,7 @@
 /** Voix : boîte à rythmes synthétisée, pads, instruments mélodiques (synthés, échantillons, corde pincée). */
 import { noiseOffset, playGranular, playNoise, playOrgan, playPhysical, playTine, playWavetable } from './synths';
 import { KITS, type NoteExpr, type Pt, type SynthParams, type Track } from '../types';
-import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
+import { drumBank, drumSample, expressiveSample, handKit, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
 import { warpedBy } from './warp';
 
@@ -84,7 +84,7 @@ export function reversed(buf: AudioBuffer): AudioBuffer {
  */
 export function hitPad(mix: Mix, buffers: Buffers, tr: Track, dest: AudioNode, row: number, t: number, vel = 1) {
   const pad = tr.pads?.[row], buf = pad ? buffers.get(pad.bufferId) : undefined, fx = tr.padFx?.[row];
-  if (tr.kit !== 'percussion' && (row === 0 || row === 8)) mix.kick(t);
+  if (!handKit(tr.kit) && (row === 0 || row === 8)) mix.kick(t);
   // Chaîne d'effets du pad, puis étouffement (un gain par coup, que le coup suivant du groupe referme), puis panoramique.
   let out: AudioNode = mix.padIn(tr.id, row) ?? dest;
   if (fx?.choke) { const hg = mix.ctx.createGain(); hg.connect(out); mix.choke(tr.id, fx.choke, hg, t); out = hg; }

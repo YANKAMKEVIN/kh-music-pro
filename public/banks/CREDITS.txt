@@ -116,3 +116,18 @@ balafon, kalimba et mbira réaccordés au tempérament égal à la lecture (éca
 enregistrement) ; la lame la plus aiguë de la kalimba (Si4), enregistrée sans sa note, est écartée ;
 MP3 44,1 kHz / 128 kbit/s (stéréo pour les percussions, mono pour le saxophone), 4 à 8 secondes
 avec fondu final ; les notes tenues du saxophone bouclent une portion stable du son.
+
+Djembé V39 (0.39.0) : frappes publiées sous licence CC0 1.0 sur freesound.org par carlmartin
+(paquet « Djembe Hits » : deux djembés), Infinita08 (« Djembe Drum Sample Library ») et domingus
+(« Djembe Samples »). Licence : https://creativecommons.org/publicdomain/zero/1.0/
+Licence de chaque son lue sur freesound.org le 10/12/2026 ; liste des 82 frappes, adresses et
+empreintes SHA256 dans adjembe/SOURCE-README.md et tools/african_banks.py.
+Adaptation KH Music Pro : 16 pads (basse, tonique, claqué et étouffé de deux djembés, grosse
+basse, frappes, bords, claqués et étouffés d’un troisième, fla, roulement, bord sec) ; une ou
+deux nuances (frappes rangées par niveau d’origine) et jusqu’à quatre variantes ; source :
+aperçus publics de freesound (MP3 128 kbit/s), réencodés en MP3 mono 44,1 kHz / 128 kbit/s,
+4 secondes au plus avec fondu final.
+
+Kora V39 (0.39.0) : modèle physique calculé par KH Music Pro (tools/kora_model.py), sans aucun
+enregistrement d’autrui : cordes de nylon pincées, bruit de doigt, calebasse et peau de vache.
+15 notes de Fa2 à Si5, trois nuances, deux pincements ; MP3 mono 44,1 kHz / 128 kbit/s.

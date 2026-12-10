@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXPRESSIVE } from '../../src/audio/expressive-manifest';
-import { BANKS, drumBank, recordedDynamics, usedBanks } from '../../src/audio/banks';
+import { BANKS, drumBank, handKit, recordedDynamics, usedBanks } from '../../src/audio/banks';
 import { PRESETS, blankProject, makeSynth } from '../../src/types';
 
 /** V36 : nombre d'entrées (note, nuance, variante) des instruments d'orchestre. */
@@ -10,9 +10,9 @@ const ORCH: Record<string, number> = { ostrings: 48, ospic: 64, opizz: 64, oviol
   abalafon: 18, akalimba: 14, ambira: 24, osaxtenor: 19 };
 
 describe('manifeste des banques expressives', () => {
-  it('1 825 entrées : les six banques d’avant, les 27 instruments d’orchestre (V36), balafon, kalimba, mbira et saxophone ténor (V38)', () => {
+  it('1 997 entrées : les six banques d’avant, les 27 instruments d’orchestre (V36), balafon, kalimba, mbira et saxophone ténor (V38), djembé et kora (V39)', () => {
     const counts = Object.fromEntries(Object.entries(EXPRESSIVE).map(([k, b]) => [k, b.samples.length]));
-    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76, ...ORCH });
+    expect(counts).toEqual({ salamander: 120, studio_drums: 115, wurli: 47, fashionbass: 190, percussion: 72, fsbs_guitar: 76, ...ORCH, adjembe: 82, akora: 90 });
   });
 
   it('chaque fichier est rangé dans le dossier de sa banque ; un même enregistrement ne sert qu’une note et une variante', () => {
@@ -26,7 +26,7 @@ describe('manifeste des banques expressives', () => {
   });
 
   it('orchestre : chaque nuance de chaque instrument couvre tout le clavier, zones jointives autour de chaque note enregistrée', () => {
-    for (const bank of Object.keys(ORCH)) {
+    for (const bank of [...Object.keys(ORCH), 'akora']) {
       const def = EXPRESSIVE[bank], layers = def.velocityEnds!.length;
       for (let layer = 0; layer < layers; layer++) {
         const zones = [...new Map(def.samples.filter(s => s.layer === layer).map(s => [s.key, s])).values()].sort((a, b) => a.lo! - b.lo!);
@@ -60,6 +60,26 @@ describe('choix des banques', () => {
     expect(drumBank('studio')).toBe('studio_drums');
     expect(drumBank('percussion')).toBe('percussion');
     expect(drumBank('electro')).toBeUndefined();
+    expect(drumBank('djembe')).toBe('adjembe');
+  });
+
+  it('V39 : djembé et percussions sont des kits « à la main » (pas de grosse caisse), les autres non', () => {
+    expect(handKit('djembe') && handKit('percussion')).toBe(true);
+    for (const k of ['electro', 'acoustic', 'studio', undefined]) expect(handKit(k)).toBe(false);
+  });
+
+  it('V39 : kora en trois nuances et deux pincements sur 15 notes de Fa2 à Si5 ; djembé de une à deux nuances par pad, quatre variantes au plus', () => {
+    const k = EXPRESSIVE.akora;
+    expect(k.kind).toBe('instrument'); expect(k.velocityEnds).toEqual([0.45, 0.75, 1]);
+    expect([...new Set(k.samples.map(s => s.key))]).toEqual(Array.from({ length: 15 }, (_, i) => 41 + 3 * i));
+    for (const s of k.samples) expect(s.rr < 2 && s.layer < 3).toBe(true);
+    const d = EXPRESSIVE.adjembe;
+    expect(d.kind).toBe('drums');
+    for (let pad = 0; pad < 16; pad++) {
+      const rows = d.samples.filter(s => s.key === pad), layers = new Set(rows.map(s => s.layer));
+      expect(layers.size >= 1 && layers.size <= 2, `pad ${pad}`).toBe(true);
+      for (const l of layers) expect(rows.filter(s => s.layer === l).length).toBeLessThanOrEqual(4);
+    }
   });
 
   it('recordedDynamics : vrai seulement pour les instruments expressifs', () => {
