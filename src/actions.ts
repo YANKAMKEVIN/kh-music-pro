@@ -225,3 +225,4 @@ export function tapTempo() {
   commit();
 }
 export * from './actions/midi';
+export * from './actions/capture-audio';

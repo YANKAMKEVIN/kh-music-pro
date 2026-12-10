@@ -12772,6 +12772,61 @@ test('VC02', 'Faders VCA (V39)', 'Au rendu : un VCA à 50 % baisse ses pistes de
   expect(!(await proj()).vcas?.length && !(await page.$('.strip.vca')), 'annuler retire le VCA');
 });
 
+// ============ V39 : capture audio après coup ============
+test('CA01', 'Capture audio (V39)', 'Entrée audio ouverte, sans enregistrer : « Capturer » fait un clip audio de ce que le micro vient d’entendre (son juste, durée), annulable', async () => {
+  await S(async () => { const k = window.kh, e = k.engine; e.stop(); e.seek(0); k.v28.capLog.clear(); k.S.selTrack = k.S.project.tracks[4].id; k.S.project.tracks[4].clips = []; k.commit(); await e.openInput(''); e.setInput(1, false); });
+  await sleep(1600);
+  const n0 = (await proj()).tracks.length;
+  await page.click('#bCapture'); await sleep(200);
+  const r = await S(() => {
+    const k = window.kh, p = k.S.project, tr = p.tracks[4], c = tr.clips[0], b = c && k.buffers.get(c.bufferId);
+    if (!b) return { none: true, tracks: p.tracks.length };
+    const d = b.getChannelData(0), i0 = Math.floor(b.sampleRate * 0.5);
+    return { name: c.name, start: c.start, dur: b.duration, hz: k.detectPitch(d.slice(i0, i0 + 4096), b.sampleRate), tracks: p.tracks.length, sel: k.S.selClip === c.id, rec: !!k.engine.recording };
+  });
+  expect(!r.none && r.tracks === n0, 'clip sur la piste audio choisie : ' + JSON.stringify(r));
+  expect(/Capture audio/.test(r.name) && r.sel && !r.rec, 'clip « Capture audio » choisi, sans lancer l’enregistrement : ' + JSON.stringify(r));
+  expect(r.dur > 1.2 && r.dur < 3, 'la durée entendue : ' + r.dur);
+  near(r.hz, 440, 8, 'le son du micro (440 Hz)');
+  expect(/capturées/.test(await page.textContent('#toast')), 'message de fin');
+  await page.keyboard.press('Control+z'); expect(!(await proj()).tracks[4].clips.length, 'annulable');
+  await S(() => window.kh.engine.closeInput());
+});
+test('CA02', 'Capture audio (V39)', 'Des notes jouées pendant que le micro entend un son continu sont capturées en notes ; un micro muet ne donne rien ; la mémoire disparaît à la fermeture de l’entrée', async () => {
+  await S(async () => { const k = window.kh, e = k.engine; e.stop(); e.seek(0); k.v28.capLog.clear(); await e.openInput(''); e.setInput(1, false); });
+  await sleep(700);
+  await S(() => { const k = window.kh; k.S.selTrack = k.S.project.tracks[1].id; k.commit(); });
+  await page.evaluate(() => window.kh.onMidi([0x90, 72, 100])); await sleep(150); await page.evaluate(() => window.kh.onMidi([0x80, 72, 0])); await sleep(80);
+  const n0 = (await proj()).tracks.length;
+  await page.keyboard.press('Shift+R'); await sleep(150);
+  let p = await proj(); const last = p.tracks.find(t => t.clips.some(c => c.name === 'Capture'));
+  expect(last && last.clips.some(c => c.notes?.some(n => n.p === 72)), 'la note jouée après le micro est capturée en notes');
+  expect(p.tracks.every(t => !t.clips.some(c => /Capture audio/.test(c.name))), 'pas de clip audio');
+  // Micro muet : la mémoire n'entend que du silence.
+  await S(() => { window.kh.engine.setInput(0, false); window.kh.v28.capLog.clear(); });
+  await sleep(300); await S(() => window.kh.engine.ring.clear()); await sleep(400);
+  const before = JSON.stringify((await proj()).tracks.map(t => t.clips.length));
+  await S(() => window.kh.v39.captureAudio()); await sleep(100);
+  expect(/silence/.test(await page.textContent('#toast')) && JSON.stringify((await proj()).tracks.map(t => t.clips.length)) === before, 'rien capturé d’un micro muet');
+  const closed = await S(() => { const e = window.kh.engine; e.closeInput(); return e.ring === undefined; });
+  expect(closed, 'la mémoire disparaît avec l’entrée');
+  expect(n0 > 0, 'projet');
+});
+test('CA03', 'Capture audio (V39)', 'Chanté pendant la lecture : le clip capturé tombe à l’endroit du morceau où le son a été entendu', async () => {
+  await S(async () => { const k = window.kh, e = k.engine; e.stop(); e.seek(0); k.S.project.loop = false; k.S.project.bpm = 120; k.S.selTrack = k.S.project.tracks[4].id; k.S.project.tracks[4].clips = []; k.commit(); await e.openInput(''); e.setInput(0, false); });
+  await sleep(300); await S(() => window.kh.engine.ring.clear());
+  await S(() => window.kh.engine.play()); await sleep(1500);
+  const at = await S(() => { const e = window.kh.engine; e.setInput(1, false); return e.currentStep(); });
+  await sleep(900); await S(() => window.kh.engine.setInput(0, false)); await sleep(400);
+  await S(() => window.kh.v39.captureAudio()); await S(() => window.kh.engine.stop());
+  const c = (await proj()).tracks[4].clips[0];
+  expect(c, 'clip capturé');
+  // Le clip commence au pas entier avant l'avance de 0,25 s (2 pas à 120 BPM) ; on tolère les latences du navigateur.
+  near(c.start, Math.floor(at - 2), 2, `placé dans le morceau (son entendu au pas ${at.toFixed(2)})`);
+  expect(c.start > 4, 'pas à la tête de lecture du départ');
+  await S(() => window.kh.engine.closeInput());
+});
+
 (async () => {
   // SharedArrayBuffer activé comme dans la version bureau en mode natif (cas NAT et AU, module natif simulé).
   browser = await chromium.launch({ executablePath: process.env.KH_CHROMIUM_PATH || undefined, args: ['--enable-features=SharedArrayBuffer', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}`, '--autoplay-policy=no-user-gesture-required'] });

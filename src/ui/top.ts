@@ -7,7 +7,7 @@ import { showLighten } from './lighten';
 import { addSig } from '../actions/meter';
 import { showScore } from './score';
 import { pickVideo } from '../actions/video';
-import { captureMidi } from '../actions/midi';
+import { capture } from '../actions/capture-audio';
 import { showBand } from './band';
 import { engine } from '../audio/engine';
 import { LANGS, Lang, lang, setLang, t } from '../i18n';
@@ -179,7 +179,7 @@ export function buildTop(onLang: () => void) {
       b('bTap', 'pill', 'Tap', t('top.tapTip'), tapTempo), sig,
       tgl('bMetro', '♪', t('top.metroTip'), () => { S.project.metronome = !S.project.metronome; commit(); }),
       tgl('bLoop', '⟲', t('top.loopTip'), () => { S.project.loop = !S.project.loop; commit(); }),
-      take, b('bCapture', 'pill', '⊕', t('cap.tip'), () => { captureMidi(); })),
+      take, b('bCapture', 'pill', '⊕', t('cap.tip'), () => { capture(); })),
     more);
 
   // Barre d'arrangement (V18), juste au-dessus des pistes : ajout de pistes (comme la maquette), grille, zoom, tempo, repères, notes.

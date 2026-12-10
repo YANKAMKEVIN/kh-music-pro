@@ -2,7 +2,7 @@
 // selon l'état du morceau, les envoie à la version bureau, et exécute la commande choisie. Dans le navigateur, sans version
 // bureau, rien n'est envoyé : la page garde ses propres boutons, qui restent la référence (le menu ne fait que les doubler).
 import { addTrack, canFreeze, copyClip, deleteClip, deleteTrack, deskFiles, duplicateClip, duplicateTrack, freezeTrack, groupSelected, hasClipCopy, openRecentFile, pasteClip, splitClip, toggleRecord, unfreezeTrack } from '../actions';
-import { captureMidi } from '../actions/midi';
+import { capture } from '../actions/capture-audio';
 import { engine } from '../audio/engine';
 import { t } from '../i18n';
 import { Command, MenuId, MenuSpec, MenuState, menuSpec } from '../model/appmenu';
@@ -71,7 +71,7 @@ const RUN: Record<Command, () => void> = {
   'track.group': groupSelected, 'track.mute': toggleTrack('mute'), 'track.solo': toggleTrack('solo'),
   'track.freeze': () => { const tr = findTrack(S.selTrack); if (tr?.frozen) unfreezeTrack(tr.id); else if (tr) void freezeTrack(tr.id); },
   'track.alts': () => { if (S.selTrack) showAlts(S.selTrack); }, 'track.lighten': press('bLite'),
-  'tr.play': () => engine.toggle(), 'tr.stop': () => engine.stop(), 'tr.start': () => engine.seek(0), 'tr.rec': () => { toggleRecord(); }, 'tr.capture': () => { captureMidi(); },
+  'tr.play': () => engine.toggle(), 'tr.stop': () => engine.stop(), 'tr.start': () => engine.seek(0), 'tr.rec': () => { toggleRecord(); }, 'tr.capture': () => { capture(); },
   'tr.loop': press('bLoop'), 'tr.metro': press('bMetro'), 'tr.countIn': press('bCount'), 'tr.punch': press('bPunch'),
   'tr.tap': press('bTap'), 'tr.tempo': press('bTempoAdd'), 'tr.sig': press('bSigAdd'), 'tr.marker': press('bMark'),
   'view.editor': showTab('editor'), 'view.mixer': showTab('mixer'), 'view.live': showTab('live'),
