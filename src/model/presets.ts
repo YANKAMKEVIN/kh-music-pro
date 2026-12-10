@@ -67,6 +67,11 @@ const DEFS: [string, string, P][] = [
   ['r_omarimba', 'realMallet', { ...real('omarimba', 0.002, 0.6), touch: 0 }],
   ['r_obells', 'realMallet', { ...real('obells', 0.002, 1.2), touch: 0 }],
   ['r_oupright', 'realKeys', { ...real('oupright', 0.002, 0.4), touch: 0 }],
+  // ---- V38 : instruments africains et saxophone ténor enregistrés (VCSL, domaine public) ----
+  ['r_abalafon', 'realAfrica', { ...real('abalafon', 0.002, 0.5), touch: 0 }],
+  ['r_akalimba', 'realAfrica', { ...real('akalimba', 0.002, 0.8), touch: 0 }],
+  ['r_ambira', 'realAfrica', { ...real('ambira', 0.002, 0.9), touch: 0 }],
+  ['r_osaxtenor', 'realWind', { ...real('osaxtenor', 0.012, 0.25), touch: 0 }],
   ['epiano', 'keys', { engine: 'fm', ratio: 1, fmAmt: 1.6, fmDecay: 0.35, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.003, d: 1.2, s: 0.25, r: 0.35 }],
   ['keys', 'keys', { wave: 'triangle', wave2: 'sine', detune: 3, mix2: 0.6, cutoff: 3200, reso: 0.5, envAmt: 0.2, a: 0.004, d: 0.5, s: 0.3, r: 0.3 }],
   ['organ', 'keys', { wave: 'sine', wave2: 'sine', detune: 1200, mix2: 0.6, cutoff: 6000, reso: 0.5, envAmt: 0, a: 0.01, d: 0.1, s: 1, r: 0.08 }],
@@ -118,8 +123,18 @@ const DEFS: [string, string, P][] = [
   ['ep_tine', 'modelKeys', { engine: 'tine', epBark: 0.35, epBell: 0.45, epTrem: 0, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.002, d: 2.2, s: 0.15, r: 0.35 }],
   ['ep_bark', 'modelKeys', { engine: 'tine', epBark: 0.85, epBell: 0.3, epTrem: 0, cutoff: 7000, reso: 0.5, envAmt: 0, a: 0.002, d: 1.8, s: 0.15, r: 0.3 }],
   ['ep_trem', 'modelKeys', { engine: 'tine', epBark: 0.3, epBell: 0.5, epTrem: 0.6, cutoff: 8000, reso: 0.5, envAmt: 0, a: 0.002, d: 2.4, s: 0.15, r: 0.4 }],
+  // ---- V38 : bruitages (source de bruit) ----
+  ['nz_breath', 'noise', { engine: 'noise', nzGain: 0, nzColor: 'white', nzTrack: 0.3, nzWidth: 0.8, nzSweep: 0, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.15, d: 0.3, s: 0.8, r: 0.5 }],
+  ['nz_wind', 'noise', { engine: 'noise', nzGain: 9, nzColor: 'pink', nzTrack: 0.8, nzWidth: 0.25, nzSweep: 0, cutoff: 3500, reso: 0.5, envAmt: 0, a: 1.2, d: 1, s: 0.9, r: 2 }],
+  ['nz_whoosh', 'noise', { engine: 'noise', nzGain: 15, nzColor: 'pink', nzTrack: 0.9, nzWidth: 0.3, nzSweep: -24, nzSweepT: 0.35, octave: 1, cutoff: 12000, reso: 0.5, envAmt: 0, a: 0.06, d: 0.35, s: 0, r: 0.15 }],
+  ['nz_rain', 'noise', { engine: 'noise', nzGain: 4, nzColor: 'pink', nzTrack: 0.2, nzWidth: 0.9, nzSweep: 0, cutoff: 11000, reso: 0.5, envAmt: 0, a: 0.5, d: 0.5, s: 0.85, r: 1.2 }],
+  ['nz_surf', 'noise', { engine: 'noise', nzGain: 6, nzColor: 'brown', nzTrack: 0.2, nzWidth: 0.9, nzSweep: 0, cutoff: 2500, reso: 0.5, envAmt: 0, a: 1.6, d: 1, s: 0.7, r: 2.5 }],
+  ['nz_fire', 'noise', { engine: 'noise', nzGain: 9.5, nzColor: 'brown', nzTrack: 0.5, nzWidth: 0.7, nzSweep: 0, cutoff: 5000, reso: 0.5, envAmt: 0, a: 0.3, d: 0.4, s: 0.8, r: 0.8 }],
+  ['nz_step', 'noise', { engine: 'noise', nzGain: 15.5, nzColor: 'brown', nzTrack: 0.7, nzWidth: 0.6, nzSweep: 7, nzSweepT: 0.04, octave: -1, cutoff: 4000, reso: 0.5, envAmt: 0, a: 0.002, d: 0.09, s: 0, r: 0.06 }],
+  ['nz_riser', 'noise', { engine: 'noise', nzGain: 12, nzColor: 'white', nzTrack: 0.85, nzWidth: 0.35, nzSweep: -36, nzSweepT: 3.5, cutoff: 14000, reso: 0.5, envAmt: 0, a: 3, d: 0.5, s: 1, r: 0.4 }],
+  ['nz_hit', 'noise', { engine: 'noise', nzGain: 8, nzColor: 'pink', nzTrack: 0.4, nzWidth: 0.8, nzSweep: 12, nzSweepT: 0.08, cutoff: 9000, reso: 0.5, envAmt: 0, a: 0.001, d: 0.25, s: 0, r: 0.2 }],
 ];
 export const PRESETS: Record<string, { cat: string; p: Omit<SynthParams, 'preset'> }> =
   Object.fromEntries(DEFS.map(([id, cat, p]) => [id, { cat, p: { ...SYNTH_BASE, ...p } }]));
-export const CATS = ['realKeys', 'realGuitar', 'realBass', 'realStrings', 'realBrass', 'realWind', 'realMallet', 'realPad', 'modelKeys', 'keys', 'bass', 'lead', 'pad', 'plucked', 'bell', 'wavetable', 'granular', 'physical', 'sampler'];
+export const CATS = ['realKeys', 'realGuitar', 'realBass', 'realStrings', 'realBrass', 'realWind', 'realMallet', 'realAfrica', 'realPad', 'modelKeys', 'keys', 'bass', 'lead', 'pad', 'plucked', 'bell', 'wavetable', 'granular', 'physical', 'noise', 'sampler'];
 export const makeSynth = (preset: string): SynthParams => ({ preset, ...(PRESETS[preset] ?? PRESETS.lead).p });

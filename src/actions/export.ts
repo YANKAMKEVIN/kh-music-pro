@@ -1,10 +1,10 @@
 import { pool, renderLanes } from '../audio/pool';
 // Exports (WAV, MP3, pistes séparées, MIDI) : plage, avancement, annulation, et analyse du mixage.
-import { analyze, encodeMp3, encodeWav, lastRender, renderOffline, renderProgress, RenderRange } from '../audio/engine';
+import { analyze, encodeMp3, encodeOgg, encodeWav, lastRender, renderOffline, renderProgress, RenderRange } from '../audio/engine';
 import { t } from '../i18n';
 import { commit, S } from '../store';
 import { exportMidi, importMidi, zip } from '../files';
-import { BAR, barStep, contentEnd } from '../types';
+import { BAR, barStep, contentEnd, markerSections, Project } from '../types';
 import { toast } from '../ui/dom';
 
 export function download(blob: Blob, name: string) {
@@ -17,7 +17,7 @@ const ascii = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(
 export const safeName = () => (S.project.name || 'project').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_') || 'project';
 /** Plage et fréquence de l'export choisies dans les options (V19). Le MIDI exporte toujours tout le morceau. */
 export function exportRange(p = S.project): RenderRange {
-  const e = p.exp, r: RenderRange = { tail: e.tail, rate: e.rate };
+  const e = p.exp, r: RenderRange = { tail: e.tail, rate: e.rate, loop: e.game };
   if (e.range === 'loop') { r.from = barStep(p, p.loopStart); r.to = barStep(p, p.loopStart + p.loopLen); }
   else if (e.range === 'bars') { const a = Math.max(1, Math.round(e.from)), b = Math.max(a, Math.round(e.to)); r.from = barStep(p, a - 1); r.to = barStep(p, b); }
   return r;
@@ -25,8 +25,9 @@ export function exportRange(p = S.project): RenderRange {
 /** Suffixe du nom de fichier : la plage exportée, pour ne pas confondre un extrait avec le morceau entier. */
 function rangeName(): string {
   const e = S.project.exp, p = S.project;
-  return e.range === 'loop' ? `_m${p.loopStart + 1}-${p.loopStart + p.loopLen}` : e.range === 'bars' ? `_m${Math.round(e.from)}-${Math.max(Math.round(e.from), Math.round(e.to))}` : '';
+  return (e.range === 'loop' ? `_m${p.loopStart + 1}-${p.loopStart + p.loopLen}` : e.range === 'bars' ? `_m${Math.round(e.from)}-${Math.max(Math.round(e.from), Math.round(e.to))}` : '') + (e.game ? '_loop' : '');
 }
+export { markerSections } from '../model/project';
 // ---------- Export : avancement et annulation ----------
 /** Export en cours : part faite (0..1), texte court (« Piste 3 sur 12 », « Encodage… ») ; la barre du haut s'abonne par `onChange`. */
 export const exportJob = { busy: false, pct: 0, label: '', onChange: () => { /* branché par ui/top.ts */ } };
@@ -66,10 +67,39 @@ export function exportMp3() {
     toast(t('toast.mp3Exported'));
   }, exportError);
 }
-export function exportWav() {
-  return runExport(async (_step, guard) => {
-    download(encodeWav(await guard(renderOffline(S.project, true, exportRange())), S.project.exp.bits), safeName() + rangeName() + '.wav');
+/** Format demandé, sinon celui des options (un bouton passe son événement de clic : ignoré). */
+const pickFmt = (f: unknown): 'wav' | 'ogg' => (f === 'ogg' || f === 'wav' ? f : S.project.exp.fmt === 'ogg' ? 'ogg' : 'wav');
+/** Encode au format choisi dans les options (V38 : WAV ou Ogg Vorbis). */
+const encodeAs = async (b: AudioBuffer, fmt: 'wav' | 'ogg') => (fmt === 'ogg' ? encodeOgg(b) : encodeWav(b, S.project.exp.bits));
+/** Bouton Exporter : au format et sur la plage des options ; « chaque section entre repères » donne une archive ZIP. */
+export function exportWav(f?: unknown) {
+  const fmt = pickFmt(f);
+  if (S.project.exp.range === 'marks') return exportSections(fmt);
+  return runExport(async (step, guard) => {
+    const buf = await guard(renderOffline(S.project, true, exportRange()));
+    if (fmt === 'ogg') step(1, 1, t('exp.encoding'));
+    download(await guard(encodeAs(buf, fmt)), safeName() + rangeName() + '.' + fmt);
     toast(lastRender.wamFailed ? t('toast.exportedNoWam', lastRender.wamFailed) : t('toast.exported'), lastRender.wamFailed ? 'error' : 'info');
+  }, exportError);
+}
+export const exportOgg = () => exportWav('ogg');
+/**
+ * Un fichier par section entre repères (V38), pour un lot de bruitages ou les morceaux d'un jeu : chaque section est rendue
+ * à part (le son de la section suivante n'y déborde pas), à son propre volume visé (« Niveau d'export ») : tous les fichiers
+ * du lot sortent au même volume perçu. Avec « boucle pour jeu vidéo », chaque section est une boucle.
+ */
+export function exportSections(f?: unknown) {
+  const fmt = pickFmt(f), p = S.project, list = markerSections(p);
+  if (!list.length) return toast(t(p.markers.length ? 'toast.emptyProject' : 'exp.noMarks'), 'error');
+  return runExport(async (step, guard) => {
+    const files: { name: string; data: Uint8Array }[] = [];
+    for (let i = 0; i < list.length; i++) {
+      step(i, list.length, t('exp.section', i + 1, list.length));
+      const sec = list[i], buf = await guard(renderOffline(p, true, { ...exportRange(p), from: sec.from, to: sec.to }));
+      files.push({ name: `${String(i + 1).padStart(2, '0')}_${ascii(sec.name)}.${fmt}`, data: new Uint8Array(await (await guard(encodeAs(buf, fmt))).arrayBuffer()) });
+    }
+    download(zip(files), safeName() + (p.exp.game ? '_loop' : '') + '_sections.zip');
+    toast(t('exp.sectionsDone', files.length));
   }, exportError);
 }
 /** Une piste = un fichier WAV, tous de la même durée, réunis dans une archive ZIP. */

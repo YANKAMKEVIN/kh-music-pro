@@ -63,14 +63,40 @@ ORCH = {
     'owindstac': (['BassoonStac.sfz', 'ClarinetStac.sfz', 'OboeStac.sfz', 'FluteStac.sfz'], [(0, 52), (53, 64), (65, 76), (77, 127)], 1, 2, '128k'),
     'opiccolo': (['PiccoloSus.sfz'], None, 1, 8, '128k'),
     'oupright': (['UprightPiano.sfz'], None, 2, 8, '128k'),
+    # V38 : instruments africains et saxophone ténor de VCSL (CC0), mappages SFZ de la branche `sfz` (échantillons au même endroit).
+    'abalafon': (['Idiophones/Struck Idiophones/Balafon - Traditional Mallet.sfz'], None, 2, 4, '128k'),
+    'akalimba': (['Idiophones/Plucked Idiophones/Kalimba, Kenya.sfz'], None, 2, 5, '128k'),
+    'ambira': (['Idiophones/Plucked Idiophones/Mbira dzaVadzimu Nyamaropa, Zimbabwe, Low B.sfz'], None, 2, 6, '128k'),
+    'osaxtenor': (['Aerophones/Reed Aerophones/Tenor Saxophone - Vibrato.sfz'], None, 1, 8, '128k'),
 }
+VCSL_SFZ = ('sgossner/VCSL', 'dfcf4a4918771eee884b96ad4493de82ef84daf6')
+VCSL_BANKS = {'abalafon', 'akalimba', 'ambira', 'osaxtenor'}
 # Instruments transpositeurs : la source les range à la note écrite, ils sonnent une octave plus haut (mesuré).
 # Dans KH Music Pro, une touche joue la note qui sonne.
 ORCH_SHIFT = {'oglock': 12, 'oxylo': 12, 'opiccolo': 12}
 # Timbales : les fûts enregistrés sont accordés à côté de leur note ; écart du ton principal mesuré
 # (pic du spectre, médiane des nuances et variantes, à 5 cents près) et corrigé à la lecture.
 ORCH_TUNE = {'otimpani': {42: 54, 46: -81, 49: -49, 52: -42, 54: -59}}
-for _bank in ORCH: SOURCES[_bank] = VSCO
+# V38 : balafon, kalimba et mbira ne sont pas accordés au tempérament égal (et le balafon est livré sans « tune »).
+# Écart mesuré par enregistrement (pic du spectre près de la note, 80 ms après l'attaque, accord de la source compris),
+# corrigé à la lecture dès 8 cents. Clé : nom du fichier source.
+ORCH_FIX = {
+    'abalafon': {'EthnicXylo_tradM_C#3_vl1_rr1_Mid.wav': -11, 'EthnicXylo_tradM_C#3_vl2_rr1_Mid.wav': -11, 'EthnicXylo_tradM_C#3_vl3_rr1_Mid.wav': -10,
+                 'EthnicXylo_tradM_F3_vl1_rr1_Mid.wav': -19, 'EthnicXylo_tradM_F3_vl2_rr1_Mid.wav': -19, 'EthnicXylo_tradM_F3_vl3_rr1_Mid.wav': -17,
+                 'EthnicXylo_tradM_F5_vl1_rr1_Mid.wav': 14, 'EthnicXylo_tradM_F5_vl2_rr1_Mid.wav': 14, 'EthnicXylo_tradM_F5_vl3_rr1_Mid.wav': 14},
+    'akalimba': {'Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.wav': 8, 'Mbira6_Normal_MainSpirit_C#3_k7_vl3_rr2.wav': 10, 'Mbira6_Normal_MainSpirit_D#3_k6_vl3_rr2.wav': -16,
+                 'Mbira6_Normal_MainSpirit_F#3_k10_vl3_rr2.wav': -13, 'Mbira6_Normal_MainSpirit_F#3_k5_vl3_rr2.wav': 21, 'Mbira6_Normal_MainSpirit_B3_k12_vl3_rr2.wav': -10,
+                 'Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav': -19, 'Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav': -27, 'Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav': -8},
+    'ambira': {'MBira4_pluck_Main_A#1_14_50_100_rr1.wav': -37, 'MBira4_pluck_Main_D#2_12_50_100_rr2.wav': 20, 'MBira4_pluck_Main_E2_10_50_100_rr3.wav': -16,
+               'MBira4_pluck_Main_F#2_8_50_100_rr2.wav': -10, 'MBira4_pluck_Main_G#2_6_50_100_rr1.wav': 8, 'MBira4_pluck_Main_A2_4_50_100_rr2.wav': -19,
+               'MBira4_pluck_Main_B2_13_50_100_rr3.wav': -31, 'MBira4_pluck_Main_D#3_15_50_100_rr1.wav': -12, 'MBira4_pluck_Main_G#3_7_50_100_rr2.wav': 20,
+               'MBira4_pluck_Main_E4_19_50_100_rr2.wav': 30, 'MBira4_pluck_Main_A4_22_50_100_rr3.wav': -15, 'MBira4_pluck_Main_B4_23_50_100_rr3.wav': -17,
+               'MBira4_pluck_Main_C#5_24_50_100_rr5.wav': -44},
+}
+# Lame la plus aiguë de la kalimba (Si4) : l'enregistrement ne contient que la résonance des autres lames, pas sa note. Écartée ;
+# le La4 couvre le haut du clavier.
+ORCH_SKIP = {'akalimba': {'Mbira6_Normal_MainSpirit_B4_k15_vl3_rr2.wav'}}
+for _bank in ORCH: SOURCES[_bank] = VCSL_SFZ if _bank in VCSL_BANKS else VSCO
 # Banks published only as release archives: URL, SHA256 of the archive, folder inside it.
 ARCHIVES = {
     'fsbs_guitar': ('https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-SFZ+FLAC-20260807.7z',
@@ -156,12 +182,16 @@ def orch_bank(bank):
     maps, bands = ORCH[bank][0], ORCH[bank][1]
     rows = []
     for i, name in enumerate(maps):
-        for r in sfz_regions(vsco_sfz(name)):
+        # VCSL : chemins d'échantillons relatifs au dossier du mappage.
+        text, folder = (download(bank, name).read_text(errors='replace'), name.rsplit('/', 1)[0] + '/') if bank in VCSL_BANKS else (vsco_sfz(name), '')
+        for r in sfz_regions(text):
             if 'sample' not in r or 'pitch_keycenter' not in r: continue
             key = int(r['pitch_keycenter'])
             if bands and not (bands[i][0] <= key <= bands[i][1]): continue
-            shift, fix = ORCH_SHIFT.get(bank, 0), ORCH_TUNE.get(bank, {}).get(key, 0)
-            path = (r.get('default_path', '') + r['sample']).replace('\\', '/')
+            path = folder + (r.get('default_path', '') + r['sample']).replace('\\', '/')
+            base = path.rsplit('/', 1)[-1]
+            if base in ORCH_SKIP.get(bank, ()): continue
+            shift, fix = ORCH_SHIFT.get(bank, 0), ORCH_TUNE.get(bank, {}).get(key, 0) + ORCH_FIX.get(bank, {}).get(base, 0)
             rr = int(r.get('seq_position', 1)) - 1
             if 'lorand' in r: rr = round(float(r['lorand']) * 4)   # variantes au hasard (0, 0,25…) : rangées dans l'ordre
             rows.append(dict(key=key + shift, lo=int(r.get('lokey', key)) + shift, hi=int(r.get('hikey', key)) + shift, lovel=int(r.get('lovel', 0)), hivel=int(r.get('hivel', 127)),
@@ -355,7 +385,9 @@ def main():
         dest = OUT / bank; dest.mkdir(parents=True, exist_ok=True)
         names = ['LICENSE.txt', 'README.txt'] if bank == 'fsbs_guitar' else ['LICENSE'] + ([] if bank == 'fashionbass' else ['README.md'])
         for name in names:
-            (dest / ('SOURCE-' + name)).write_bytes(download(bank, name).read_bytes())
+            # La branche `sfz` de VCSL n'a pas de LICENSE : même dépôt, celle de `master` (CC0).
+            src = 'percussion' if bank in VCSL_BANKS and name == 'LICENSE' else bank
+            (dest / ('SOURCE-' + name)).write_bytes(download(src, name).read_bytes())
         if bank == 'fashionbass':
             (dest / 'SOURCE-README.md').write_text('Fashionbass by Karoryfer Samples — CC0 1.0.\nSource repository has no README; this notice is generated by KH Music Pro.\nhttps://github.com/sfzinstruments/karoryfer.fashionbass\nNormal plucked notes from fashionbass_clean.sfz, 5 dynamics, 2 repetitions.\n')
         mappings = {'wurli': 'Wurlitzer EP200/Wurlitzer EP200.sfz', 'fashionbass': 'fashionbass_clean.sfz', 'fsbs_guitar': 'EGuitarFSBS-clean bridge 20260807.sfz'}

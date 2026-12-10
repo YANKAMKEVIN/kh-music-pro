@@ -11,7 +11,9 @@ root = Path(__file__).resolve().parents[1]
 ORCH = {'ostrings': 48, 'ospic': 64, 'opizz': 64, 'oviolin': 30, 'ocellos': 39, 'obass': 26, 'obasspizz': 56, 'otrumpet': 20,
         'otrombone': 44, 'ohorn': 66, 'otuba': 27, 'oflute': 20, 'oclarinet': 33, 'ooboe': 18, 'obassoon': 26, 'oharp': 23,
         'otimpani': 40, 'oglock': 6, 'oxylo': 8, 'omarimba': 10, 'obells': 4, 'otrem': 32, 'otrumpetmute': 16,
-        'obrassstac': 192, 'owindstac': 144, 'opiccolo': 5, 'oupright': 69}
+        'obrassstac': 192, 'owindstac': 144, 'opiccolo': 5, 'oupright': 69,
+        # V38 : VCSL (CC0) — balafon, kalimba, mbira, saxophone ténor
+        'abalafon': 18, 'akalimba': 14, 'ambira': 24, 'osaxtenor': 19}
 base = root / 'public/banks'
 provenance = json.loads((base / 'expressive-provenance.json').read_text())
 manifest = read_manifest()

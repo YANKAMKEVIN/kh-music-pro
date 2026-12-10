@@ -102,6 +102,17 @@ export function engineControls(tr: Track): HTMLElement[] | false {
     case 'tine':
       return [h('div', { class: 'engbox', data: { engine: 'tine' } }, h('div', { class: 'engrow' },
         num(sp, 'epBark', 0, 1, 0.01, 0.4, pct), num(sp, 'epBell', 0, 1, 0.01, 0.4, pct), num(sp, 'epTrem', 0, 1, 0.01, 0, pct)))];
+    case 'noise': {
+      // V38 : source de bruit pour les bruitages (couleur, bande qui suit la note, balayage à l'attaque)
+      const cur = sp.nzColor ?? 'white';
+      const colors = h('div', { class: 'segs', role: 'group', 'aria-label': t('syn.nzColor'), data: { role: 'nzcolor' } }, h('span', { class: 'lb' }, t('syn.nzColor')),
+        ...(['white', 'pink', 'brown'] as const).map(v => h('button', { class: 'seg' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), data: { v }, title: t('nz.' + v + 'Tip'), onclick: () => { sp.nzColor = v; commit(); } }, t('nz.' + v))));
+      const st = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)) + ' ' + t('syn.semi');
+      return [h('div', { class: 'engbox', data: { engine: 'noise' } }, colors, h('div', { class: 'engrow' },
+        num(sp, 'nzTrack', 0, 1, 0.01, 0.6, pct), num(sp, 'nzWidth', 0, 1, 0.01, 0.4, pct),
+        num(sp, 'nzSweep', -48, 48, 1, 0, st), num(sp, 'nzSweepT', 0.01, 4, 0.01, 0.25, sec),
+        num(sp, 'nzGain', -12, 24, 0.5, 0, v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB')))];
+    }
     default: return false;
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "kh-music-pro",
   "private": true,
-  "version": "0.37.1",
+  "version": "0.38.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -41,7 +41,8 @@
     "onnxruntime-web": "1.31.1",
     "opensheetmusicdisplay": "^3.0.0",
     "qrcode-generator": "^2.0.4",
-    "svg2pdf.js": "^2.9.0"
+    "svg2pdf.js": "^2.9.0",
+    "wasm-media-encoders": "^0.7.0"
   },
   "description": "Studio de musique : beatmaking, enregistrement, mixage et live.",
   "author": "KH Music Pro",

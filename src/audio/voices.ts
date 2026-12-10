@@ -1,5 +1,5 @@
 /** Voix : boîte à rythmes synthétisée, pads, instruments mélodiques (synthés, échantillons, corde pincée). */
-import { playGranular, playOrgan, playPhysical, playTine, playWavetable } from './synths';
+import { noiseOffset, playGranular, playNoise, playOrgan, playPhysical, playTine, playWavetable } from './synths';
 import { KITS, type NoteExpr, type Pt, type SynthParams, type Track } from '../types';
 import { drumBank, drumSample, expressiveSample, recordedDynamics, sampleFor } from './banks';
 import type { Buffers, Mix, Voice } from './graph';
@@ -224,6 +224,9 @@ export function playNote(mix: Mix, dest: AudioNode, p: SynthParams, midi: number
       : p.engine === 'phys' ? playPhysical(mix, filt, p, freq, t, vel) : p.engine === 'organ' ? playOrgan(mix, filt, p, freq, t) : playTine(mix, filt, p, freq, t, vel);
     if (!e) return;
     srcs.push(...e.srcs); level = e.level; extraStop = e.stop;
+  } else if (p.engine === 'noise') {
+    // Source de bruit (V38) : bruitages.
+    const e = playNoise(mix, filt, p, freq, t); srcs.push(...e.srcs); level = e.level; startOff = noiseOffset(freq);
   } else if (p.engine === 'sampler') {
     const buf0 = p.bufferId ? buffers?.get(p.bufferId) : undefined;
     if (!buf0) return;

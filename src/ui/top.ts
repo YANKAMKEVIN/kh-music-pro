@@ -1,4 +1,5 @@
-import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
+import { addMarker, addTempo, cancelExport, deskFiles, exportJob, exportMidiFile, exportMp3, exportOgg, exportStems, exportWav, filesPicked, importMidiFile, openFile, openProjectFile, openRecentFile, pickAudio, renameProject, saveFile, saveFileAs, tapTempo, toggleRecord } from '../actions';
+import { markerSections } from '../actions/export';
 import { showLoops } from './loops';
 import { showConnections } from './connections';
 import { hasUpdater, showUpdates } from './update';
@@ -140,7 +141,7 @@ export function buildTop(onLang: () => void) {
     h('div', { class: 'mrow' }, h('label', { class: 'mini-in' }, '⟲ ' + t('top.from'), num('loopS', t('top.loopS'), 1, 999, setLoop)),
       h('label', { class: 'mini-in' }, t('top.to'), num('loopE', t('top.loopE'), 1, 999, setLoop))));
   const exportMore = drop('mExport', ['▾'], t('top.exportMore'),
-    item('bMp3', t('top.mp3'), exportMp3), item('bStems', t('top.stems'), exportStems), item('bMidiOut', t('top.midiOut'), exportMidiFile), item('bScore', t('score.menu'), () => showScore()),
+    item('bMp3', t('top.mp3'), exportMp3), item('bOgg', t('top.ogg'), exportOgg), item('bStems', t('top.stems'), exportStems), item('bMidiOut', t('top.midiOut'), exportMidiFile), item('bScore', t('score.menu'), () => showScore()),
     item('bExpOpts', [icon('gear', 15), ' ' + t('exp.menu')], showExportOptions));
   const settings = drop('mSettings', [icon('gear', 17)], t('top.settings'),
     item('bMidi', [icon('midi', 15), ' ' + t('top.midiTip')], midiConnect), item('bAudio', [icon('wrench', 15), ' ' + t('aud.title')], showAudio),
@@ -215,7 +216,8 @@ function syncExport() {
 export function exportSummary(): string {
   const e = S.project.exp, p = S.project;
   const range = e.range === 'loop' ? t('exp.sumLoop', p.loopStart + 1, p.loopStart + p.loopLen) : e.range === 'bars' ? t('exp.sumBars', Math.round(e.from), Math.max(Math.round(e.from), Math.round(e.to))) : t('exp.sumAll');
-  return `WAV ${e.bits} ${t('exp.bitsUnit')} · ${e.rate === 48000 ? '48' : '44,1'} kHz · ${range}`;
+  const r2 = e.range === 'marks' ? t('exp.sumMarks', markerSections(p).length) : range;
+  return `${e.fmt === 'ogg' ? 'Ogg Vorbis' : `WAV ${e.bits} ${t('exp.bitsUnit')}`} · ${e.rate === 48000 ? '48' : '44,1'} kHz · ${r2}${e.game ? ' · ' + t('exp.sumGame') : ''}`;
 }
 /** Options d'export (V19) : plage (tout, boucle, mesures X à Y), queue de son, WAV 16 ou 24 bits, 44,1 ou 48 kHz. Gardées dans le projet. */
 export function showExportOptions() {
@@ -232,8 +234,14 @@ export function showExportOptions() {
     return i;
   };
   const from = num('from', t('exp.from')), to = num('to', t('exp.to'));
-  const bars = () => { from.disabled = to.disabled = e.range !== 'bars'; from.value = String(e.from); to.value = String(e.to); };
+  const bars = () => { from.disabled = to.disabled = e.range !== 'bars'; from.value = String(e.from); to.value = String(e.to); tail.disabled = e.game; bits.disabled = e.fmt === 'ogg'; };
   const tail = h('input', { type: 'checkbox', checked: e.tail, data: { role: 'exptail' } }); tail.onchange = () => set(() => { e.tail = tail.checked; });
+  // V38 : boucle pour jeu vidéo (la queue est repliée sur le début, la case « queue » n'a alors plus d'effet)
+  const game = h('input', { type: 'checkbox', checked: e.game, data: { role: 'expgame' } }); game.onchange = () => set(() => { e.game = game.checked; });
+  const fmt = h('select', { 'aria-label': t('exp.fmt'), data: { role: 'expfmt' } }, h('option', { value: 'wav', selected: e.fmt !== 'ogg' }, 'WAV'), h('option', { value: 'ogg', selected: e.fmt === 'ogg' }, t('exp.fmtOgg')));
+  fmt.onchange = () => set(() => { e.fmt = fmt.value === 'ogg' ? 'ogg' : 'wav'; });
+  const level = h('select', { 'aria-label': t('mix.target'), title: t('mix.targetTip'), data: { role: 'explevel' } }, ...[0, -14, -16, -11, -9, -23].map(v => h('option', { value: String(v), selected: p.target === v }, t('mix.target' + v))));
+  level.onchange = () => set(() => { p.target = +level.value; });
   const bits = h('select', { 'aria-label': t('exp.bits'), data: { role: 'expbits' } }, ...[16, 24].map(b => h('option', { value: String(b), selected: e.bits === b }, t('exp.bitsOpt' + b))));
   bits.onchange = () => set(() => { e.bits = +bits.value as 16 | 24; });
   const rate = h('select', { 'aria-label': t('exp.rate'), data: { role: 'exprate' } }, ...[[44100, '44,1 kHz'], [48000, '48 kHz']].map(([v, l]) => h('option', { value: String(v), selected: e.rate === v }, String(l))));
@@ -243,9 +251,12 @@ export function showExportOptions() {
     h('fieldset', { class: 'eset' }, h('legend', {}, t('exp.range')),
       radio('all', t('exp.all')), radio('loop', t('exp.loop', p.loopStart + 1, p.loopStart + p.loopLen)),
       h('div', { class: 'eopt' }, radio('bars', t('exp.bars')), h('label', { class: 'mini-in' }, t('exp.from'), from), h('label', { class: 'mini-in' }, t('exp.to'), to)),
-      h('label', { class: 'eopt' }, tail, t('exp.tail'))),
+      radio('marks', t('exp.marks', markerSections(p).length)),
+      h('label', { class: 'eopt' }, tail, t('exp.tail')),
+      h('label', { class: 'eopt' }, game, t('exp.game')), h('p', { class: 'tip' }, t('exp.gameTip'))),
     h('fieldset', { class: 'eset' }, h('legend', {}, t('exp.format')),
-      h('label', { class: 'fld' }, t('exp.bits'), bits), h('label', { class: 'fld' }, t('exp.rate'), rate), h('p', { class: 'tip' }, t('exp.formatTip'))),
+      h('label', { class: 'fld' }, t('exp.fmt'), fmt), h('label', { class: 'fld' }, t('exp.bits'), bits), h('label', { class: 'fld' }, t('exp.rate'), rate),
+      h('label', { class: 'fld' }, t('mix.target'), level), h('p', { class: 'tip' }, t('exp.formatTip'))),
     sum,
     h('form', { method: 'dialog', class: 'erow' }, h('button', { type: 'button', class: 'pill accent', id: 'bExpGo', onclick: () => { d.close(); exportWav(); } }, t('exp.go')), h('button', { class: 'pill' }, t('lib.close'))));
   bars(); d.showModal();
