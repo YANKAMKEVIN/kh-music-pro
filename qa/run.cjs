@@ -2659,10 +2659,10 @@ test('GE06', 'Gestes réels', 'Au clavier seul : un curseur du mixeur garde le f
   const still = await page.evaluate(m => document.activeElement === document.querySelector(m), m); await page.keyboard.press('Enter'); await sleep(100);
   expect(still && !(await proj()).tracks[0].mute, `bouton : focus gardé ${still}, piste rétablie au second appui`);
 });
-test('SB01', 'Navigateur de sons', 'Les 120 sons (9 bruitages et 4 instruments de la V38 compris), les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
+test('SB01', 'Navigateur de sons', 'Les 121 sons (9 bruitages et 4 instruments de la V38, kora de la V39 compris), les familles et les commandes du navigateur sont nommés dans les trois langues', async () => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.evaluate(l => window.kh.setLang(l), lang); await soundsOpen();
-    near(await page.$$eval('#sounds [data-sound]', es => es.length), 120, 0, 'sons');
+    near(await page.$$eval('#sounds [data-sound]', es => es.length), 121, 0, 'sons');
     near(await page.$$eval('[data-role=sound-family] option', es => es.length), 22, 0, 'familles');
     expect(await page.$eval('[data-role=sound-search]', e => document.activeElement === e), 'recherche non focalisée');
     const bad = await page.$$eval('#sounds button, #sounds input, #sounds select', es => es.filter(e => !(e.getAttribute('aria-label') || e.textContent.trim())).length); near(bad, 0, 0, 'commandes sans nom');
@@ -2739,7 +2739,7 @@ test('SB08', 'Navigateur de sons', 'Des favoris invalides sont ignorés et le sa
   near(await page.$$eval('#sounds [data-sound]', es => es.length), 1, 0, 'favoris valides'); expect(await page.$(soundRow('r_air')), 'favori valide absent');
   await page.click('[data-act=sound-favorites]'); await page.fill('[data-role=sound-search]', 'sampler');
   await page.click(soundRow('sampler') + ' [data-act=sound-preview]'); expect((await page.textContent('.sound-status')).includes('Chargez'), 'sampler vide non expliqué'); await closeSounds();
-  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 120, 0, 'favoris corrompus'); await closeSounds();
+  await S(() => localStorage.setItem('kh-sound-favorites', '{')); await soundsOpen(); near(await page.$$eval('#sounds [data-sound]', es => es.length), 121, 0, 'favoris corrompus'); await closeSounds();
 });
 test('SB09', 'Navigateur de sons', 'Une préécoute indisponible signale l’échec puis fonctionne après réessai', async () => {
   await reset(); await sleep(750); await page.reload(); await page.waitForSelector('.clip'); await reset();
@@ -10262,7 +10262,7 @@ test('SX01', 'Navigateur de sons', 'Tags de caractère : filtrer par plusieurs t
   const near12 = await page.$$eval('#sounds [data-sound]', e => e.map(x => x.dataset.sound)); expect(near12.length === 12 && !near12.includes('ph_marimba'), 'sons semblables : ' + near12);
   expect(await page.$eval('#sounds .sound-tags', e => e.hidden), 'les tags se masquent en mode « semblables »');
   expect((await page.textContent('#sounds [data-sound] small')).includes('ressemblance'), 'ressemblance affichée');
-  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 120, 'retour à tous les sons');
+  await page.click('#sounds [data-act=sound-unlike]'); expect(await page.$$eval('#sounds [data-sound]', e => e.length) === 121, 'retour à tous les sons');
   await page.click(soundRow('org_jazz') + ' [data-act=sound-use]'); expect(await S(() => window.kh.S.project.tracks[1].synth.preset === 'org_jazz'), 'choisir un son de la V25');
 });
 test('V25L', 'Synthés (V25)', 'Trois langues et accès au doigt : réglages des synthés, boucles et tags', async () => {
