@@ -1498,3 +1498,8 @@ Premier lot de la feuille de route « vers Ableton et Logic ». Format de projet
 - QA : GM01–GM04 (boucle de jeu, OGG, sections, options traduites et au clavier), NZ01–NZ04 (pentes des couleurs, 9 bruitages propres et reproductibles, bande qui suit la note, balayage, éditeur), AF01–AF04 (menu et crédits, couverture et nuances, justesse de 35 notes, jeu : nuances du balafon, résonance, saxophone tenu 10 s).
 - Pas vérifié : import des OGG dans Godot ou Unity eux-mêmes (le fichier est relu par Chromium et par la vérification de l'archive), écoute à l'oreille des bruitages et des instruments africains.
 
+### 44. Version 0.38.1 (10/12/2026) — boucle de section sans claquement
+- Signalé en faisant la musique du Trône vacant : une section exportée en boucle commençait par la fin de la section d'avant (notes tenues au-delà du repère, réverb), d'où un claquement à chaque reprise. Le rendu d'un extrait garde volontairement ce qui sonne déjà (XP04, utile pour un extrait du morceau) ; pour une boucle, c'est faux : dans le jeu, c'est la fin de la section elle-même qui précède son début.
+- `model/project.ts sectionOnly(p, from)` : retire les clips finis avant `from`, rogne ceux qui le chevauchent (une note commencée avant n'est pas rejouée ; audio : décalage dans le son, prises, comping et enveloppe suivent, fondu d'entrée de 0,05 pas). `renderOffline` l'applique quand `range.loop` et `from > 0`.
+- QA GM05 (la 220 tenu de A au-delà du repère : présent au début de B dans le morceau, absent de la boucle de B ; raccord sans claquement ; échoue sans le correctif) ; test unitaire de `sectionOnly`.
+

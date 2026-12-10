@@ -3,7 +3,7 @@ import { ensureBanks } from './banks';
 import { gainLimit, lufs, peakOf } from './loudness';
 import { Mix, scheduleStep, swingT } from './graph';
 import { buffers } from '../store';
-import { allStrips, contentEnd, Project, timeOf } from '../types';
+import { allStrips, contentEnd, Project, sectionOnly, timeOf } from '../types';
 
 // ---------- Export : rendu hors-ligne + encodage WAV ----------
 /** Ce que le dernier rendu n'a pas pu inclure. */
@@ -86,6 +86,8 @@ export interface RenderRange { from?: number; to?: number; tail?: boolean; rate?
   /** V38 : boucle pour jeu vidéo — fichier de la longueur exacte de la plage, la queue de son (réverb, relâchements) repliée sur le début. */
   loop?: boolean }
 export async function renderOffline(p: Project, normalize = true, range: RenderRange = {}): Promise<AudioBuffer> {
+  // Boucle de jeu : rien de ce qui commence avant la plage (notes tenues, réverb de la section d'avant) ; sa propre queue est repliée sur son début.
+  if (range.loop && (range.from ?? 0) > 0) p = sectionOnly(p, range.from!);
   const full = contentEnd(p), from = Math.max(0, range.from ?? 0), end = Math.max(from, range.to ?? full);
   if (!full || end <= from) throw new Error('empty');
   const failed = await ensureBanks(p);
