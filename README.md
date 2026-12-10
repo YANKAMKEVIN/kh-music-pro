@@ -16,6 +16,10 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.38.1 (10/12/2026)
+
+- **Boucle d'une section sans claquement.** Exportée en boucle pour jeu vidéo, une section commençait avec la fin de la section d'avant (note encore tenue, réverb), ce qui faisait un claquement à chaque reprise dans le jeu. Désormais, une boucle de section ne contient que ce qui commence dans la section, plus sa propre fin reportée sur son début.
+
 ## Version 0.38.0 (10/12/2026)
 
 - **Musique de jeu vidéo.** Dans « Options d'export… » :

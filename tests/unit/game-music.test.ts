@@ -34,3 +34,14 @@ describe('V38 : couleurs de bruit', () => {
     expect(w).toBeGreaterThan(p * 2); expect(p).toBeGreaterThan(b * 2);
   });
 });
+
+describe('V38.1 : section seule pour une boucle de jeu', () => {
+  it('retire ce qui finit avant la section et rogne ce qui la chevauche, sans toucher au projet d’origine', async () => {
+    const { sectionOnly } = await import('../../src/model/project');
+    const p = blankProject(), tr = p.tracks.find(t => t.type === 'synth')!;
+    tr.clips = [{ id: 'a', name: 'a', start: 0, len: 16, offset: 0, patLen: 16, notes: [] }, { id: 'b', name: 'b', start: 8, len: 32, offset: 0, patLen: 16, notes: [] }] as never;
+    const q = sectionOnly(p, 16), c = q.tracks.find(t => t.type === 'synth')!.clips;
+    expect(c.map(x => [x.id, x.start, x.len, x.offset])).toEqual([['b', 16, 24, 8]]);
+    expect(tr.clips.length).toBe(2);
+  });
+});

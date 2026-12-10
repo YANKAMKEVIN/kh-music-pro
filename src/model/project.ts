@@ -2,7 +2,8 @@
 import type { Clip, ExportOpts, Project, Track, TrackType } from '../types';
 import { t } from '../i18n';
 import { uid } from './ids';
-import { BAR } from './timing';
+import { BAR, srcStep } from './timing';
+import { compSlice } from './comp';
 import { COLORS, NPADS } from './music';
 import { SYNTH_BASE, makeSynth } from './presets';
 import { validOut } from './groups';
@@ -183,3 +184,28 @@ export function markerSections(p: Project): { name: string; from: number; to: nu
   ms.forEach((m, i) => { const to = i + 1 < ms.length ? ms[i + 1].s : end; if (to > m.s) out.push({ name: m.name, from: m.s, to }); });
   return out;
 }
+/**
+ * Section seule (V38.1, boucle de jeu) : le projet sans rien de ce qui commence avant le pas `from`. Les clips qui finissent avant
+ * sont retirés ; ceux qui chevauchent `from` sont rognés à gauche (une note commencée avant n'est pas rejouée ; un son audio repart
+ * de là, avec un fondu d'entrée très court contre le clic). Une boucle ne doit pas commencer par la fin de la section d'avant :
+ * dans le jeu, c'est sa propre fin qui précède son début.
+ */
+export function sectionOnly(p: Project, from: number): Project {
+  const q: Project = JSON.parse(JSON.stringify(p));
+  if (from <= 0) return q;
+  for (const tr of q.tracks) {
+    tr.clips = tr.clips.filter(c => c.start + c.len > from);
+    for (const c of tr.clips) {
+      if (c.start >= from) continue;
+      const cut = from - c.start;
+      if (tr.type === 'audio') {
+        const sec = cut * srcStep(q, c); c.offset += sec; if (c.takes) c.takes = c.takes.map(x => x + sec);
+        c.fadeIn = 0.05; delete c.xfade; compSlice(c, cut, c.len);
+        if (c.env) c.env = c.env.map(x => ({ s: x.s - cut, v: x.v }));
+      } else c.offset = ((c.offset ?? 0) + cut) % (c.patLen || c.len);
+      c.start = from; c.len -= cut;
+    }
+  }
+  return q;
+}
+

@@ -12452,6 +12452,24 @@ test('GM04', 'Musique de jeu (V38)', 'Options d’export du jeu traduites (angla
   await sleep(300); await page.keyboard.press('Control+z'); await sleep(150); near(await S(() => window.kh.S.project.target), 0, 0, 'annuler ramène le niveau');
 });
 
+test('GM05', 'Musique de jeu (V38)', 'Boucle d’une section : elle ne commence pas par la fin de la section d’avant (ni note tenue, ni réverb) ; le raccord fin → début ne claque pas', async () => {
+  const r = await S(async () => {
+    const k = window.kh, p = k.demoProject(); p.target = 0; p.bpm = 120; p.tracks = [p.tracks[1]]; const tr = p.tracks[0]; eval(window.__PURE); tr.synth.r = 1.2; tr.rev = 0.5; tr.dly = 0; tr.inserts = [];
+    // Section A (pas 0 à 32) : un la 220 tenu jusqu'au pas 40, au-delà du repère ; section B (32 à 64) : un la 440.
+    tr.clips = [{ id: 'c', name: 'c', start: 0, len: 64, offset: 0, patLen: 64, notes: [{ p: 57, s: 0, l: 40, v: 0.8 }, { p: 69, s: 34, l: 26, v: 0.8 }] }];
+    p.markers = [{ s: 0, name: 'A' }, { s: 32, name: 'B' }];
+    const sec = k.v38.markerSections(p)[1], L = (await k.renderOffline(p, false, { from: sec.from, to: sec.to, loop: true })).getChannelData(0);
+    const cut = (await k.renderOffline(p, false, { from: sec.from, to: sec.to, tail: false })).getChannelData(0);
+    const amp = (x, f, a, z) => { const sr = 44100, i0 = Math.floor(a * sr), n = Math.floor((z - a) * sr); let re = 0, im = 0; for (let i = 0; i < n; i++) { const w = 2 * Math.PI * f * i / sr; re += x[i0 + i] * Math.cos(w); im += x[i0 + i] * Math.sin(w); } return 2 * Math.hypot(re, im) / n; };
+    const n = L.length, dif = []; for (let i = n - 2000; i < n; i++) dif.push(Math.abs(L[i] - L[i - 1])); dif.sort((a, b) => a - b);
+    return { a220: amp(L, 220, 0, 0.2), cut220: amp(cut, 220, 0, 0.2), a440end: amp(L, 440, 3.2, 3.6), n, want: Math.round((k.timeOf(p, 64) - k.timeOf(p, 32)) * 44100), seam: Math.abs(L[0] - L[n - 1]) / (dif[Math.floor(dif.length * 0.99)] || 1e-9) };
+  });
+  near(r.n, r.want, 0, 'longueur exacte de la section');
+  expect(r.cut220 > 0.05, 'le la 220 de la section A doit déborder sur B dans le morceau : ' + r.cut220.toFixed(4));
+  expect(r.a220 < r.cut220 * 0.01, `la boucle de B commence par la fin de A : ${r.a220.toFixed(5)} (morceau : ${r.cut220.toFixed(4)})`);
+  expect(r.a440end > 0.05, 'B doit sonner dans sa boucle');
+  expect(r.seam < 3, 'claquement au raccord : ' + r.seam.toFixed(2));
+});
 // ---- Bruitages : source de bruit ----
 test('NZ01', 'Bruitages (V38)', 'Trois couleurs de bruit : blanc plat, rose −3 dB par octave, brun −6 dB par octave ; tirage fixe, crête maîtrisée', async () => {
   const r = await S(() => {
