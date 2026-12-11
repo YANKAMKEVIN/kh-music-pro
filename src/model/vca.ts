@@ -55,5 +55,6 @@ export function cleanVcas(p: Project) {
   const list = Array.isArray(raw) ? raw.filter(ok) : [];
   for (const v of list) { v.vol = Math.max(0, Math.min(VCA_MAX, v.vol)); if (typeof v.color !== 'string') v.color = COLORS[0]; if (v.mute !== true) delete v.mute; }
   if (list.length) p.vcas = list; else delete p.vcas;
-  for (const t of [...p.tracks, ...p.buses]) if (t.vca !== undefined && !list.some(v => v.id === t.vca)) delete t.vca;
+  // Un projet ancien n'a pas encore de bus (`migrate` les ajoute ensuite) : on ne lit que ce qui existe.
+  for (const t of [...p.tracks, ...(p.buses ?? [])]) if (t.vca !== undefined && !list.some(v => v.id === t.vca)) delete t.vca;
 }

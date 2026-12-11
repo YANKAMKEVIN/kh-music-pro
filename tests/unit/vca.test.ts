@@ -82,6 +82,11 @@ describe('relecture d’un projet avec des VCA', () => {
     expect(back.vcas!.map(v => [v.id, v.vol])).toEqual([['a', VCA_MAX]]);
     expect([back.tracks[0].vca, back.tracks[1].vca]).toEqual(['a', undefined]);
   });
+  it('un projet ancien sans bus se relit (bug trouvé par la QA P03)', () => {
+    const p = proj() as unknown as Record<string, unknown>; delete p.buses; delete p.vcas;
+    expect(() => cleanVcas(p as unknown as Project)).not.toThrow();
+    expect(() => upgradeProject(JSON.parse(JSON.stringify({ ...p, schema: 0 })))).not.toThrow();
+  });
   it('sans VCA valable, la liste disparaît', () => {
     const p = proj(); (p as unknown as { vcas: unknown }).vcas = 'abîmé'; p.tracks[0].vca = 'x';
     cleanVcas(p);

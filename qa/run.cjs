@@ -1780,11 +1780,13 @@ const REAL = ['r_piano', 'r_nylon', 'r_eguitar', 'r_ebass', 'r_abass', 'r_string
   // V36 : orchestre enregistré (VSCO 2 CE)
   ...ORCH_PRESETS,
   // V38 : instruments africains et saxophone ténor (VCSL)
-  'r_abalafon', 'r_akalimba', 'r_ambira', 'r_osaxtenor'];
+  'r_abalafon', 'r_akalimba', 'r_ambira',
+  // V39 : kora modélisée
+  'r_akora', 'r_osaxtenor'];
 /** Piste instrument seule jouant un vrai instrument, sans réverb. */
 const realProj = (id, notes, len = 16) => page.evaluate(([id, notes, len]) => { const k = window.kh; return window.qa.only(1, (p, t) => { p.bpm = 120; t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = len; c.patLen = len; c.notes = notes; }); }, [id, notes, len]);
 
-test('RI01', 'Vrais instruments', 'Les 64 instruments enregistrés se chargent et produisent un signal propre (27 d’orchestre depuis la 0.36.0, balafon, kalimba, mbira et saxophone ténor depuis la 0.38.0)', async () => {
+test('RI01', 'Vrais instruments', 'Les 65 instruments enregistrés se chargent et produisent un signal propre (27 d’orchestre depuis la 0.36.0, balafon, kalimba, mbira et saxophone ténor depuis la 0.38.0, kora modélisée depuis la 0.39.0)', async () => {
   const r = await S(async () => { const k = window.kh, out = {}; for (const id of Object.keys(k.PRESETS).filter(x => k.PRESETS[x].p.engine === 'multi')) { const p = window.qa.only(1, (p, t) => { t.rev = 0; t.synth = k.makeSynth(id); const c = t.clips[0]; c.len = 16; c.patLen = 16; c.notes = [48, 60, 64, 67].map((n, i) => ({ p: n, s: i * 4, l: 4, v: 0.8 })); }); out[id] = await window.qa.stats(p); } return out; });
   expect(Object.keys(r).join() === REAL.join(), `instruments : ${Object.keys(r)}`);
   for (const [id, s] of Object.entries(r)) { expect(s.bad === 0, `${id} : valeurs invalides`); expect(s.rms > 0.01, `${id} : inaudible (rms ${s.rms.toFixed(5)})`); expect(s.peak <= 0.97, `${id} : saturation (${s.peak})`); }
@@ -2397,7 +2399,7 @@ test('BN01', 'Banque généraliste', 'Les 18 nouveaux sons sont classés par fam
     await page.evaluate(l => window.kh.setLang(l), lang);
     const groups = await page.$$eval('[data-role=preset] optgroup', gs => gs.map(g => ({ label: g.label, ids: [...g.children].map(o => o.value), names: [...g.children].map(o => o.textContent) })));
     expect(groups.length === 21 && groups.every(g => g.label && !g.label.startsWith('cat.')), `familles manquantes en ${lang}`);
-    const all = groups.flatMap(g => g.ids); expect(all.length === 120 && new Set(all).size === 120, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36, 107 avec ses onze ajouts, 120 avec la V38
+    const all = groups.flatMap(g => g.ids); expect(all.length === 121 && new Set(all).size === 121, `catalogue : ${all.length} en ${lang}`);   // 57 avec la guitare FreePats (V20), 80 avec les synthés de la V25, 96 avec l’orchestre de la V36, 107 avec ses onze ajouts, 120 avec la V38, 121 avec la kora (V39)
     for (const id of NEW_BANK_PRESETS) {
       const g = groups.find(g => g.ids.includes(id));
       expect(g && g.names[g.ids.indexOf(id)] && !g.names[g.ids.indexOf(id)].startsWith('ins.'), `${id} non traduit en ${lang}`);
