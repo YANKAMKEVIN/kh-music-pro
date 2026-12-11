@@ -3,10 +3,12 @@ import { detectPitch } from './pitch';
 import { meterPos, rmsStep } from './dsp-math';
 import { hitPad, playNote, setLiveInstOf, Voice } from './graph';
 import type { PerNote } from './voices';
+import { artSynth } from '../model/articulations';
+import { AudioRing } from '../model/audio-capture';
 import { extCtl, extOff, extOn } from './midiout';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
-import { BAR, barStep, CtlKind, stepDur, SynthParams, Track } from '../types';
+import { BAR, barStep, CtlKind, durAt, stepDur, SynthParams, Track } from '../types';
 import { EngineCore, RecDone, RecMode } from './engine-core';
 export * from './render';
 export type { RecDone, RecMode } from './engine-core';
@@ -65,7 +67,7 @@ class Engine extends EngineCore {
       bend.offset.value = 0; cut.offset.value = 0; amp.gain.value = 1; bend.start(); cut.start();
       pn = { bend, cut, amp }; this.exprLive.set(key, { bend, cut, amp });
     } else this.exprLive.delete(key);
-    const v = playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers, pn);
+    const v = playNote(this.mix, n.input, track.art ? artSynth(track.synth, track.art) : track.synth, midi, this.ctx.currentTime + 0.003, null, vel, buffers, pn);
     if (v) this.voices.set(key, v);
   }
   /** Réglages par note des voix MPE en cours (V28). */
@@ -96,10 +98,10 @@ class Engine extends EngineCore {
     const e = this.exprLive.get(key);
     if (e) { this.exprLive.delete(key); const end = this.ctx.currentTime + 4; e.bend.stop(end); e.cut.stop(end); }
   }
-  previewNote(track: Track, midi: number, dur = 0.25) {
+  previewNote(track: Track, midi: number, dur = 0.25, art = track.art) {
     this.ctx.resume(); this.sync();
     const n = this.mix.tracks.get(track.id);
-    if (n && track.synth) playNote(this.mix, n.input, track.synth, midi, this.ctx.currentTime + 0.005, dur, 0.8, buffers);
+    if (n && track.synth) playNote(this.mix, n.input, artSynth(track.synth, art), midi, this.ctx.currentTime + 0.005, dur, 0.8, buffers);
   }
   private auditionToken = 0;
   private auditionGain?: GainNode;
@@ -185,11 +187,35 @@ class Engine extends EngineCore {
     gain.gain.value = gainVal; mon.gain.value = monVal; analyser.fftSize = 2048;
     src.connect(gain); gain.connect(analyser); gain.connect(mon).connect(this.mix.master);
     this.inp = { stream, src, gain, mon, analyser, device };
+    await this.startRing();
+  }
+  /** Capture audio après coup (V39) : les dernières secondes de l'entrée ouverte, gardées en mémoire. */
+  ring?: AudioRing;
+  private ringNode?: AudioWorkletNode;
+  private async startRing() {
+    try {
+      this.workletReady ??= this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+      await this.workletReady;
+      const inp = this.inp; if (!inp) return;
+      const node = new AudioWorkletNode(this.ctx, 'kh-rec', { numberOfInputs: 1, numberOfOutputs: 0 }), ring = new AudioRing(this.ctx.sampleRate);
+      node.port.onmessage = e => ring.push(e.data.f, e.data.ch, this.heardStep(e.data.f / this.ctx.sampleRate));
+      inp.gain.connect(node); this.ring = ring; this.ringNode = node;
+    } catch { /* navigateur sans AudioWorklet : pas de capture audio */ }
+  }
+  /** Pas du morceau que l'on entendait quand l'entrée a reçu l'instant `t` (latences comprises), null à l'arrêt ou en mode Live. */
+  heardStep(t: number): number | null {
+    if (!this.playing || this.mode !== 'arr') return null;
+    const outLat = (this.native ? this.native.latency().output : (this.ctx.outputLatency || 0)) + this.mix.pdcMax;
+    const heard = t - outLat - this.latency().input - S.recOffsetMs / 1000;
+    if (heard < this.runStart) return null;
+    const cs = this.currentStep();
+    return Math.max(0, cs - (this.ctx.currentTime - heard) / durAt(S.project, cs));
   }
   closeInput() {
     const i = this.inp;
     if (!i) return;
     i.src.disconnect(); i.gain.disconnect(); i.mon.disconnect(); i.stream?.getTracks().forEach(t => t.stop());
+    if (this.ringNode) { this.ringNode.port.onmessage = null; this.ringNode = undefined; this.ring = undefined; }
     if (i.src instanceof AudioWorkletNode) i.src.port.postMessage('stop');
     this.inp = undefined;
     // Mode natif : on referme aussi le micro du côté de la carte son (sinon il reste capté, pastille orange allumée).

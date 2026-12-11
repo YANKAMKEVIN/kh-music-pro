@@ -35,7 +35,7 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Groupes de pistes repliables et imbriqués, avec leur tranche — fait en 0.21.0
 - [ ] Dossiers et piles de pistes (sommation) — repoussé : les groupes repliables couvrent la sommation, mais il n'y a pas encore de piles de prises ni de piles d'instruments
 - [x] Couleurs de piste au choix — fait en 0.21.0
-- [ ] Faders VCA — repoussé : pas fait en 0.21.0, à reprendre dans une prochaine version
+- [x] Faders VCA — repoussé en 0.21.0, fait en 0.39.0 (V39 : tranche VCA, pistes, bus et groupes, coupure, report dans les faders)
 - [x] Vumètres RMS et LUFS pendant la lecture — fait en 0.21.0
 
 ## V22 · Effets de studio — M — livrée (0.22.0, 03/12/2026)
@@ -136,4 +136,5 @@ Point de départ : version 0.20.0. Elle reprend tous les manques et toutes les f
 - [x] Télécommande 2.1 : tout l'écran du téléphone utilisé (plus rien sous les onglets), icônes dessinées, tempo glissé au doigt, mixeur en dB, pads colorés, clavier sur deux rangées, liaison perdue signalée — fait en 0.37.1 (demande du propriétaire, 09/12/2026)
 - [x] Boucle de section sans claquement (la section d'avant ne déborde plus sur le début de la boucle) — fait en 0.38.1 (bug trouvé en faisant la musique du Trône vacant)
 - [x] V38 · Musique de jeu : export en boucle parfaite (queue reportée sur le début), Ogg Vorbis, un fichier par section entre repères ; moteur de bruit et 9 bruitages ; balafon, kalimba, mbira et saxophone ténor enregistrés (VCSL, domaine public) — fait en 0.38.0 (choix du propriétaire « Tout en V38 », 09/12/2026, d'après la musique du Trône vacant). Kora et djembé : aucun enregistrement libre trouvé
+- [x] V39 · Kora et djembé, et écarts restants du comparatif Ableton / Logic du 10/12/2026 : kora modélisée (aucun enregistrement libre note par note), kit de 16 djembés enregistrés (82 frappes CC0, freesound) ; articulations au choix sur une même piste d'orchestre (tenu, staccato, pizzicato, trémolo, sourdine, avec interrupteurs au clavier) ; faders VCA ; capture audio après coup (la capture MIDI existait depuis la V28) — fait en 0.39.0 (« Oui vas y » du propriétaire, 10/12/2026). Hors de portée ici : Ableton Link, VST3, signature des installateurs, Dolby Atmos
 - [x] V36 · Vrais instruments : orchestre enregistré en plusieurs nuances (cordes dont trémolo, cuivres dont sourdine et staccato, bois dont piccolo et staccato, harpe, contrebasse jazz, timbales, claviers de percussion, cloches, piano droit), 27 instruments du domaine public, téléchargés à la demande — fait en 0.36.0 (choix du propriétaire après la comparaison du 09/12/2026)

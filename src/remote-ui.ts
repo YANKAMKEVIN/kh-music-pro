@@ -44,7 +44,7 @@ export function tapTempo(taps: number[], now: number) {
 export type PadFamily = 'kick' | 'snare' | 'hat' | 'tom' | 'cym' | 'perc';
 const FAM: PadFamily[] = ['kick', 'snare', 'snare', 'hat', 'hat', 'tom', 'snare', 'perc', 'kick', 'snare', 'tom', 'tom', 'perc', 'cym', 'cym', 'perc'];
 /** Kit percussions : tout en percussions ; pad remplacé par un échantillon ou un instrument : famille inconnue, percussions aussi. */
-export const padFamily = (r: number, kit?: string, custom = false): PadFamily => (kit === 'percussion' || custom ? 'perc' : FAM[r] ?? 'perc');
+export const padFamily = (r: number, kit?: string, custom = false): PadFamily => (kit === 'percussion' || kit === 'djembe' || custom ? 'perc' : FAM[r] ?? 'perc');
 /** Volume (gain) en décibels, comme sur une console : « 0 dB » au gain 1, « −∞ » au silence. */
 export function dbText(g: number) {
   if (!(g > 0.0005)) return '−∞';

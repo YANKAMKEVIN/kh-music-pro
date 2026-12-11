@@ -112,7 +112,7 @@ export function stepSeq(tr: Track, c: Clip): HTMLElement {
     const p = rows[+el.dataset.r!], s = +el.dataset.s!, ns = at(c, p, s);
     if (!v) { if (!ns.length) return; c.notes = c.notes!.filter(n => !ns.includes(n)); }
     else if (ns.length) { if (ns.every(n => n.v === v)) return; ns.forEach(n => { n.v = v; }); }
-    else { c.notes!.push({ p, s, l: 1, v }); if (!engine.playing) engine.previewNote(tr, p); }
+    else { c.notes!.push({ p, s, l: 1, v, ...(tr.art ? { art: tr.art } : {}) }); if (!engine.playing) engine.previewNote(tr, p); }
     el.classList.toggle('on', !!v); el.classList.toggle('soft', v > 0 && v < 0.7); el.setAttribute('aria-pressed', String(!!v));
   };
   grid.onpointerdown = e => {

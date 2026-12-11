@@ -19,4 +19,4 @@ export const keyLabel = (k: string) => {
   return lang() === 'fr' ? ({ A: 'Q', Q: 'A', W: 'Z', Z: 'W' } as Record<string, string>)[k] ?? k : k;
 };
 export const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K'];
-export const padName = (tr: Track, r: number) => tr.pads?.[r]?.name ?? t(tr.kit === 'percussion' ? 'perc.' + r : drumBank(tr.kit) && hasKey('da' + r) ? 'da' + r : 'd' + r);
+export const padName = (tr: Track, r: number) => tr.pads?.[r]?.name ?? t(tr.kit === 'percussion' ? 'perc.' + r : tr.kit === 'djembe' ? 'djb.' + r : drumBank(tr.kit) && hasKey('da' + r) ? 'da' + r : 'd' + r);

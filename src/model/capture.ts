@@ -7,14 +7,15 @@
 import type { Note } from '../types';
 
 /** Un coup joué : piste, hauteur (ou rangée du pad), force, instants (secondes du contexte audio) et pas du morceau si la lecture tournait. */
-export interface Played { track: string; drum: boolean; p: number; v: number; t0: number; t1: number; s0: number | null; s1: number | null }
+export interface Played { track: string; drum: boolean; p: number; v: number; t0: number; t1: number; s0: number | null; s1: number | null; art?: number }
 export const CAPTURE = { keep: 120, gap: 3, max: 2000 };
 
 export class CaptureLog {
   ev: Played[] = [];
   private open = new Map<string, Played>();
-  on(track: string, drum: boolean, p: number, v: number, t: number, step: number | null) {
+  on(track: string, drum: boolean, p: number, v: number, t: number, step: number | null, art = 0) {
     const e: Played = { track, drum, p, v: Math.round(Math.max(0.01, Math.min(1, v)) * 100) / 100, t0: t, t1: drum ? t + 0.05 : t, s0: step, s1: drum && step !== null ? step + 0.25 : step };
+    if (art > 0) e.art = art; // articulation jouée (V39), gardée par la capture
     this.ev.push(e); if (!drum) this.open.set(track + ':' + p, e);
     // Mémoire bornée : on oublie ce qui a plus de deux minutes, et au-delà de 2000 coups.
     const old = t - CAPTURE.keep; while (this.ev.length && (this.ev.length > CAPTURE.max || this.ev[0].t1 < old && !this.isOpen(this.ev[0]))) this.ev.shift();
@@ -43,8 +44,8 @@ export function phraseNotes(ph: Played[], origin: number, bpm: number): { notes:
   const step = 15 / bpm, placed = ph.every(e => e.s0 !== null), t0 = Math.min(...ph.map(e => e.t0));
   const r = (x: number) => Math.round(x * 1000) / 1000;
   const abs = ph.map(e => placed
-    ? { p: e.p, s: e.s0!, l: Math.max(1 / 24, (e.s1 ?? e.s0! + 0.25) - e.s0!), v: e.v }
-    : { p: e.p, s: origin + (e.t0 - t0) / step, l: Math.max(1 / 24, (e.t1 - e.t0) / step), v: e.v });
+    ? { p: e.p, s: e.s0!, l: Math.max(1 / 24, (e.s1 ?? e.s0! + 0.25) - e.s0!), v: e.v, art: e.art }
+    : { p: e.p, s: origin + (e.t0 - t0) / step, l: Math.max(1 / 24, (e.t1 - e.t0) / step), v: e.v, art: e.art });
   const from = Math.min(...abs.map(n => n.s)), to = Math.max(...abs.map(n => n.s + n.l));
-  return { notes: abs.map(n => ({ p: n.p, s: r(n.s), l: r(n.l), v: n.v })), from, to };
+  return { notes: abs.map(n => ({ p: n.p, s: r(n.s), l: r(n.l), v: n.v, ...(n.art ? { art: n.art } : {}) })), from, to };
 }

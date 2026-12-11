@@ -6,6 +6,7 @@ import type { Project } from '../types';
 import { SUSTAIN_BANKS, SustainLoop, sustainSample } from './sustain';
 import { noteLoudness } from './loudness';
 import { EXPRESSIVE, ExpressiveEntry } from './expressive-manifest';
+import { artBanks } from '../model/articulations';
 
 export interface Sample { buf: AudioBuffer; off: number; gain: number; audible: boolean; lo?: number; hi?: number; tune?: number; held?: { buf: AudioBuffer; loop: SustainLoop } } // off = silence initial à sauter (s), gain = mise à niveau
 /** Identifiant de banque → dossier des fichiers. */
@@ -44,7 +45,9 @@ export const forgetBank = (id: string) => { loaded.delete(id); expressiveLoaded.
 
 /** New kits have their own IDs: old projects keep the original acoustic kit. */
 export const recordedDynamics = (bank?: string) => !!bank && EXPRESSIVE[bank]?.kind === 'instrument';
-export const drumBank = (kit?: string): string | undefined => kit === 'acoustic' ? 'drums' : kit === 'studio' ? 'studio_drums' : kit === 'percussion' ? 'percussion' : undefined;
+export const drumBank = (kit?: string): string | undefined => kit === 'acoustic' ? 'drums' : kit === 'studio' ? 'studio_drums' : kit === 'percussion' ? 'percussion' : kit === 'djembe' ? 'adjembe' : undefined;
+/** Kits sans grosse caisse ni caisse claire : chaque pad est une percussion (noms et couleurs à part, pas de « pompage » sur la grosse caisse). */
+export const handKit = (kit?: string) => kit === 'percussion' || kit === 'djembe';
 
 /** Lecture d'un fichier embarqué. XMLHttpRequest fonctionne aussi dans la version bureau (fichiers locaux). */
 function fetchBytes(url: string): Promise<ArrayBuffer> {
@@ -168,7 +171,7 @@ export function loadBank(id: string): Promise<void> {
 export function usedBanks(p: Project): string[] {
   const ids = new Set<string>();
   for (const t of p.tracks) {
-    if (t.synth?.engine === 'multi' && t.synth.bank) ids.add(t.synth.bank);
+    if (t.synth?.engine === 'multi' && t.synth.bank) { ids.add(t.synth.bank); for (const b of artBanks(t)) ids.add(b); }
     const bank = t.type === 'drums' ? drumBank(t.kit) : undefined;
     if (bank) ids.add(bank);
   }

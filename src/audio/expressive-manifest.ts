@@ -37,6 +37,8 @@ import Abalafon from './expressive/abalafon';
 import Akalimba from './expressive/akalimba';
 import Ambira from './expressive/ambira';
 import Osaxtenor from './expressive/osaxtenor';
+import Adjembe from './expressive/adjembe';
+import Akora from './expressive/akora';
 export type { ExpressiveBank, ExpressiveEntry } from './expressive/types';
 
 /** Banques expressives (nuances et répétitions réellement enregistrées), une par fichier dans ./expressive. */
@@ -78,4 +80,6 @@ export const EXPRESSIVE: Record<string, ExpressiveBank> = {
   akalimba: Akalimba,
   ambira: Ambira,
   osaxtenor: Osaxtenor,
+  adjembe: Adjembe,
+  akora: Akora,
 };

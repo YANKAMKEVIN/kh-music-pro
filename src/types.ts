@@ -22,6 +22,7 @@ export * from './model/chords';
 export * from './model/band';
 import type { ChordEv } from './model/chords';
 import type { BandPart } from './model/band';
+import type { Vca } from './model/vca';
 import type { StretchAlgo } from './audio/stretch';
 
 export type TrackType = 'drums' | 'synth' | 'audio';
@@ -33,6 +34,8 @@ export interface Note {
   p: number; s: number; l: number; v: number;
   /** Expression par note (V28, MPE) : courbes depuis le début de la note (en pas) ; `pb` en demi-tons, `pr` (pression) et `sl` (glisse, CC74) de 0 à 1. */
   x?: NoteExpr;
+  /** Articulation (V39) : façon de jouer cette note sur une piste d'orchestre (indice dans `artsOf`, absent = le son de la piste). */
+  art?: number;
 }
 export interface NoteExpr { pb?: Pt[]; pr?: Pt[]; sl?: Pt[] }
 /** Groove (V28) : pour chaque double-croche d'un motif, décalage en pas (`d`, négatif = en avance) et facteur de force (`v`). */
@@ -226,6 +229,10 @@ export interface Track {
   slots?: (Clip | null)[];
   /** Musicien virtuel (V26) : piste écrite par le batteur, le bassiste ou le pianiste, avec ses réglages pour la relancer. */
   band?: BandPart;
+  /** Articulation choisie (V39) : celle que jouent le clavier et les notes ajoutées sur une piste d'orchestre (absent = la première). */
+  art?: number;
+  /** Fader VCA (V39) que suit cette piste, ce bus ou ce groupe (identifiant dans `Project.vcas`). */
+  vca?: string;
 }
 
 /** Envoi vers un bus : niveau 0..1 ; `pre` = pris avant le volume de la piste (indépendant du fader), sinon après. */
@@ -250,6 +257,8 @@ export interface Project {
   notes: string;                             // bloc-notes du projet (paroles, idées)
   punch: boolean;                            // enregistrement audio limité à la zone de boucle (punch-in / punch-out)
   buses: Track[];                            // bus de mixage : des tranches sans clip, où l'on envoie plusieurs pistes
+  /** Faders VCA (V39) : chacun règle le niveau des pistes qui le suivent (`Track.vca`), sans faire passer leur son. */
+  vcas?: Vca[];
   mstrip?: Track;                            // chaîne d'effets du général (V22) : seuls ses effets servent ; créée à la première ouverture
   tempos: { s: number; bpm: number }[];      // changements de tempo en cours de morceau (triés par position)
   /** Changements de signature (V31) : à partir de la mesure `bar` (0 = la première, jamais 0 ici), triés. Les notes gardent leur place ; ce sont les barres de mesure qui suivent. */

@@ -32,4 +32,5 @@ export const KITS: Record<string, { tune: number; dec: number }> = {
   acoustic: { tune: 1, dec: 1 }, // batterie enregistrée (banque « drums »)
   percussion: { tune: 1, dec: 1 },
   studio: { tune: 1, dec: 1 }, // nuances et répétitions réellement enregistrées
+  djembe: { tune: 1, dec: 1 }, // V39 : trois djembés enregistrés (freesound, CC0)
 };

@@ -9,6 +9,7 @@
  *  5. `migrate` complète les champs ajoutés au fil des versions (valeurs par défaut).
  * Rien ici ne touche au stockage : les fonctions sont pures et testées (tests/unit/persist.test.ts).
  */
+import { cleanVcas } from './model/vca';
 import { PROJECT_SCHEMA, QUALS, SIGS, migrate, normChords, type ChordEv, type Project } from './types';
 
 /** Schéma courant des projets (défini avec le modèle). 0 = projet enregistré avant la numérotation (jusqu'à la 0.19.4). */
@@ -44,6 +45,8 @@ function cleanClip(c: unknown): boolean {
   if (typeof c.name !== 'string') c.name = '';
   if (!finite(c.offset)) c.offset = 0;
   if (c.notes !== undefined) c.notes = Array.isArray(c.notes) ? c.notes.filter(n => isObj(n) && finite(n.p) && finite(n.s) && finite(n.l) && finite(n.v)) : [];
+  // V39 : articulation d'une note, petit entier positif ; sinon le son de la piste.
+  for (const n of (c.notes as Raw[] | undefined) ?? []) if (n.art !== undefined && !(Number.isInteger(n.art) && (n.art as number) > 0 && (n.art as number) < 16)) delete n.art;
   if (c.drums !== undefined && !(Array.isArray(c.drums) && c.drums.every(Array.isArray))) delete c.drums;
   // V27 : algorithme connu, repères et enveloppe lisibles (triés), notes de voix complètes ; sinon oubliés.
   if (c.algo !== undefined && !['beats', 'tonal', 'complex'].includes(c.algo as string)) delete c.algo;
@@ -86,6 +89,8 @@ function cleanTrack(t: unknown): boolean {
   if (typeof t.name !== 'string') t.name = '';
   t.clips = Array.isArray(t.clips) ? t.clips.filter(cleanClip) : [];
   t.inserts = cleanInserts(t.inserts);
+  if (t.art !== undefined && !(Number.isInteger(t.art) && (t.art as number) > 0 && (t.art as number) < 16)) delete t.art;
+  if (t.vca !== undefined && typeof t.vca !== 'string') delete t.vca;
   // Alternatives (V31) : liste valide qui contient celle qui joue, sinon on garde seulement le contenu qui joue.
   if (t.alts !== undefined || t.alt !== undefined) {
     const l = Array.isArray(t.alts) ? t.alts.filter(a => isObj(a) && typeof a.id === 'string' && typeof a.name === 'string') as Record<string, unknown>[] : [];
@@ -158,6 +163,8 @@ export function upgradeProject(raw: unknown): Project {
   if (!finite(raw.bpm) || raw.bpm <= 0) raw.bpm = 120;
   raw.tracks = raw.tracks.filter(cleanTrack);
   if (raw.buses !== undefined) raw.buses = Array.isArray(raw.buses) ? raw.buses.filter(cleanTrack) : [];
+  // Faders VCA (V39) : VCA lisibles, pistes qui suivent un VCA existant.
+  cleanVcas(raw as unknown as Project);
   // Signatures en cours de morceau (V31) : mesure entière > 0, signature de la liste proposée.
   if (raw.sigs !== undefined) { const l = Array.isArray(raw.sigs) ? raw.sigs.filter(m => isObj(m) && Number.isInteger(m.bar) && (m.bar as number) > 0 && SIGS.some(([n, d]) => n === m.sig && d === m.den)) : []; if (l.length) raw.sigs = l.sort((a, b) => (a.bar as number) - (b.bar as number)); else delete raw.sigs; }
   if (raw.tempos !== undefined) raw.tempos = Array.isArray(raw.tempos) ? raw.tempos.filter(m => isObj(m) && finite(m.s) && finite(m.bpm) && m.bpm > 0) : [];

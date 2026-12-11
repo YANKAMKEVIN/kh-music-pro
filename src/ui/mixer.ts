@@ -11,6 +11,7 @@ import { showRack } from './rack';
 import { loudBox, meter, updateLevels, updateLoudness } from './meters';
 import { db, h, pct, resettable, slider } from './dom';
 import { masterTools } from './master';
+import { vcaAddButton, vcaSel, vcaStrip } from './mixer-vca';
 
 /** Valeurs d'origine d'une tranche et du général : là où reviennent les curseurs sur un double-clic. */
 let dTrack: Track | undefined, dProj: Project | undefined;
@@ -141,7 +142,8 @@ function strip(tr: Track, i: number, bus = false, depth = 0) {
         T(slider(t('mix.pan'), -1, 1, 0.01, tr.pan, v => tr.pan = v, panFmt, 'panc', false, D.pan), 'pan'),
         h('div', { class: 'fwrap' }, meter(tr.id, tr.name), bus ? f.inp : tag(f.inp, `${i}:vol`)),
         f.out,
-        h('div', { class: 'srow' }, tog('mute', 'M'), (!bus || grp) && tog('solo', 'S')))));
+        h('div', { class: 'srow' }, tog('mute', 'M'), (!bus || grp) && tog('solo', 'S')),
+        vcaSel(tr))));
 }
 
 // ---------- Sidechain et envois libres (V19) ----------
@@ -178,11 +180,14 @@ export function renderMixer(): HTMLElement {
     h('div', { class: 'mtools' },
       learnBar(),
       h('button', { class: 'pill', data: { act: 'busadd' }, title: t('bus.addTip'), onclick: addBus }, '＋ ' + t('bus.add')),
+      vcaAddButton(),
       loadBtn(),
       h('canvas', { class: 'spec', width: 150, height: 70, role: 'img', 'aria-label': t('mix.spectrum'), title: t('mix.spectrum') })),
     // Pistes et groupes dans l'ordre de l'arrangement (V21) : un groupe avant ses membres, cachés quand il est replié ; puis les bus.
     ...groupRows(p).map(r => (r.kind === 'group' ? strip(r.t, 0, true, r.depth) : strip(r.t, p.tracks.indexOf(r.t), false, r.depth))),
     ...p.buses.filter(b => !isGroup(b)).map((b, i) => strip(b, i, true)),
+    // Faders VCA (V39) : après les bus, avant le général.
+    ...(p.vcas ?? []).map(vcaStrip),
     h('div', { class: 'strip master', style: '--c:#fff' },
       h('div', { class: 'sname' }, icon('speaker'), ' ' + t('mix.master')),
       masterTools(),

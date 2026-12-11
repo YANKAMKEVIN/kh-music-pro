@@ -5,6 +5,7 @@ import { t } from './i18n';
 import { S, commit, emit, findTrack } from './store';
 import { barFloor, barIndex, barStep, BAR, CTL_REST, Clip, addScene, clipOn, ensureSession, slotOf, CtlKind, GRIDS, NPADS, Note, NoteExpr, Track, chordOf, newPatternClip, snapTo, stepDur } from './types';
 import { CaptureLog } from './model/capture';
+import { keyswitch } from './model/articulations';
 import { stripById } from './model/racks';
 
 /** Décalage d'octave du clavier d'ordinateur. */
@@ -212,21 +213,24 @@ export function noteOn(midi: number, vel = 0.8, ch = 0) {
 function noteOnTrack(tr: Track, midi: number, vel: number) {
   if (tr.type === 'drums') return padHit(midi - 36, vel, tr);
   if (tr.type !== 'synth' || held.has(hk(tr, midi)) || midi < 0 || midi > 127) return;
+  // Articulations (V39) : sur une piste d'orchestre, les touches les plus graves changent la façon de jouer, sans son.
+  const ks = keyswitch(tr.synth, midi);
+  if (ks >= 0) { if (ks) tr.art = ks; else delete tr.art; emit(); return; }
   // Accords à un doigt : une touche joue l'accord construit dans la gamme du projet (ou l'accord mémorisé).
   const keys = keysOf(midi);
   const h: Held = { track: tr, midi, keys, notes: [], start: engine.currentStep(), arp: kb.arp !== 'off' && tr.id === S.selTrack };
   if (h.arp) { arpAdd(tr, keys, vel); held.set(hk(tr, midi), h); return; }
-  for (const k of keys) { engine.noteOn(tr, k, vel, mpe.on); capLog.on(tr.id, false, k, vel, engine.ctx.currentTime, capStep()); }
+  for (const k of keys) { engine.noteOn(tr, k, vel, mpe.on); capLog.on(tr.id, false, k, vel, engine.ctx.currentTime, capStep(), tr.art); }
   if (isRec(tr)) {
     // Les notes jouées sont calées sur la grille choisie dans le piano roll.
     const g = GRIDS[S.grid] ?? 1, { clip, local } = recSpot(tr, snapTo(engine.currentStep(), g));
-    h.notes = keys.map(k => ({ p: k, s: Math.min(snapTo(local, g), clip.patLen! - g), l: g, v: Math.round(vel * 100) / 100 })); h.clip = clip;
+    h.notes = keys.map(k => ({ p: k, s: Math.min(snapTo(local, g), clip.patLen! - g), l: g, v: Math.round(vel * 100) / 100, ...(tr.art ? { art: tr.art } : {}) })); h.clip = clip;
     later(() => { clip.notes!.push(...h.notes); });
   } else {
     const ls = liveSpot(tr);
     if (ls) {
       const g = GRIDS[S.grid] ?? 1, s0 = Math.min(snapTo(ls.local, g), ls.clip.patLen! - g);
-      h.notes = keys.map(k => ({ p: k, s: Math.max(0, s0), l: g, v: Math.round(vel * 100) / 100 })); h.clip = ls.clip; h.live = true;
+      h.notes = keys.map(k => ({ p: k, s: Math.max(0, s0), l: g, v: Math.round(vel * 100) / 100, ...(tr.art ? { art: tr.art } : {}) })); h.clip = ls.clip; h.live = true;
       ls.clip.notes!.push(...h.notes); emit();
     }
   }

@@ -14,6 +14,8 @@ ORCH = {'ostrings': 48, 'ospic': 64, 'opizz': 64, 'oviolin': 30, 'ocellos': 39, 
         'obrassstac': 192, 'owindstac': 144, 'opiccolo': 5, 'oupright': 69,
         # V38 : VCSL (CC0) — balafon, kalimba, mbira, saxophone ténor
         'abalafon': 18, 'akalimba': 14, 'ambira': 24, 'osaxtenor': 19}
+# V39 : djembé (freesound, CC0 ; batterie de 16 pads) et kora (modèle physique, instrument joué)
+V39 = {'adjembe': 82, 'akora': 90}
 base = root / 'public/banks'
 provenance = json.loads((base / 'expressive-provenance.json').read_text())
 manifest = read_manifest()
@@ -32,7 +34,7 @@ for row in provenance['samples']:
     seen.add(signature)
     entry = {k: row[k] for k in ['key', 'layer', 'rr', 'file', 'off', 'gain','lo','hi','tune'] if k in row}
     assert entry in manifest[row['bank']]['samples'], file
-assert sum(len(b['samples']) for b in manifest.values()) == len(seen) == 620 + sum(ORCH.values())
+assert sum(len(b['samples']) for b in manifest.values()) == len(seen) == 620 + sum(ORCH.values()) + sum(V39.values())
 for key in range(21, 109, 3):
     for layer in range(4):
         assert ('salamander', key, layer, 0) in seen
@@ -46,13 +48,13 @@ for bank, definition in manifest.items():
         for layer in layers:
             variants = sorted(s['rr'] for s in entries if s['layer'] == layer)
             assert variants == list(range(len(variants)))
-    assert len(definition['samples']) == {'salamander':120,'studio_drums':115,'wurli':47,'fashionbass':190,'percussion':72,'fsbs_guitar':76, **ORCH}[bank]
-    if bank in ('wurli','fashionbass','fsbs_guitar', *ORCH):
+    assert len(definition['samples']) == {'salamander':120,'studio_drums':115,'wurli':47,'fashionbass':190,'percussion':72,'fsbs_guitar':76, **ORCH, **V39}[bank]
+    if bank in ('wurli','fashionbass','fsbs_guitar', 'akora', *ORCH):
         for s in definition['samples']: assert s['lo'] <= s['key'] <= s['hi']
         ends = definition['velocityEnds']; assert ends == sorted(set(ends)) and ends[-1] == 1
 for bank in manifest:
     # FreePats publie licence et notice en .txt : gardées telles quelles
     assert any((base / bank / f).is_file() for f in ('SOURCE-LICENSE', 'SOURCE-LICENSE.txt')), bank
     assert any((base / bank / f).is_file() for f in ('SOURCE-README.md', 'SOURCE-README.txt')), bank
-total = 620 + sum(ORCH.values())
+total = 620 + sum(ORCH.values()) + sum(V39.values())
 print(f'{total}/{total} samples: hashes, provenance, notes, layers, variants, offsets and licenses OK.')

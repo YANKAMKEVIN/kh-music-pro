@@ -206,6 +206,8 @@ input[type=range] { accent-color: var(--a1); height: 18px; margin: 0; cursor: po
 .oct { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .16); pointer-events: none; }
 .note { position: absolute; height: 15px; border-radius: 4px; background: var(--grad); border: 1px solid rgba(255, 255, 255, .7); cursor: grab; box-shadow: 0 0 8px rgba(34, 211, 238, .45); z-index: 2; }
 .note.drag { filter: brightness(1.3); }
+/* Articulation (V39) : lettre en tête de la note jouée autrement que le son de la piste (staccato, pizzicato…). */
+.note.art::before { content: attr(data-art); position: absolute; left: 2px; top: -1px; font: 700 10px/15px system-ui, sans-serif; color: #0b1020; pointer-events: none; }
 .note i { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
 .bigwave { width: calc(100% - 28px); height: 130px; margin: 14px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 12px; }
 
@@ -510,6 +512,10 @@ dialog form { gap: 8px; }
 /* ================= V12 ================= */
 .eqc { width: 100%; height: 46px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 8px; color: var(--c); }
 .strip.bus { border-top-style: double; background: rgba(192, 132, 252, .07); }
+.strip.vca { width: 160px; border-top-width: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, transparent), var(--panel) 45%); align-items: center; }
+.strip.vca .shead { display: flex; gap: 6px; align-items: center; } .strip.vca .tname { flex: 1; min-width: 0; width: 0; }
+.strip.vca .tip { margin: 0; font-size: 11px; color: var(--dim); text-align: center; }
+.strip .vcasel { width: 100%; margin-top: 4px; }
 .strip.bus .tname { flex: 1; min-width: 0; width: 0; }   /* largeur 0 + étirement : le nom ne pousse jamais le bouton ✕ hors de la tranche */
 .strip .shead, .strip .sout { align-self: stretch; min-width: 0; }
 .gr { font-size: 11px; color: var(--a2); min-height: 14px; }

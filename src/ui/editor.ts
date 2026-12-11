@@ -15,6 +15,7 @@ import { synthPanel } from './editor/synth';
 import { drumEditor } from './editor/drums';
 import { audioEditor, inputPanel } from './editor/audio';
 import { grooveMenu, memorizeButton, midiToolsMenu, stepSeq } from './editor/miditools';
+import { artMark, artTools } from './editor/articulation';
 export * from './editor/names';
 export * from './editor/drums';
 export * from './editor/synth';
@@ -77,7 +78,7 @@ export function notesKey(e: KeyboardEvent): boolean {
   commit(); return true;
 }
 // ---------- Grille des notes ----------
-function gridTools(c: Clip) {
+function gridTools(c: Clip, tr: Track) {
   const target = () => { const sel2 = c.notes!.filter(n => selNotes.has(n)); return sel2.length ? sel2 : c.notes!; };
   const sel = h('select', { 'aria-label': t('ed.grid'), title: t('ed.gridTip'), data: { role: 'notegrid' } },
     ...[['16', '1/16'], ['32', '1/32'], ['8t', t('grid.8t')], ['16t', t('grid.16t')], ['free', t('grid.free')]].map(([v, l]) => h('option', { value: v, selected: S.grid === v }, l)));
@@ -86,7 +87,7 @@ function gridTools(c: Clip) {
   return h('div', { class: 'tools' }, h('label', { class: 'fld' }, t('ed.grid'), sel),
     h('button', { class: 'pill' + (on ? ' on' : ''), data: { act: 'ctlshow' }, 'aria-pressed': String(on), disabled: has, title: t('ctl.showTip'), onclick: () => { S.ctlShow = !S.ctlShow; emit(); } }, '〰 ' + t('ctl.lane')),
     h('button', { title: t('tip.quantize'), data: { act: 'quantize' }, onclick: () => quantizeNotes(target(), GRIDS[S.grid] ?? 1, c.patLen!, S.quant) }, icon('magnet', 15), ' ' + t('act.quantize') + (S.quant.str < 1 || S.quant.swing ? ` ${Math.round(S.quant.str * 100)} %` : '')),
-    quantMenu(c, target), midiToolsMenu(target), grooveMenu(c));
+    quantMenu(c, target), midiToolsMenu(target), grooveMenu(c), artTools(tr, () => c.notes!.filter(n => selNotes.has(n))));
 }
 /** Réglages de la quantification (V19) : force, swing, humanisation, légato. */
 function quantMenu(c: Clip, target: () => Note[]) {
@@ -146,7 +147,7 @@ function pianoRoll(tr: Track, c: Clip) {
     if (p % 12 === 0) grid.append(h('div', { class: 'oct', style: `top:${(PMAX - p + 1) * RH}px` }));
   }
   const place = (el: HTMLElement, n: Note) => { el.style.cssText = `left:${n.s * SW}px;top:${(PMAX - n.p) * RH}px;width:${n.l * SW - 1}px;opacity:${(0.4 + 0.6 * n.v).toFixed(2)}`; el.title = noteName(n.p); };
-  const mk = (n: Note, i: number) => { const el = h('div', { class: 'note' + (selNotes.has(n) ? ' sel' : ''), data: { i: String(i) } }, h('i', {})); place(el, n); return el; };
+  const mk = (n: Note, i: number) => { const am = artMark(tr, n), el = h('div', { class: 'note' + (selNotes.has(n) ? ' sel' : '') + (am ? ' art' : ''), data: { i: String(i), ...(am ? { art: am } : {}) } }, h('i', {})); place(el, n); return el; };
   c.notes!.forEach((n, i) => grid.append(mk(n, i)));
   grid.append(h('div', { class: 'ed-ph' }));
 
@@ -183,10 +184,10 @@ function pianoRoll(tr: Track, c: Clip) {
     } else {
       if (e.button !== 0) return;
       const s = clamp(snapTo(Math.floor((e.clientX - r.left) / SW / G + 1e-6) * G, G), 0, c.patLen! - G);
-      note = { p: fit(PMAX - Math.floor((e.clientY - r.top) / RH)), s, l: Math.min(Math.max(G, snapTo(lastLen, G)), c.patLen! - s), v: 0.8 };
+      note = { p: fit(PMAX - Math.floor((e.clientY - r.top) / RH)), s, l: Math.min(Math.max(G, snapTo(lastLen, G)), c.patLen! - s), v: 0.8, ...(tr.art ? { art: tr.art } : {}) };
       c.notes!.push(note); selNotes.clear(); selNotes.add(note); el = mk(note, c.notes!.length - 1); grid.append(el); refreshSel(); resize = true;
     }
-    engine.previewNote(tr, note.p);
+    engine.previewNote(tr, note.p, 0.25, note.art);
     const o = { ...note }, sx = e.clientX, sy = e.clientY, node = el;
     node.classList.add('drag');
     const mv = (ev: PointerEvent) => {
@@ -257,7 +258,7 @@ function pianoRoll(tr: Track, c: Clip) {
     h('div', { class: 'segs', role: 'group', 'aria-label': t('step.view') },
       h('button', { class: 'seg' + (S.stepView ? '' : ' on'), 'aria-pressed': String(!S.stepView), data: { act: 'rollview' }, onclick: () => { S.stepView = false; emit(); } }, t('step.roll')),
       h('button', { class: 'seg' + (S.stepView ? ' on' : ''), 'aria-pressed': String(S.stepView), data: { act: 'stepview' }, title: t('step.tip'), onclick: () => { S.stepView = true; emit(); } }, t('step.steps'))),
-      gridTools(c), scaleTools()),
+      gridTools(c, tr), scaleTools()),
     synthPanel(tr, true), S.kbShow && screenKeys(), S.stepView ? stepSeq(tr, c) : scroll);
 }
 function emptyState(tr?: Track) {

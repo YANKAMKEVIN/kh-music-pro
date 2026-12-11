@@ -16,6 +16,15 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.39.0 (10/12/2026)
+
+- **Kora** (menu Son, instruments africains) : cordes de nylon pincées sur une calebasse, calculées note par note de fa 1 à si 4 et jouables sur tout le clavier. Aucun enregistrement libre de kora note par note n'existe : la kora est **calculée** (cordes, deux pincements qui alternent, trois nuances, résonance de la calebasse), puis comparée à un enregistrement libre de kora jouée. C'est le seul instrument modélisé de la famille, et son nom le dit.
+- **Djembés** (liste des kits) : 16 pads enregistrés sur de vrais djembés (basse, tonique, claqué, étouffé, rebords, roulements), deux à trois prises par pad qui alternent. 82 frappes du domaine public (CC0, freesound.org), chacune créditée.
+- **Articulations sur une même piste** : une piste de cordes, de contrebasse, de cuivres ou de bois joue chaque note tenue, **staccato**, **pizzicato**, en **trémolo** ou **avec sourdine** (selon l'instrument), sans créer d'autre piste. Dans le piano roll, la liste « Articulation » change les notes choisies (une lettre les marque) ; au clavier, les touches les plus graves (do 0, do♯ 0…) changent l'articulation en jouant, comme dans les grandes bibliothèques d'orchestre.
+- **Faders VCA** (mixeur, bouton « ＋ VCA ») : un fader qui monte ou baisse plusieurs pistes à la fois, ou les coupe toutes, sans faire passer leur son par un bus et sans bouger leurs propres faders. « Reporter » inscrit son niveau dans chaque piste et le remet à 100 %.
+- **Capture audio après coup** : quand l'entrée audio est ouverte, la dernière minute est gardée en mémoire. Le bouton ⊕ « Capturer » (Maj+R) fait un clip de la dernière phrase chantée ou jouée au micro, même sans avoir enregistré ; chantée pendant la lecture, elle tombe à sa place dans le morceau. Le même bouton capture toujours les notes jouées au clavier.
+- Vérifié par mesure : la réverb « Cathédrale » dure bien plus longtemps que « Salle » (5,4 s contre 2,2 s), et la porte de bruit coupe bien les silences d'une mélodie. Les écarts relevés lors du test de nuit venaient de la façon de mesurer.
+
 ## Version 0.38.1 (10/12/2026)
 
 - **Boucle d'une section sans claquement.** Exportée en boucle pour jeu vidéo, une section commençait avec la fin de la section d'avant (note encore tenue, réverb), ce qui faisait un claquement à chaque reprise dans le jeu. Désormais, une boucle de section ne contient que ce qui commence dans la section, plus sa propre fin reportée sur son début.
