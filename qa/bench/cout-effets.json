@@ -1,0 +1,753 @@
+{
+ "date": "2026-12-18",
+ "base": 0.0333,
+ "fx": [
+  {
+   "type": "convo",
+   "ratio": 0.2867,
+   "perFx": 0.0422
+  },
+  {
+   "type": "vocoder",
+   "ratio": 0.2659,
+   "perFx": 0.0388
+  },
+  {
+   "type": "reverb",
+   "ratio": 0.1991,
+   "perFx": 0.0276
+  },
+  {
+   "type": "mbcomp",
+   "ratio": 0.1418,
+   "perFx": 0.0181
+  },
+  {
+   "type": "amp",
+   "ratio": 0.1006,
+   "perFx": 0.0112
+  },
+  {
+   "type": "deess",
+   "ratio": 0.0748,
+   "perFx": 0.0069
+  },
+  {
+   "type": "tape",
+   "ratio": 0.0727,
+   "perFx": 0.0066
+  },
+  {
+   "type": "limiter",
+   "ratio": 0.0691,
+   "perFx": 0.006
+  },
+  {
+   "type": "ensemble",
+   "ratio": 0.0678,
+   "perFx": 0.0058
+  },
+  {
+   "type": "voice",
+   "ratio": 0.0663,
+   "perFx": 0.0055
+  },
+  {
+   "type": "flanger",
+   "ratio": 0.0652,
+   "perFx": 0.0053
+  },
+  {
+   "type": "pingpong",
+   "ratio": 0.0627,
+   "perFx": 0.0049
+  },
+  {
+   "type": "phaser",
+   "ratio": 0.0622,
+   "perFx": 0.0048
+  },
+  {
+   "type": "drive",
+   "ratio": 0.0575,
+   "perFx": 0.004
+  },
+  {
+   "type": "glue",
+   "ratio": 0.0554,
+   "perFx": 0.0037
+  },
+  {
+   "type": "gate",
+   "ratio": 0.0555,
+   "perFx": 0.0037
+  },
+  {
+   "type": "comp",
+   "ratio": 0.053,
+   "perFx": 0.0033
+  },
+  {
+   "type": "chorus",
+   "ratio": 0.0516,
+   "perFx": 0.0031
+  },
+  {
+   "type": "delay",
+   "ratio": 0.0491,
+   "perFx": 0.0026
+  },
+  {
+   "type": "filter",
+   "ratio": 0.0452,
+   "perFx": 0.002
+  },
+  {
+   "type": "eq",
+   "ratio": 0.0425,
+   "perFx": 0.0015
+  },
+  {
+   "type": "lofi",
+   "ratio": 0.0421,
+   "perFx": 0.0015
+  },
+  {
+   "type": "autopan",
+   "ratio": 0.0408,
+   "perFx": 0.0012
+  },
+  {
+   "type": "util",
+   "ratio": 0.04,
+   "perFx": 0.0011
+  },
+  {
+   "type": "gain",
+   "ratio": 0.0395,
+   "perFx": 0.001
+  },
+  {
+   "type": "trem",
+   "ratio": 0.0377,
+   "perFx": 0.0007
+  },
+  {
+   "type": "peq",
+   "ratio": 0.036,
+   "perFx": 0.0005
+  },
+  {
+   "type": "eq3",
+   "ratio": 0.0358,
+   "perFx": 0.0004
+  }
+ ],
+ "snd": [
+  {
+   "name": "gr_shimmer",
+   "engine": "gran",
+   "ratio": 0.5089
+  },
+  {
+   "name": "wt_vocal",
+   "engine": "wt",
+   "ratio": 0.2002
+  },
+  {
+   "name": "gr_cloud",
+   "engine": "gran",
+   "ratio": 0.1867
+  },
+  {
+   "name": "gr_voice",
+   "engine": "gran",
+   "ratio": 0.1628
+  },
+  {
+   "name": "gr_breath",
+   "engine": "gran",
+   "ratio": 0.1397
+  },
+  {
+   "name": "wt_growl",
+   "engine": "wt",
+   "ratio": 0.1365
+  },
+  {
+   "name": "wt_morph",
+   "engine": "wt",
+   "ratio": 0.1081
+  },
+  {
+   "name": "strings",
+   "engine": "sub",
+   "ratio": 0.108
+  },
+  {
+   "name": "ph_bell",
+   "engine": "phys",
+   "ratio": 0.1016
+  },
+  {
+   "name": "wt_pwm",
+   "engine": "wt",
+   "ratio": 0.1007
+  },
+  {
+   "name": "ph_glass",
+   "engine": "phys",
+   "ratio": 0.0784
+  },
+  {
+   "name": "ph_bar",
+   "engine": "phys",
+   "ratio": 0.0773
+  },
+  {
+   "name": "ph_string",
+   "engine": "phys",
+   "ratio": 0.066
+  },
+  {
+   "name": "wt_sync",
+   "engine": "wt",
+   "ratio": 0.0612
+  },
+  {
+   "name": "ph_drum",
+   "engine": "phys",
+   "ratio": 0.0551
+  },
+  {
+   "name": "warm",
+   "engine": "sub",
+   "ratio": 0.0498
+  },
+  {
+   "name": "ph_marimba",
+   "engine": "phys",
+   "ratio": 0.0481
+  },
+  {
+   "name": "bell",
+   "engine": "fm",
+   "ratio": 0.048
+  },
+  {
+   "name": "pad",
+   "engine": "sub",
+   "ratio": 0.0468
+  },
+  {
+   "name": "wt_digital",
+   "engine": "wt",
+   "ratio": 0.0461
+  },
+  {
+   "name": "vibes",
+   "engine": "fm",
+   "ratio": 0.0458
+  },
+  {
+   "name": "r_strings",
+   "engine": "multi",
+   "ratio": 0.0438
+  },
+  {
+   "name": "ep_trem",
+   "engine": "tine",
+   "ratio": 0.043
+  },
+  {
+   "name": "r_eguitar",
+   "engine": "multi",
+   "ratio": 0.0425
+  },
+  {
+   "name": "r_cello",
+   "engine": "multi",
+   "ratio": 0.0417
+  },
+  {
+   "name": "r_nylon",
+   "engine": "multi",
+   "ratio": 0.0413
+  },
+  {
+   "name": "kalimba",
+   "engine": "fm",
+   "ratio": 0.0412
+  },
+  {
+   "name": "r_abass",
+   "engine": "multi",
+   "ratio": 0.0408
+  },
+  {
+   "name": "r_vibes",
+   "engine": "multi",
+   "ratio": 0.0405
+  },
+  {
+   "name": "pluck",
+   "engine": "sub",
+   "ratio": 0.0404
+  },
+  {
+   "name": "r_piano",
+   "engine": "multi",
+   "ratio": 0.0402
+  },
+  {
+   "name": "r_synthchoir",
+   "engine": "multi",
+   "ratio": 0.04
+  },
+  {
+   "name": "org_jazz",
+   "engine": "organ",
+   "ratio": 0.0391
+  },
+  {
+   "name": "r_cinema",
+   "engine": "multi",
+   "ratio": 0.039
+  },
+  {
+   "name": "r_ebass",
+   "engine": "multi",
+   "ratio": 0.0388
+  },
+  {
+   "name": "r_choir",
+   "engine": "multi",
+   "ratio": 0.0386
+  },
+  {
+   "name": "nz_wind",
+   "engine": "noise",
+   "ratio": 0.0384
+  },
+  {
+   "name": "nz_riser",
+   "engine": "noise",
+   "ratio": 0.0384
+  },
+  {
+   "name": "nz_breath",
+   "engine": "noise",
+   "ratio": 0.0382
+  },
+  {
+   "name": "r_church",
+   "engine": "multi",
+   "ratio": 0.0378
+  },
+  {
+   "name": "r_overdrive",
+   "engine": "multi",
+   "ratio": 0.0378
+  },
+  {
+   "name": "r_sax",
+   "engine": "multi",
+   "ratio": 0.0377
+  },
+  {
+   "name": "marimba",
+   "engine": "fm",
+   "ratio": 0.0376
+  },
+  {
+   "name": "nz_rain",
+   "engine": "noise",
+   "ratio": 0.0372
+  },
+  {
+   "name": "r_violin",
+   "engine": "multi",
+   "ratio": 0.0371
+  },
+  {
+   "name": "org_rock",
+   "engine": "organ",
+   "ratio": 0.0367
+  },
+  {
+   "name": "ep_tine",
+   "engine": "tine",
+   "ratio": 0.0367
+  },
+  {
+   "name": "r_ostrings",
+   "engine": "multi",
+   "ratio": 0.0366
+  },
+  {
+   "name": "epiano",
+   "engine": "fm",
+   "ratio": 0.0366
+  },
+  {
+   "name": "bass",
+   "engine": "sub",
+   "ratio": 0.0365
+  },
+  {
+   "name": "r_steel",
+   "engine": "multi",
+   "ratio": 0.0364
+  },
+  {
+   "name": "r_air",
+   "engine": "multi",
+   "ratio": 0.0363
+  },
+  {
+   "name": "ep_bark",
+   "engine": "tine",
+   "ratio": 0.0362
+  },
+  {
+   "name": "r_epiano",
+   "engine": "multi",
+   "ratio": 0.0361
+  },
+  {
+   "name": "r_otimpani",
+   "engine": "multi",
+   "ratio": 0.0361
+  },
+  {
+   "name": "keys",
+   "engine": "sub",
+   "ratio": 0.0361
+  },
+  {
+   "name": "r_trumpet",
+   "engine": "multi",
+   "ratio": 0.036
+  },
+  {
+   "name": "supersaw",
+   "engine": "sub",
+   "ratio": 0.036
+  },
+  {
+   "name": "r_ambira",
+   "engine": "multi",
+   "ratio": 0.0359
+  },
+  {
+   "name": "r_steelpan",
+   "engine": "multi",
+   "ratio": 0.0358
+  },
+  {
+   "name": "r_obells",
+   "engine": "multi",
+   "ratio": 0.0358
+  },
+  {
+   "name": "reese",
+   "engine": "sub",
+   "ratio": 0.0358
+  },
+  {
+   "name": "nz_surf",
+   "engine": "noise",
+   "ratio": 0.0358
+  },
+  {
+   "name": "r_brass",
+   "engine": "multi",
+   "ratio": 0.0357
+  },
+  {
+   "name": "r_flute",
+   "engine": "multi",
+   "ratio": 0.0356
+  },
+  {
+   "name": "brass",
+   "engine": "sub",
+   "ratio": 0.0355
+  },
+  {
+   "name": "r_slap",
+   "engine": "multi",
+   "ratio": 0.0354
+  },
+  {
+   "name": "r_akalimba",
+   "engine": "multi",
+   "ratio": 0.0353
+  },
+  {
+   "name": "acid",
+   "engine": "sub",
+   "ratio": 0.035
+  },
+  {
+   "name": "nz_step",
+   "engine": "noise",
+   "ratio": 0.0349
+  },
+  {
+   "name": "org_gospel",
+   "engine": "organ",
+   "ratio": 0.0347
+  },
+  {
+   "name": "org_soft",
+   "engine": "organ",
+   "ratio": 0.0345
+  },
+  {
+   "name": "nz_fire",
+   "engine": "noise",
+   "ratio": 0.0345
+  },
+  {
+   "name": "r_ospic",
+   "engine": "multi",
+   "ratio": 0.0344
+  },
+  {
+   "name": "lead",
+   "engine": "sub",
+   "ratio": 0.0344
+  },
+  {
+   "name": "nz_hit",
+   "engine": "noise",
+   "ratio": 0.0344
+  },
+  {
+   "name": "r_marimba",
+   "engine": "multi",
+   "ratio": 0.0343
+  },
+  {
+   "name": "r_obass",
+   "engine": "multi",
+   "ratio": 0.0341
+  },
+  {
+   "name": "flute",
+   "engine": "sub",
+   "ratio": 0.034
+  },
+  {
+   "name": "r_ocellos",
+   "engine": "multi",
+   "ratio": 0.0339
+  },
+  {
+   "name": "r_clavinet",
+   "engine": "multi",
+   "ratio": 0.0338
+  },
+  {
+   "name": "r_opizz",
+   "engine": "multi",
+   "ratio": 0.0338
+  },
+  {
+   "name": "square",
+   "engine": "sub",
+   "ratio": 0.0337
+  },
+  {
+   "name": "r_drawbar",
+   "engine": "multi",
+   "ratio": 0.0336
+  },
+  {
+   "name": "r_oharp",
+   "engine": "multi",
+   "ratio": 0.0336
+  },
+  {
+   "name": "r_oupright",
+   "engine": "multi",
+   "ratio": 0.0335
+  },
+  {
+   "name": "r_abalafon",
+   "engine": "multi",
+   "ratio": 0.0335
+  },
+  {
+   "name": "r_wurli",
+   "engine": "multi",
+   "ratio": 0.0334
+  },
+  {
+   "name": "r_salamander",
+   "engine": "multi",
+   "ratio": 0.0333
+  },
+  {
+   "name": "r_oviolin",
+   "engine": "multi",
+   "ratio": 0.0333
+  },
+  {
+   "name": "r_otrem",
+   "engine": "multi",
+   "ratio": 0.0333
+  },
+  {
+   "name": "r_contrabass",
+   "engine": "multi",
+   "ratio": 0.0331
+  },
+  {
+   "name": "r_oglock",
+   "engine": "multi",
+   "ratio": 0.0331
+  },
+  {
+   "name": "r_honky",
+   "engine": "multi",
+   "ratio": 0.0326
+  },
+  {
+   "name": "r_trombone",
+   "engine": "multi",
+   "ratio": 0.0325
+  },
+  {
+   "name": "harp",
+   "engine": "pluck",
+   "ratio": 0.0325
+  },
+  {
+   "name": "r_oxylo",
+   "engine": "multi",
+   "ratio": 0.0324
+  },
+  {
+   "name": "nz_whoosh",
+   "engine": "noise",
+   "ratio": 0.0321
+  },
+  {
+   "name": "r_osaxtenor",
+   "engine": "multi",
+   "ratio": 0.0319
+  },
+  {
+   "name": "r_fashionbass",
+   "engine": "multi",
+   "ratio": 0.0318
+  },
+  {
+   "name": "r_fsbsguitar",
+   "engine": "multi",
+   "ratio": 0.0317
+  },
+  {
+   "name": "organ",
+   "engine": "sub",
+   "ratio": 0.0317
+  },
+  {
+   "name": "r_omarimba",
+   "engine": "multi",
+   "ratio": 0.0314
+  },
+  {
+   "name": "r_ooboe",
+   "engine": "multi",
+   "ratio": 0.0311
+  },
+  {
+   "name": "r_otuba",
+   "engine": "multi",
+   "ratio": 0.031
+  },
+  {
+   "name": "r_akora",
+   "engine": "multi",
+   "ratio": 0.031
+  },
+  {
+   "name": "fmbass",
+   "engine": "fm",
+   "ratio": 0.031
+  },
+  {
+   "name": "guitar",
+   "engine": "pluck",
+   "ratio": 0.031
+  },
+  {
+   "name": "r_obassoon",
+   "engine": "multi",
+   "ratio": 0.0309
+  },
+  {
+   "name": "r_otrumpetmute",
+   "engine": "multi",
+   "ratio": 0.0306
+  },
+  {
+   "name": "r_obasspizz",
+   "engine": "multi",
+   "ratio": 0.0305
+  },
+  {
+   "name": "r_oflute",
+   "engine": "multi",
+   "ratio": 0.0305
+  },
+  {
+   "name": "r_oclarinet",
+   "engine": "multi",
+   "ratio": 0.0305
+  },
+  {
+   "name": "r_obrassstac",
+   "engine": "multi",
+   "ratio": 0.0305
+  },
+  {
+   "name": "r_otrombone",
+   "engine": "multi",
+   "ratio": 0.0304
+  },
+  {
+   "name": "sub808",
+   "engine": "sub",
+   "ratio": 0.0301
+  },
+  {
+   "name": "r_otrumpet",
+   "engine": "multi",
+   "ratio": 0.0299
+  },
+  {
+   "name": "r_ohorn",
+   "engine": "multi",
+   "ratio": 0.0297
+  },
+  {
+   "name": "r_opiccolo",
+   "engine": "multi",
+   "ratio": 0.0284
+  },
+  {
+   "name": "r_owindstac",
+   "engine": "multi",
+   "ratio": 0.0279
+  },
+  {
+   "name": "sampler",
+   "engine": "sampler",
+   "ratio": 0.0244
+  }
+ ]
+}
