@@ -4,6 +4,7 @@
  * sources à démarrer, leur niveau, et si besoin un arrêt (granulaire : la pluie de grains est programmée ici même).
  */
 import type { Mix } from './graph';
+import { effDensity, effUnison } from './quality';
 import type { SynthParams } from '../types';
 import { GR_ROOT, GR_SOURCES, grSourceData, organWave, phModes, PhMat, PH_MATS, WT_FRAMES, wtWave, WtTable, WT_TABLES } from './wavetables';
 
@@ -19,7 +20,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  */
 export function playWavetable(mix: Mix, filt: AudioNode, p: SynthParams, freq: number, t: number): EngineOut {
   const c = mix.ctx, table = (WT_TABLES as readonly string[]).includes(p.wtTable ?? '') ? p.wtTable as WtTable : 'basic';
-  const pos = clamp(p.wtPos ?? 0, 0, 1), p0 = clamp(pos + (p.wtEnv ?? 0), 0, 1), uni = Math.round(clamp(p.uni ?? 1, 1, 7)), spread = clamp(p.spread ?? 0, 0, 100);
+  const pos = clamp(p.wtPos ?? 0, 0, 1), p0 = clamp(pos + (p.wtEnv ?? 0), 0, 1), uni = effUnison(Math.round(clamp(p.uni ?? 1, 1, 7)), mix.live), spread = clamp(p.spread ?? 0, 0, 100);
   const F = WT_FRAMES - 1, lo = Math.floor(Math.min(pos, p0) * F), hi = Math.min(F, Math.ceil(Math.max(pos, p0) * F));
   const srcs: AudioScheduledSourceNode[] = [], sum = c.createGain(); sum.gain.value = 1 / Math.sqrt(uni); sum.connect(filt);
   const fall = Math.max(0.02, p.d / 3), K = 8;
@@ -66,7 +67,7 @@ function rng(seed: number) { let s = (seed * 2654435761) >>> 0 || 1; return () =
 export function playGranular(mix: Mix, filt: AudioNode, p: SynthParams, freq: number, t: number, dur: number | null, buffers?: Buffers): EngineOut | null {
   const c = mix.ctx, src = grBuffer(c, p, buffers);
   if (!src) return null;
-  const size = clamp(p.grSize ?? 120, 10, 500) / 1000, dens = clamp(p.grDens ?? 25, 2, 120), spray = clamp(p.grSpray ?? 0.1, 0, 1);
+  const size = clamp(p.grSize ?? 120, 10, 500) / 1000, dens = effDensity(clamp(p.grDens ?? 25, 2, 120), mix.live), spray = clamp(p.grSpray ?? 0.1, 0, 1);
   const pos = clamp(p.grPos ?? 0.3, 0, 1), jit = clamp(p.grJit ?? 0, 0, 12), rate0 = freq / src.root, D = src.buf.duration;
   const out = c.createGain(); out.connect(filt);
   const r = rng(Math.round(freq * 1000 + t * 7919)), every = 1 / dens;

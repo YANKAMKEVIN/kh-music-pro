@@ -14,3 +14,7 @@ Principe : un morceau de démonstration d'une seule piste est rendu 4 s hors-lig
 ```bash
 bash qa/with-server.sh node qa/bench/cout-effets.cjs
 ```
+
+## Qualité du moteur (réglable)
+
+Réglages audio → « Qualité du moteur » : **Normale** (son d'origine, par défaut) ou **Économe**. En mode économe, et seulement à l'écoute en direct, le synthé à table d'ondes plafonne l'unisson à 3 voix et le granulaire à 40 grains par seconde (niveau compensé automatiquement). Les exports gardent toujours le son complet. Le choix est retenu (`kh-quality`). Le changement de timbre n'a pas pu être écouté : à valider à l'oreille. Code : `src/audio/quality.ts`.

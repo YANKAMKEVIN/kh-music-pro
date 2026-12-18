@@ -330,3 +330,17 @@ test('CA03', 'Capture audio (V39)', 'Chanté pendant la lecture : le clip captur
   await S(() => window.kh.engine.closeInput());
 });
 
+test('QE01', 'Qualité du moteur', 'Réglages audio : le mode économe se règle, se retient, allège les voix en direct et laisse l’export au son complet', async () => {
+  await clickIn('#bAudio'); expect(await page.$eval('#audio', d => d.open), 'fenêtre non ouverte');
+  expect(await page.getAttribute('[data-act=eco]', 'aria-checked') === 'false', 'le son d’origine doit être le réglage par défaut');
+  await page.click('[data-act=eco]');
+  expect(await page.getAttribute('[data-act=eco]', 'aria-checked') === 'true' && await S(() => localStorage.getItem('kh-quality')) === 'eco', 'mode économe non retenu');
+  const r = await S(async () => {
+    const { Mix } = await import('/src/audio/graph.ts'); const { playWavetable } = await import('/src/audio/synths.ts');
+    const count = (live) => { const c = new OfflineAudioContext(2, 4410, 44100); let n = 0; const mix = new Mix(c, live); const o = mix.reg.bind(mix); mix.reg = (x) => { n++; return o(x); }; playWavetable(mix, c.destination, { a: 0.01, d: 0.2, s: 0.5, r: 0.2, wtTable: 'basic', wtPos: 0.2, uni: 7, spread: 20 }, 220, 0); return n; };
+    return { direct: count(true), export: count(false) };
+  });
+  expect(r.direct * 7 === r.export * 3 && r.direct < r.export, `oscillateurs en direct ${r.direct}, à l’export ${r.export} (rapport attendu 3 sur 7)`);
+  await page.click('[data-act=eco]'); expect(await S(() => localStorage.getItem('kh-quality')) === 'normal', 'retour au son normal non retenu');
+  await page.keyboard.press('Escape');
+});
