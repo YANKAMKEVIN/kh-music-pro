@@ -31,6 +31,7 @@ jobs:
         run: |
           npm run lint
           npm run check:size
+          npm run check:qa
           npm run check:arch
       - name: Tests unitaires avec couverture
         run: npm run test:cov

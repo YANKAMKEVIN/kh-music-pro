@@ -24,6 +24,7 @@ Une flèche = « peut importer ». Rien ne remonte.
 | Style utile | `npm run lint` | ESLint : variables inutilisées, `prefer-const`, `===` ; `any` signalé |
 | Taille | `npm run check:size` | 400 lignes au plus par fichier (exceptions chiffrées dans `scripts/check-size.mjs`, qui ne peuvent que baisser) |
 | Architecture | `npm run check:arch` | aucun cycle d'imports d'exécution ; `model/` ne dépend ni de `audio/`, ni de `ui/`, ni de `analysis/` ; `audio/` ne dépend pas de `ui/` ; `analysis/` ne dépend pas de `ui/` (sauf `ui/dom.ts`) |
+| QA | `npm run check:qa` | parties de `qa/parts` numérotées, lanceur en dernier, 400 lignes au plus, identifiants de cas uniques |
 | Tests | `npm run test:cov` | 443 tests unitaires, avec un plancher de couverture qui ne doit que monter |
 
 ## Dettes connues, listées et surveillées
@@ -31,4 +32,4 @@ Une flèche = « peut importer ». Rien ne remonte.
 - `analysis/vx-tempo.ts`, `analysis/poly/index.ts` : fichiers d'interface rangés dans `analysis/`. Ils importent `ui/library`, `ui/editor`, `ui/band`. Trois violations figées dans `.dependency-cruiser-known-violations.json` : on peut les retirer, jamais en ajouter. La suite : les déplacer dans `ui/analysis/`.
 - `store.ts` est importé par 75 fichiers et `emit()` redessine toute l'interface : la prochaine grande étape est un redessin par vue.
 - Couverture unitaire : 36 % des lignes. L'interface est couverte par la QA de bout en bout (`qa/run.cjs`, environ 840 cas), pas par les tests unitaires.
-- `qa/run.cjs` fait près de 13 000 lignes : à découper par domaine.
+- La campagne de QA est découpée en 37 parties (`qa/parts/`, `npm run check:qa`), mais elles partagent encore une seule portée : `qa/run.cjs` les assemble. Étape suivante : de vrais modules avec un état partagé explicite.
