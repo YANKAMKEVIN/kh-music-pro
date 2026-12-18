@@ -8,7 +8,7 @@ import { Clip, srcStep, stepDur, Track } from '../../types';
 import { drawAudio, drawFades, drawWave } from '../arr';
 import { icon, typeIcon } from '../icons';
 import { clamp, followDrag, h, pct, slider } from '../dom';
-import { clipTools } from '../editor';
+import { clipTools } from './shared';
 import { envView, fine, fineTabs, voiceView, warpView } from './audio-fine';
 
 // ---------- Entrée audio ----------

@@ -27,8 +27,13 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - name: Vérification des types
         run: npm run typecheck
-      - name: Tests unitaires
-        run: npm test
+      - name: Garde-fous du code (lint, taille des fichiers, architecture)
+        run: |
+          npm run lint
+          npm run check:size
+          npm run check:arch
+      - name: Tests unitaires avec couverture
+        run: npm run test:cov
       - name: Intégrité des banques expressives
         run: python3 tools/check-expressive-banks.py
       - name: Construction

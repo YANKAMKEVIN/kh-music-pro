@@ -8,7 +8,7 @@ import { AudioRing } from '../model/audio-capture';
 import { extCtl, extOff, extOn } from './midiout';
 import { buffers, S } from '../store';
 import { IoOptions, NativeIO, nativeName } from './native-io';
-import { BAR, barStep, CtlKind, durAt, stepDur, SynthParams, Track } from '../types';
+import { barStep, CtlKind, durAt, stepDur, SynthParams, Track } from '../types';
 import { EngineCore, RecDone, RecMode } from './engine-core';
 export * from './render';
 export type { RecDone, RecMode } from './engine-core';

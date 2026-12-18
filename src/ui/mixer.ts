@@ -3,7 +3,7 @@ import { engine, measureLoad } from '../audio/engine';
 import { t } from '../i18n';
 import { learn } from '../input';
 import { learnBar, tagMap } from './learn';
-import { S, commit, emit, select } from '../store';
+import { S, commit, select } from '../store';
 import { MIX_PRESETS, Project, Track, blankProject, canRoute, groupRows, isGroup, newTrack } from '../types';
 import { StripField, stripGet, stripSet } from '../chain';
 import { icon, typeIcon } from './icons';
