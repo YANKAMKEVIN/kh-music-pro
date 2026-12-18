@@ -31,7 +31,10 @@ jobs:
         run: |
           npm run lint
           npm run check:size
+          npm run check:qa
           npm run check:arch
+      - name: Sécurité des dépendances livrées (failles hautes ou critiques)
+        run: npm run audit:prod
       - name: Tests unitaires avec couverture
         run: npm run test:cov
       - name: Intégrité des banques expressives

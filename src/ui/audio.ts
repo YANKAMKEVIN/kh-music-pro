@@ -4,6 +4,7 @@ import { S } from '../store';
 import { h, slider, toast } from './dom';
 import { nativeAvailable, nativeBusy, nativeError, setNativeEngine } from './native';
 import { icon } from './icons';
+import { quality, setEco } from '../audio/quality';
 
 const dlg = () => document.getElementById('audio') as HTMLDialogElement;
 const ms = (s: number) => Math.round(s * 1000) + ' ms';
@@ -66,6 +67,8 @@ function render() {
       nativeError && h('p', { class: 'tip err', role: 'alert', data: { role: 'naterr' } }, t('nat.fail', nativeError)),
       h('p', { class: 'tip' }, t('nat.help')));
   }
+  const ecoSwitch = h('button', { class: 'pill switch' + (quality.eco ? ' on' : ''), role: 'switch', 'aria-checked': String(quality.eco), 'aria-label': t('aud.quality'), data: { act: 'eco' } }, quality.eco ? t('aud.qEco') : t('aud.qNormal'));
+  ecoSwitch.onclick = () => { setEco(!quality.eco); render(); };
   const kids: (HTMLElement | false | '')[] = [
     h('h2', {}, icon('wrench', 22), ' ' + t('aud.title')),
     nat,
@@ -75,6 +78,9 @@ function render() {
     h('p', { class: 'latrow', data: { role: 'latinfo' } }, t('aud.latInfo', ms(lat.output), lat.input ? ms(lat.input) : '—', Math.round(lat.rate)) + (nativeAvailable() ? ` · ${engine.native ? t('aud.pathNative') : t('aud.pathBrowser')}` : '')),
     h('p', { class: 'tip' }, t('aud.latHelp')),
     slider(t('aud.recOffset'), -200, 200, 1, S.recOffsetMs, v => { S.recOffsetMs = v; try { localStorage.setItem('kh-rec-offset', String(v)); } catch { /* stockage désactivé */ } }, v => (v > 0 ? '+' : '') + v + ' ms', 'wide', true, 0),
+    h('h3', {}, t('aud.quality')),
+    h('div', { class: 'fxfoot' }, ecoSwitch),
+    h('p', { class: 'tip' }, t('aud.qualityHelp')),
     h('div', { class: 'fxfoot' }, measure, result),
     h('form', { method: 'dialog' }, h('button', { class: 'pill accent' }, t('lib.close')))];
   d.replaceChildren(...kids.filter((k): k is HTMLElement => !!k));

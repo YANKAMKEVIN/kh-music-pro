@@ -31,7 +31,7 @@ Tout tourne dans le navigateur, y compris dans la version bureau (Electron n'est
 | `src/i18n.ts`, `src/i18n/{fr,en,es}.ts` | Textes en français, anglais, espagnol (un fichier par langue) |
 | `electron/main.cjs`, `electron/native-preload.cjs` | Fenêtre de la version bureau ; pont isolé vers le module natif (macOS) |
 | `src/audio/au.ts`, `src/audio/native-io.ts`, `src/ui/native.ts` | Plugins Audio Unit du Mac, moteur audio natif et son réglage ; module dans `native/kh-au-bridge` (`npm run native`) |
-| `qa/run.cjs` | Campagne de QA ; `qa/desktop-smoke.cjs` pour la version bureau |
+| `qa/run.cjs`, `qa/parts/` | Campagne de QA (le lanceur assemble 37 parties de moins de 400 lignes, une par domaine) ; `qa/desktop-smoke.cjs` pour la version bureau |
 
 Principes à respecter :
 - **Pas de framework** : un helper `h()` crée le DOM, tout est redessiné sur `emit()`. `commit()` = enregistrer dans l'historique + redessiner.

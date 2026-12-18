@@ -483,7 +483,7 @@ L'action **CI** lance tout cela à chaque envoi et à chaque pull request.
 
 ## QA
 
-Chaque cas d'usage est couvert par un test de bout en bout dans un vrai navigateur (`qa/run.cjs`, 459 cas).
+Chaque cas d'usage est couvert par un test de bout en bout dans un vrai navigateur (`qa/run.cjs` assemble les parties de `qa/parts/`, plus de 840 cas).
 Le plus simple, serveur compris :
 
 ```bash

@@ -19,9 +19,11 @@
     "smoke": "node qa/smoke-build.cjs",
     "lint": "eslint src tests",
     "check:size": "node scripts/check-size.mjs",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "check:qa": "node scripts/check-qa.mjs",
     "check:arch": "depcruise src --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json",
     "test:cov": "vitest run --coverage",
-    "check": "npm run typecheck && npm run lint && npm run check:size && npm run check:arch && npm run test:cov"
+    "check": "npm run typecheck && npm run lint && npm run check:size && npm run check:qa && npm run check:arch && npm run test:cov"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -30,6 +32,7 @@
     "electron": "^45.3.0",
     "electron-builder": "^26.18.0",
     "eslint": "^9.39.5",
+    "fake-indexeddb": "^6.2.9",
     "happy-dom": "^18.0.1",
     "jsqr": "^1.4.0",
     "playwright": "1.63.0",
