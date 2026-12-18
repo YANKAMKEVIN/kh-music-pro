@@ -4,7 +4,7 @@ import { analyze, encodeMp3, encodeOgg, encodeWav, lastRender, renderOffline, re
 import { t } from '../i18n';
 import { commit, S } from '../store';
 import { exportMidi, importMidi, zip } from '../files';
-import { BAR, barStep, contentEnd, markerSections, Project } from '../types';
+import { barStep, contentEnd, markerSections } from '../types';
 import { toast } from '../ui/dom';
 
 export function download(blob: Blob, name: string) {

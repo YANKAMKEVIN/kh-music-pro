@@ -10,7 +10,7 @@ import { BAR, BEAT, Clip, KITS, NPADS, PadFx, PRESETS, makeSynth, padIsDefault, 
 import { showRack } from '../rack';
 import { icon, typeIcon } from '../icons';
 import { clamp, followDrag, h, pct, slider } from '../dom';
-import { clipTools, lengthSelect, setEdGrid } from '../editor';
+import { clipTools, lengthSelect, setEdGrid } from './shared';
 import { keyLabel, noteName, PAD_KEYS, padName } from './names';
 
 /** Case du séquenceur qui reçoit le focus au clavier (une seule est atteignable par Tab). */

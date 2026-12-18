@@ -6,7 +6,7 @@ import { ensureSession, FOLLOW_ACTS, LAUNCH_MODES, SIGS, type FollowAct, type La
 import { h } from './dom';
 
 const dlg = (id: string) => document.getElementById(id) as HTMLDialogElement;
-const close = (d: HTMLDialogElement) => h('form', { method: 'dialog' }, h('button', { class: 'pill', data: { act: 'close' } }, t('lib.close')));
+const close = (_d: HTMLDialogElement) => h('form', { method: 'dialog' }, h('button', { class: 'pill', data: { act: 'close' } }, t('lib.close')));
 const pick = (role: string, label: string, opts: [string, string][], val: string, on: (v: string) => void) => {
   const s = h('select', { data: { role }, 'aria-label': label }, ...opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l)));
   s.onchange = () => on(s.value);

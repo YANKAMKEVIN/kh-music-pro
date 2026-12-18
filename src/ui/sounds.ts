@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { kb } from '../input';
 import { S, commit, findTrack } from '../store';
 import { CATS, PRESETS, makeSynth, presetTags, similarSounds, SOUND_TAGS, type SoundTag } from '../types';
-import { h, toast } from './dom';
+import { h } from './dom';
 
 const FAVORITES = 'kh-sound-favorites';
 let choiceToken = 0;

@@ -9,7 +9,7 @@ import { commit, emit, S } from '../../store';
 import { BAR, BEAT, snapToScale, type Clip, type Note, type Track } from '../../types';
 import { clamp, followDrag, h, pct, slider } from '../dom';
 import { noteName } from './names';
-import { setEdGrid } from '../editor';
+import { setEdGrid } from './shared';
 
 const pill = (act: string, label: string | Node, fn: () => void, tip = '') => h('button', { class: 'pill', data: { act }, title: tip || undefined, onclick: fn }, label);
 

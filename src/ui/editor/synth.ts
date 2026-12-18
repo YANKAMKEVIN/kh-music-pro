@@ -9,7 +9,7 @@ import { auBridge, auInstruments, auName } from '../../audio/au';
 import { t } from '../../i18n';
 import { commit, emit, S } from '../../store';
 import { CATS, PRESETS, Track } from '../../types';
-import { icon } from '../icons';
+
 import { clamp, h, pct, slider, toast } from '../dom';
 import { samplerBox } from './sampler';
 import { engineControls } from './engines';

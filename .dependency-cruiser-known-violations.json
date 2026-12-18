@@ -1,0 +1,44 @@
+[
+  {
+    "type": "dependency",
+    "from": "src/analysis/poly/index.ts",
+    "to": "src/ui/band.ts",
+    "unresolvedTo": "../../ui/band",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "analysis-ne-connait-pas-ui"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/analysis/poly/index.ts",
+    "to": "src/ui/editor.ts",
+    "unresolvedTo": "../../ui/editor",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "analysis-ne-connait-pas-ui"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/analysis/vx-tempo.ts",
+    "to": "src/ui/library.ts",
+    "unresolvedTo": "../ui/library",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "analysis-ne-connait-pas-ui"
+    }
+  }
+]

@@ -6,7 +6,7 @@ import { commit, emit, revert, S } from '../../store';
 import { Clip, CTL_REST, CtlKind } from '../../types';
 import { clamp, followDrag, h } from '../dom';
 import { isBlack, noteName } from './names';
-import { okbDown, SW } from '../editor';
+import { okbDown, SW } from './shared';
 
 // ---------- Clavier à l'écran ----------
 export function screenKeys() {

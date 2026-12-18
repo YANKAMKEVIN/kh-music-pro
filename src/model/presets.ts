@@ -1,6 +1,6 @@
 /** Préréglages d'instruments (vrais instruments échantillonnés et synthés) et leurs catégories. */
 import type { SynthParams } from '../types';
-import { SUSTAIN_BANKS } from '../audio/sustain';
+import { SUSTAIN_BANKS } from './sustainbanks';
 
 /** Réglages de base de tout instrument ; chaque préréglage n'en change qu'une partie. */
 export const SYNTH_BASE: Omit<SynthParams, 'preset'> = {

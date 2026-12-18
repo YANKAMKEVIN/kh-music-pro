@@ -1,11 +1,11 @@
-import { consolidate, deleteClip, duplicateClip, humanizeNotes, legatoNotes, quantizeNotes, setLoopToClip, splitClip, transposeClip } from '../actions';
+import { humanizeNotes, legatoNotes, quantizeNotes, transposeClip } from '../actions';
 import { engine } from '../audio/engine';
 import { auName } from '../audio/au';
 import { noteOf } from '../audio/pitch';
 import { lang, t } from '../i18n';
 import { kb, noteOff, noteOn } from '../input';
 import { commit, emit, findClip, findTrack, revert, S } from '../store';
-import { BAR, BEAT, Clip, GRIDS, inScale, Note, resOf, SCALES, snapTo, snapToScale, Track } from '../types';
+import { BAR, BEAT, Clip, GRIDS, inScale, Note, SCALES, snapTo, snapToScale, Track } from '../types';
 import { wheelFactor, zoomAt } from './arr';
 import { icon, typeIcon } from './icons';
 import { clamp, followDrag, h, pct, slider, toast } from './dom';
@@ -21,35 +21,12 @@ export * from './editor/drums';
 export * from './editor/synth';
 export * from './editor/controls';
 export * from './editor/audio';
+export * from './editor/shared';
+import { SW, setSW, edGrid, clipTools, lengthSelect } from './editor/shared';
 
-/** Doigts posés sur le clavier à l'écran (identifiant de pointeur → note), conservés d'un redessin à l'autre. */
-export const okbDown = new Map<number, number>();
-const RH = 16, PMAX = 96, PMIN = 24, CELL = 34, LABEL_W = 150, KEYS_W = 62;
-/** Largeur d'un pas dans le piano roll : suit le zoom (`S.epx`), relue à chaque dessin. */
-export let SW = 28;
+const RH = 16, PMAX = 96, PMIN = 24, LABEL_W = 150, KEYS_W = 62;
 let lastLen = 2;
 let scrollKey = '', scrollPos = { x: 0, y: 0 };
-let edStepW = 0, edRes = 1;
-/** Largeur d'un pas et résolution de la grille de batterie affichée, pour placer la tête de lecture. */
-export const setEdGrid = (w: number, res: number) => { edStepW = w; edRes = res; };
-export function lengthSelect(c: Clip, opts: number[]) {
-  const sel = h('select', { 'aria-label': t('ed.length'), title: t('ed.length'), data: { role: 'length' } });
-  for (const b of opts) sel.append(h('option', { value: String(b * BAR), selected: c.patLen === b * BAR }, t(b > 1 ? 'ed.bars' : 'ed.bar', b)));
-  sel.onchange = () => {
-    const n = +sel.value;
-    if (c.drums) { const cells = Math.max(1, Math.round(n * resOf(c))); c.drums = c.drums.map(r => Array.from({ length: cells }, (_, i) => r[i] ?? 0)); }
-    if (c.notes) c.notes = c.notes.filter(x => x.s < n).map(x => ({ ...x, l: Math.min(x.l, n - x.s) }));
-    c.patLen = n; c.offset = 0; if (c.len < n) c.len = n;
-    commit();
-  };
-  return h('label', { class: 'fld' }, t('ed.length'), sel);
-}
-export function clipTools(c: Clip) {
-  const name = h('input', { class: 'cname-in', value: c.name, 'aria-label': t('clip.name'), spellcheck: false });
-  name.onchange = () => { c.name = name.value.trim() || c.name; commit(); };
-  const b = (key: string, ico: string | Node, fn: () => void, cls = '') => h('button', { class: cls, title: t('tip.' + key), data: { act: key }, onclick: fn }, ico, ' ' + t('act.' + key));
-  return h('div', { class: 'tools' }, name, b('dup', '⧉', duplicateClip), b('split', '✂', splitClip), b('loop', '⟲', setLoopToClip), b('consolidate', '▣', () => { void consolidate(); }), b('del', icon('trash', 15), deleteClip, 'danger'));
-}
 // ---------- Sélection de notes ----------
 let selNotes = new Set<Note>(), selOwner = '', clipboard: Note[] = [];
 /** Raccourcis du piano roll (sélection, copier/coller, flèches). Renvoie vrai si la touche a été traitée. */
@@ -122,7 +99,7 @@ function scaleTools() {
 }
 // ---------- Piano roll ----------
 function pianoRoll(tr: Track, c: Clip) {
-  SW = S.epx;
+  setSW(S.epx);
   const rows = PMAX - PMIN + 1, W = c.patLen! * SW, P = S.project, scaled = P.scale !== 'off', G = GRIDS[S.grid] ?? 1;
   const fit = (p: number) => clamp(scaled ? snapToScale(P, p) : p, PMIN, PMAX);
   if (selOwner !== c.id) { selNotes.clear(); selOwner = c.id; }
@@ -250,7 +227,7 @@ function pianoRoll(tr: Track, c: Clip) {
     const ps = c.notes!.map(n => n.p), center = ps.length ? (Math.max(...ps) + Math.min(...ps)) / 2 : 60;
     scroll.scrollTop = (PMAX - center) * RH - (scroll.clientHeight - 58) / 2;
   });
-  edStepW = SW;
+  edGrid.w = SW;
   return h('div', { class: 'editor' },
     h('div', { class: 'ebar' }, h('strong', {}, typeIcon('synth'), ' ' + tr.name), clipTools(c), lengthSelect(c, [1, 2, 4, 8]),
       h('div', { class: 'segs', role: 'group', 'aria-label': t('ed.transpose'), title: t('ed.transpose') },
@@ -271,7 +248,7 @@ function emptyState(tr?: Track) {
   return h('div', { class: 'editor center' }, h('p', { class: 'bigtip' }, t('hint.nothing')));
 }
 export function renderEditor(): HTMLElement {
-  edStepW = 0;
+  edGrid.w = 0;
   const f = findClip(S.selClip);
   if (!f) return emptyState(findTrack(S.selTrack));
   const { track, clip } = f;
@@ -310,13 +287,13 @@ export function updateEditorPlayhead(step: number) {
   const ph = document.querySelector<HTMLElement>('#panel .ed-ph');
   if (!ph) return;
   const f = findClip(S.selClip);
-  const inside = f && engine.playing && engine.mode === 'arr' && edStepW && step >= f.clip.start && step < f.clip.start + f.clip.len;
+  const inside = f && engine.playing && engine.mode === 'arr' && edGrid.w && step >= f.clip.start && step < f.clip.start + f.clip.len;
   ph.style.display = inside ? 'block' : 'none';
   if (!inside) return;
   const local = (step - f.clip.start + f.clip.offset) % f.clip.patLen!;
   const drums = f.track.type === 'drums' || S.stepView;   // vue pas à pas : mêmes cases que la batterie
-  ph.style.left = (drums ? LABEL_W + Math.floor(local * edRes + 1e-6) * edStepW : local * edStepW) + 'px';
-  ph.style.width = drums ? edStepW + 'px' : '2px';
+  ph.style.left = (drums ? LABEL_W + Math.floor(local * edGrid.res + 1e-6) * edGrid.w : local * edGrid.w) + 'px';
+  ph.style.width = drums ? edGrid.w + 'px' : '2px';
 }
 /** Instrument du Mac prêt (le bouton de sa fenêtre s'active) ou en échec (message). */
 engine.mix.onInst = (tid, ok) => {

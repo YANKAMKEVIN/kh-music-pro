@@ -1,6 +1,6 @@
 // Zoom à la molette et au pincement, et dépôt de fichiers audio dans l'arrangement.
 import { audioFiles, importFiles } from '../../actions';
-import { t } from '../../i18n';
+
 import { emit, S } from '../../store';
 import { clamp } from '../dom';
 
