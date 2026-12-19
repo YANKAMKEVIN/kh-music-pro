@@ -163,7 +163,7 @@ export function buildTop(onLang: () => void) {
   syncMore(); wide.onchange = syncMore;
 
   $('top').replaceChildren(
-    h('div', { class: 'brand', 'aria-label': 'KH Music Pro' }, h('img', { class: 'logo', src: './icon-192.png', alt: '', width: 38, height: 38 }), h('span', { class: 'bname' }, 'MUSIC PRO')),
+    h('div', { class: 'brand', role: 'group', 'aria-label': 'KH Music Pro' }, h('img', { class: 'logo', src: './icon-192.png', alt: '', width: 38, height: 38 }), h('span', { class: 'bname' }, 'MUSIC PRO')),
     h('div', { class: 'grp proj', role: 'group', 'aria-label': t('top.project') }, pname, menu,
       b('bUndo', 'icon', '↶', t('top.undo'), undo), b('bRedo', 'icon', '↷', t('top.redo'), redo)),
     h('div', { class: 'grp transport', role: 'group' },
