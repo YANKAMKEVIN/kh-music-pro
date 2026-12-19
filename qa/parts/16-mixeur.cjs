@@ -275,7 +275,10 @@ test('UX12a', 'Enregistrement', 'Pendant une prise : tête de lecture et règle 
 test('UX12b', 'Enregistrement', 'Prise micro : la piste audio sélectionnée est marquée ; rien n’est voilé pendant le décompte', async () => {
   await S(() => { const k = window.kh, p = k.S.project; p.bpm = 120; p.countIn = true; p.loop = false; p.punch = false; k.S.selTrack = p.tracks[4].id; k.S.selClip = ''; k.commit(); });
   await page.keyboard.press('r'); await until(() => S(() => window.kh.engine.recording === 'audio' && window.kh.engine.countLeft() > 0.5), 'décompte de la prise micro non atteint', 8000);
-  const a = await recLook(), id = await S(() => window.kh.S.project.tracks[4].id);
+  const id = await S(() => window.kh.S.project.tracks[4].id);
+  // Le marquage de la piste suit l'état du moteur au redessin suivant : on l'attend (machine chargée) au lieu de le lire à l'instant.
+  await until(async () => (await recLook()).rec === id, 'la piste de la prise n’est pas marquée', 4000);
+  const a = await recLook();
   expect(a.rec === id && !a.zone && a.ph === 'rgb(255, 77, 109)', 'pendant le décompte : ' + JSON.stringify(a));
   await until(() => S(() => window.kh.engine.countLeft() === 0 && window.kh.engine.currentStep() > 3), 'la prise ne démarre pas après le décompte', 8000);
   const b = await recLook(); expect(b.zone && b.w > 15 && b.left === 0, 'pas de voile après le décompte : ' + JSON.stringify(b));
