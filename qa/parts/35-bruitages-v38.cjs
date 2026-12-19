@@ -344,3 +344,18 @@ test('QE01', 'Qualité du moteur', 'Réglages audio : le mode économe se règle
   await page.click('[data-act=eco]'); expect(await S(() => localStorage.getItem('kh-quality')) === 'normal', 'retour au son normal non retenu');
   await page.keyboard.press('Escape');
 });
+test('AY01', 'Accessibilité', 'Audit automatique (axe, WCAG 2.1 AA) : aucune violation sur la vue principale, les trois onglets et les fenêtres principales', async () => {
+  const axeSrc = require('fs').readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const audit = async () => { await page.evaluate(axeSrc); return page.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'best-practice'] })).violations.map(v => `${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`)); };
+  const bad = [];
+  const check = async (nom) => { const v = await audit(); if (v.length) bad.push(`${nom} : ${v.join(' ; ')}`); };
+  await check('vue principale');
+  for (const tab of ['editor', 'mixer', 'live']) { await page.click(`[data-tab=${tab}]`); await sleep(250); await check('onglet ' + tab); }
+  await page.click('[data-tab=editor]');
+  for (const sel of ['#bAudio', '#bHelp', '#bLoops', '#bBand', '#bNotes']) {
+    await clickIn(sel); await sleep(250);
+    if (await page.$('dialog[open]')) await check('fenêtre ' + sel);
+    await page.keyboard.press('Escape'); await sleep(150);
+  }
+  expect(bad.length === 0, 'violations d’accessibilité : ' + bad.join(' | '));
+});
