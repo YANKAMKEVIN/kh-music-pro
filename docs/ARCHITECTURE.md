@@ -33,3 +33,7 @@ Une flèche = « peut importer ». Rien ne remonte.
 - `store.ts` est importé par 75 fichiers et `emit()` redessine toute l'interface : la prochaine grande étape est un redessin par vue.
 - Couverture unitaire : 36 % des lignes. L'interface est couverte par la QA de bout en bout (`qa/run.cjs`, environ 840 cas), pas par les tests unitaires.
 - La campagne de QA est découpée en 37 parties (`qa/parts/`, `npm run check:qa`), mais elles partagent encore une seule portée : `qa/run.cjs` les assemble. Étape suivante : de vrais modules avec un état partagé explicite.
+
+## Accessibilité
+
+Le cas de QA `AY01` passe axe-core (WCAG 2.1 AA + bonnes pratiques) sur la vue principale, les trois onglets et les fenêtres principales : zéro violation exigée. Outils à la main : `qa/a11y/audit.cjs` (audit de toutes les fenêtres, `PHONE=1` pour le téléphone), `qa/a11y/probe.cjs` (cibles trop petites, éléments sans nom), `qa/a11y/tab.cjs` (parcours au clavier). Se lancent avec `bash qa/with-server.sh node qa/a11y/<outil>.cjs`.

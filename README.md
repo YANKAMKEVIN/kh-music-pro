@@ -16,6 +16,12 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.39.1 (19/12/2026)
+
+- **Qualité du moteur** (Réglages audio) : « Normale » (le son d'origine, par défaut) ou « Économe », qui allège en direct les synthés à table d'ondes (3 voix superposées au plus) et granulaire (40 grains par seconde au plus) pour les ordinateurs modestes. Les exports gardent toujours le son complet.
+- **Accessibilité** : titre principal, repères de la barre et ordre des titres corrigés ; un audit automatique (WCAG 2.1 AA) fait partie de la campagne de QA.
+- Sous le capot : campagne de QA découpée en 37 parties, garde-fous d'architecture, plus de tests (couverture de 36 à 44 %), audit des dépendances.
+
 ## Version 0.39.0 (10/12/2026)
 
 - **Kora** (menu Son, instruments africains) : cordes de nylon pincées sur une calebasse, calculées note par note de fa 1 à si 4 et jouables sur tout le clavier. Aucun enregistrement libre de kora note par note n'existe : la kora est **calculée** (cordes, deux pincements qui alternent, trois nuances, résonance de la calebasse), puis comparée à un enregistrement libre de kora jouée. C'est le seul instrument modélisé de la famille, et son nom le dit.

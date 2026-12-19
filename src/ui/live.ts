@@ -67,7 +67,7 @@ export function renderLive(): HTMLElement {
   const ll = h('select', { 'aria-label': t('live.recLen'), title: t('live.recLen'), data: { role: 'livelen' } }, ...[1, 2, 4, 8].map(n => h('option', { value: String(n), selected: p.liveLen === n }, t(n > 1 ? 'ed.bars' : 'ed.bar', n))));
   ll.onchange = () => { p.liveLen = +ll.value; commit(); };
   const perf = h('div', { class: 'perf' },
-    h('h3', {}, t('live.perf')), h('label', { class: 'fld' }, t('live.q'), lq), h('label', { class: 'fld' }, t('live.recLen'), ll), filt,
+    h('h2', {}, t('live.perf')), h('label', { class: 'fld' }, t('live.q'), lq), h('label', { class: 'fld' }, t('live.recLen'), ll), filt,
     h('div', { class: 'fxgrid' }, fxBtn('echo'), fxBtn('reverb'), fxBtn('stut8'), fxBtn('stut16')),
     h('button', { class: 'pill', data: { act: 'filter0' }, onclick: () => { p.filter = 0; commit(); } }, t('live.filterReset')),
     h('button', { class: 'pill perfrec' + (engine.perfArm ? ' on' : ''), data: { act: 'perfrec' }, 'aria-pressed': String(engine.perfArm), title: t('ses.perfTip'), onclick: togglePerfRec }, h('span', { class: 'lrdot', 'aria-hidden': 'true' }, '●'), ' ' + t('ses.perfRec')),

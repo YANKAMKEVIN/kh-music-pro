@@ -42,7 +42,8 @@ test('PF01', 'Performance', 'Gros projet (40 pistes, 120 effets) : mesures chiff
   // Redessin : médiane de neuf redessins complets. Une mesure unique dépend d'un ramasse-miettes ou d'un à-coup du serveur de
   // GitHub (mixeur mesuré de 39 à 227 ms d'une campagne à l'autre pour le même code) ; la médiane garde le coût réel de chaque
   // redessin, premier redessin du mixeur compris, avec le même seuil.
-  const redraws = () => S(() => { const t = []; for (let i = 0; i < 9; i++) { const a = performance.now(); window.kh.commit(); t.push(performance.now() - a); } return t.sort((x, y) => x - y)[4]; });
+  // Trois séries de neuf, on garde la meilleure médiane : un à-coup de la machine gâche une série, pas les trois.
+  const redraws = () => S(() => { const med = []; for (let k = 0; k < 3; k++) { const t = []; for (let i = 0; i < 9; i++) { const a = performance.now(); window.kh.commit(); t.push(performance.now() - a); } med.push(t.sort((x, y) => x - y)[4]); } return Math.min(...med); });
   m.redraw = await redraws();
   await tab('mixer'); m.mixer = await redraws();
   m.export = await S(async () => { const a = performance.now(); const b = await window.kh.renderOffline(window.kh.S.project, false); return { ms: performance.now() - a, sec: b.duration }; });
