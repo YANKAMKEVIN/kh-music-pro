@@ -1,4 +1,4 @@
-// Partie 21/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 21/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('PO20', 'Analyse', 'Guitare → notes sans piste guitare (mode rapide) : lit « autres instruments » ; titre en trois langues ; lancement au clavier', async () => {
   await menu('bAnalyze'); await poSound(PO_GTR, 4, 'piano', { stem: 'other' });
   await page.focus('[data-an="guitar-notes"] [data-role=run]'); await page.keyboard.press('Enter');

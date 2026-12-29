@@ -1,4 +1,4 @@
-// Partie 26/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 26/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('BP03', 'Analyse', 'Chant → notes par le modèle : au moins 85 % des notes d\'une voix avec vibrato, une seule note à la fois', async () => {
   const song = vxSong(7, 14); await vxLoad({ dur: 16, voice: [song, { vib: 30 }] }); await S(() => { window.kh.analysis.bp.off = false; });
   await vxRunA('vx-melody'); const r = await vxRes(), got = r.part.notes, sc = vxScore(song, got, 0.12);

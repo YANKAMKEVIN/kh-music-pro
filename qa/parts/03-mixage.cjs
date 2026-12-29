@@ -1,4 +1,4 @@
-// Partie 4/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 4/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('U05', 'Mixage', 'Filtre, saturation, réverb, égaliseur et filtre général agissent sur le rendu', async () => {
   const r = await S(async () => {
     const one = f => window.qa.stats(window.qa.only(1, (p, t) => { t.clips[0].len = 16; f(p, t); }));

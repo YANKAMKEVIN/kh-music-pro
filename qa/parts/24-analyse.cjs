@@ -1,4 +1,4 @@
-// Partie 25/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 25/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('SEP23', 'Analyse', 'Demucs : premier lancement, le modèle se télécharge depuis le site (avancement affiché), se garde dans l\'appareil, et sépare bien mieux que le mode rapide', async () => {
   await stDmReset();
   await stOpen(); await stLoad({ dur: 10, mode: 'best' });

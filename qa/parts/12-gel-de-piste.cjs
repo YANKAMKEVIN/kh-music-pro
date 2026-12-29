@@ -1,4 +1,4 @@
-// Partie 13/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 13/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('FZ06', 'Gel de piste', 'Le général (volume, égaliseur, filtre, largeur) ne s’applique qu’une fois à une piste gelée : même niveau qu’avant le gel', async () => {
   // Général à 50 %, graves et aigus du général poussés, filtre du général fermé à moitié, largeur réduite : avant le correctif,
   // la piste gelée passait deux fois par tout cela (environ 6 dB plus bas pour le seul volume).

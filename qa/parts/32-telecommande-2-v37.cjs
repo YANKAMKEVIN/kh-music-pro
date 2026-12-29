@@ -1,4 +1,4 @@
-// Partie 33/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 33/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('RM03', 'Télécommande 2 (V37)', 'Transport : boucle, annuler et rétablir (grisés quand impossible), tempo −/+ et « Tap » ; début et repères depuis l’onglet Repères', async () => {
   await rmReset();
   await S(() => { const p = window.kh.S.project; p.bpm = 100; p.markers = [{ s: 32, name: 'Couplet' }, { s: 96, name: 'Refrain' }]; window.kh.commit(); });

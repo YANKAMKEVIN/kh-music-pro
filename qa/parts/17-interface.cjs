@@ -1,4 +1,4 @@
-// Partie 18/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 18/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('UX15a', 'Interface', 'Fenêtres et menus s’ouvrent en 140 ms (fondu, léger agrandissement, voile qui s’installe) ; rien ne bouge si le système demande moins d’animations', async () => {
   const look = () => page.evaluate(() => {
     const d = document.querySelector('dialog[open]'), m = document.querySelector('details.menu[open] > .menu-list'), cs = e => (e ? getComputedStyle(e) : null);

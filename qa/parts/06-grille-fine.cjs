@@ -1,4 +1,4 @@
-// Partie 7/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 7/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('GR07', 'Grille fine', 'Mode Live, scission et copier/coller fonctionnent avec des notes hors de la double-croche', async () => {
   await S(() => { const c = window.kh.S.project.tracks[1].clips[0]; c.notes = [0.5, 2.6667, 9.5, 12.5].map(s => ({ p: 40, s, l: 1, v: 0.9 })); window.kh.commit(); });
   await page.click(await clipSel(1, 0)); await S(() => window.kh.engine.seek(8)); await page.keyboard.press('Control+e');

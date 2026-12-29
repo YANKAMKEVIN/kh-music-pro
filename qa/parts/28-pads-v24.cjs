@@ -1,4 +1,4 @@
-// Partie 29/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 29/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('PK02', 'Pads (V24)', 'Source d’un pad : un instrument joue la note choisie à la place du son du kit', async () => {
   await page.click('[data-view=pads]'); await page.click('.pad[data-pad="0"] [data-act=padfx]');
   await page.selectOption('.padfx [data-role=padsrc]', 'synth');

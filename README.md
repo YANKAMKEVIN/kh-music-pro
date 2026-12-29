@@ -16,11 +16,20 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.40.0 (29/12/2026)
+
+- **Assistant d'aide** (bouton 💬, à gauche du « ? » dans la barre du haut ; dans ☰ sur téléphone) : on lui pose une question avec ses mots (« comment enregistrer ma voix ? », « mon micro ne marche pas », « how do I export an mp3? ») et il explique où cliquer, avec les raccourcis, des boutons « Voir aussi » et, pour les premiers pas, un bouton qui lance la visite guidée.
+  - **Gratuit et privé** : aucune IA en ligne, aucune clé, aucun serveur. Il compare la question à une base de 39 réponses écrites à la main et relues sur ce README (`src/model/helpbot*.ts`) ; rien n'est envoyé, même hors ligne.
+  - **Trois langues** : il répond dans la langue de l'application et comprend une question posée dans une autre langue.
+  - **Il avoue quand il ne sait pas** et propose des sujets plutôt que de répondre à côté. Limite assumée : ce n'est pas un modèle de langage, il ne comprend que les sujets de sa base ; une fonction nouvelle demande une nouvelle réponse (une réponse par fonction livrée, voir la règle dans `docs/PASSATION.md`).
+  - Accessible : panneau non modal, journal annoncé aux lecteurs d'écran, Échap le ferme, zones tactiles de 44 px, audit axe vert.
+- 7 cas de QA (BOT01 à BOT07) et 38 tests unitaires.
+
 ## Version 0.39.1 (19/12/2026)
 
 - **Qualité du moteur** (Réglages audio) : « Normale » (le son d'origine, par défaut) ou « Économe », qui allège en direct les synthés à table d'ondes (3 voix superposées au plus) et granulaire (40 grains par seconde au plus) pour les ordinateurs modestes. Les exports gardent toujours le son complet.
 - **Accessibilité** : titre principal, repères de la barre et ordre des titres corrigés ; un audit automatique (WCAG 2.1 AA) fait partie de la campagne de QA.
-- Sous le capot : campagne de QA découpée en 37 parties, garde-fous d'architecture, plus de tests (couverture de 36 à 44 %), audit des dépendances.
+- Sous le capot : campagne de QA découpée en 38 parties, garde-fous d'architecture, plus de tests (couverture de 36 à 44 %), audit des dépendances.
 
 ## Version 0.39.0 (10/12/2026)
 

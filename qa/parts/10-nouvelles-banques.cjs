@@ -1,4 +1,4 @@
-// Partie 11/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 11/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('GT02', 'Nouvelles banques', 'Guitare FreePats : jouée doucement, elle sonne moins fort et plus sombre que jouée fort ; nom traduit en trois langues ; crédits', async () => {
   const lv = await page.evaluate(async () => {
     const k = window.kh, out = {};

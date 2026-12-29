@@ -1,4 +1,4 @@
-// Partie 15/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 15/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('CT12', 'Contrôles joués', 'Téléphone : molettes couchées au-dessus du clavier (touches assez larges), bend au doigt qui revient au centre', async () => {
   const ctx2 = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
   try {

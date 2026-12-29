@@ -1,4 +1,4 @@
-// Partie 22/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 22/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('DR08', 'Batterie → motif', 'Cymbale crash et toms : la crash est reconnue, les toms en partie (toms électroniques purs, limite connue)', async () => {
   const r = await drRun(DR_MEASURE[5][1]);
   drExpect(r, { k: 0.9, s: 0.75, c: 0.75, y: 0.6, t: 0.4 }, 'crash/toms');

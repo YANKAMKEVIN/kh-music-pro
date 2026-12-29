@@ -1,4 +1,4 @@
-// Partie 17/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 17/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('UX05a', 'Mixeur', 'Tranche en quatre sections (Égaliseur, Effets, Envois, Dynamique) ; le panoramique est au-dessus du fader et règle la piste', async () => {
   await S(() => { window.kh.S.project.buses = [window.kh.newBus(1)]; window.kh.commit(); }); await tab('mixer');
   expect(await sects(0) === 'eq:o,fx:o,send:o,dyn:o', 'sections d’une piste : ' + await sects(0));

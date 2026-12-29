@@ -1,4 +1,4 @@
-// Partie 9/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 9/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('LH02', 'Notes longues', 'Le maintien conserve l’attaque originale et peut être désactivé sans prolonger le son', async () => {
   for (const id of ['r_drawbar', 'r_strings', 'r_air']) {
     const yes = await heldProject(id), no = await heldProject(id, 60, false);

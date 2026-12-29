@@ -32,7 +32,7 @@ Une flèche = « peut importer ». Rien ne remonte.
 - `analysis/vx-tempo.ts`, `analysis/poly/index.ts` : fichiers d'interface rangés dans `analysis/`. Ils importent `ui/library`, `ui/editor`, `ui/band`. Trois violations figées dans `.dependency-cruiser-known-violations.json` : on peut les retirer, jamais en ajouter. La suite : les déplacer dans `ui/analysis/`.
 - `store.ts` est importé par 75 fichiers et `emit()` redessine toute l'interface : la prochaine grande étape est un redessin par vue.
 - Couverture unitaire : 36 % des lignes. L'interface est couverte par la QA de bout en bout (`qa/run.cjs`, environ 840 cas), pas par les tests unitaires.
-- La campagne de QA est découpée en 37 parties (`qa/parts/`, `npm run check:qa`), mais elles partagent encore une seule portée : `qa/run.cjs` les assemble. Étape suivante : de vrais modules avec un état partagé explicite.
+- La campagne de QA est découpée en 38 parties (`qa/parts/`, `npm run check:qa`), mais elles partagent encore une seule portée : `qa/run.cjs` les assemble. Étape suivante : de vrais modules avec un état partagé explicite.
 
 ## Accessibilité
 

@@ -2,7 +2,7 @@
  * Usage : `npm run qa:all` (lance le serveur, joue tout), ou `npm run dev` puis `npm run qa -- TP,SG` (un sous-ensemble).
  * Le rapport est écrit dans qa/REPORT.md.
  *
- * Le code de la campagne est rangé dans qa/parts/NN-domaine.cjs : 37 parties de moins de 400 lignes, qui partagent
+ * Le code de la campagne est rangé dans qa/parts/NN-domaine.cjs : 38 parties de moins de 400 lignes, qui partagent
  * une même portée (outils, état de la page, puis les cas par domaine, enfin le lanceur). Ce fichier les assemble dans
  * l'ordre des numéros et les exécute. Pour ajouter des cas : les mettre dans la partie de leur domaine, ou créer une
  * partie avec le bon numéro avant `*-campagne.cjs` (le lanceur doit rester la dernière). */

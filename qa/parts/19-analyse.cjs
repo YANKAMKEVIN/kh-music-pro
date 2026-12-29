@@ -1,4 +1,4 @@
-// Partie 20/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 20/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('AN03b', 'Analyse', 'Fenêtre fermée pendant un calcul : il continue, un indicateur « 🎧 nom · % » le suit en bas de l’écran et rouvre la fenêtre ; à la fin, un message « terminé » avec « Voir »', async () => {
   await S(() => window.kh.analysis.registerAnalyzer({ id: 'qa-bg', order: 0, title: () => 'Séparation test', help: () => '', run: (ctx, prog, sig) => new Promise((ok, ko) => { let f = 0; const iv = setInterval(() => { prog(f = Math.min(1, f + 0.05)); if (f >= 1) { clearInterval(iv); ok(); } }, 100); sig.addEventListener('abort', () => { clearInterval(iv); ko(new Error('annulé')); }); }) }));
   await menu('bAnalyze'); await anTone([[220, 0, 1]], 1);

@@ -1,4 +1,4 @@
-// Partie 24/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 24/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('SEP11', 'Analyse', 'Écouter une piste seule : le son sort, une autre piste remplace la première, un second appui arrête, fermer la fenêtre coupe', async () => {
   await S(() => { const p = window.kh.S.project; p.tracks.forEach(t => { t.mute = true; }); window.kh.commit(); });
   await stOpen(); await stLoad({ dur: 10 }); await stRun();
