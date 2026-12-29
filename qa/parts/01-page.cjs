@@ -1,4 +1,4 @@
-// Partie 2/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 2/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 const results = [];
 let ctx;
 /** Ouvre l'application dans un nouvel onglet du même profil (mêmes données enregistrées) ; sert aussi après un plantage simulé. */
@@ -33,6 +33,7 @@ async function reset() {
     k.setLang('fr');
     k.S.project = k.demoProject(); k.S.project.countIn = false;
     Object.assign(k.S, { tab: 'editor', drumView: 'seq', px: 11, epx: 28, snap: 4, synthOpen: false, grid: '16', tuneAmt: 1, quant: { str: 1, swing: 0, hum: 0.5 }, ctlShow: false, ctlKind: 'pb' }); k.engine.ctlNow.clear(); k.kb.chord = 1; k.kb.octave = 0; k.kb.arp = 'off'; k.kb.arpRate = 2; k.kb.repeat = 0; k.S.kbShow = false; if (k.engine.padAt0) k.engine.padAt = k.engine.padAt0;
+    { const bt = document.getElementById('bot'); if (bt) bt.hidden = true; }   // assistant d'aide (V40)
     document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (document.querySelector('.tour')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     k.S.selMore.clear(); k.S.padEdit = -1; k.S.recOffsetMs = 0; try { localStorage.removeItem('kh-rec-offset'); localStorage.removeItem('kh-wam-trust'); } catch { }
     k.meters.clipped.clear();

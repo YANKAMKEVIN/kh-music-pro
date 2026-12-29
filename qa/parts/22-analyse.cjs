@@ -1,4 +1,4 @@
-// Partie 23/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 23/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('VX12', 'Analyse', 'Textes des deux analyses traduits (anglais, espagnol)', async () => {
   await vxLoad({ dur: 8, voice: [vxSong(7, 7)], beat: [120] }); await vxRunA('vx-tempo'); await vxRunA('vx-melody');
   for (const [l, title, mel, apply] of [['en', 'Tempo and key', 'Vocals → notes', 'Apply tempo to the song'], ['es', 'Tempo y tonalidad', 'Voz → notas', 'Aplicar el tempo a la canción']]) {

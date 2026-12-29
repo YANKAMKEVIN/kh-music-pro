@@ -1,0 +1,34 @@
+/* Assistant d'aide (V40) : panneau flottant en bas à droite, plein écran en bas sur téléphone. */
+.bot { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(400px, calc(100vw - 24px)); height: min(560px, calc(100vh - 90px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; background: rgba(13, 18, 40, .98); border: 1px solid var(--a1); box-shadow: 0 10px 50px rgba(0, 0, 0, .65), 0 0 40px rgba(34, 211, 238, .18); color: var(--txt); }
+.bot[hidden] { display: none; }
+.bot-head { display: flex; align-items: center; gap: 8px; }
+.bot h2 { margin: 0; font-size: 15px; flex: 1; }
+.bot-head .pill { height: 32px; min-width: 32px; padding: 0 8px; }
+.bot-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; scroll-behavior: smooth; }
+.bot-log:focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.bot-msg { flex: none; max-width: 94%; padding: 9px 12px; border-radius: 14px; line-height: 1.5; font-size: 13.5px; background: var(--panel2); border: 1px solid var(--line); }
+.bot-msg.me { align-self: flex-end; background: rgba(34, 211, 238, .14); border-color: rgba(34, 211, 238, .4); }
+.bot-who { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+.bot-body p { margin: 8px 0 0; }
+.bot-body a { color: var(--a1); overflow-wrap: anywhere; }
+.bot-body kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255, 255, 255, .07); }
+.bot-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow-y: auto; }
+.bot-chips small { flex-basis: 100%; color: var(--dim); }
+.bot-chip { height: auto; min-height: 32px; padding: 5px 12px; text-align: left; white-space: normal; font-size: 12.5px; }
+.bot-form { display: flex; gap: 8px; }
+.bot-in { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--txt); font: inherit; }
+.bot-in:focus-visible { outline: 2px solid var(--a1); border-color: var(--a1); }
+.bot-form .pill { height: 40px; }
+.bot-note { color: var(--dim); font-size: 11px; }
+@media (max-width: 760px) {
+  .bot { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(70vh, 560px); }
+  .bot .pill, .bot-in { min-height: 44px; }
+  .bot-head .pill { height: 44px; min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .bot-log { scroll-behavior: auto; } }
+/* Le bouton de l'assistant s'ajoute à la barre du haut : sur ordinateur de 1500 px ou moins, elle se resserre un peu pour rester sur une seule ligne. */
+@media (min-width: 761px) and (max-width: 1500px) {
+  #top { column-gap: 8px; }
+  #top .grp { gap: 6px; }
+  #top .grp.out .icon { width: 32px; }
+}

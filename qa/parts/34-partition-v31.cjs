@@ -1,4 +1,4 @@
-// Partie 35/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 35/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('V31L', 'Partition (V31)', 'Trois langues et au doigt : signatures, partition, versions de piste', async () => {
   for (const [l, sig, score, alt] of [['en', 'Time signature from bar', 'Score', 'Versions of'], ['es', 'Compás a partir del compás', 'Partitura', 'Versiones de la pista'], ['fr', 'Signature à partir de la mesure', 'Partition', 'Versions de la piste']]) {
     await page.evaluate(l => window.kh.setLang(l), l);

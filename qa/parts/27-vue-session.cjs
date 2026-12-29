@@ -1,4 +1,4 @@
-// Partie 28/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 28/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('SE03', 'Vue Session', 'Glisser une case vers une autre : déplacement, copie avec Ctrl, refus vers une piste d’un autre genre', async () => {
   await tab('live');
   const a = await slotCellSel(1, 0), id = await slotId(1, 0), dst = await S(() => `.lempty[data-etrack="${window.kh.S.project.tracks[1].id}"][data-slot="3"]`);

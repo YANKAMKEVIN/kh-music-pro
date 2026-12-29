@@ -19,6 +19,7 @@ import { showAudio } from './audio';
 import { showAnalyze } from './analyze';
 import { showLibrary, showVersions } from './library';
 import { startTour } from './tour';
+import { toggle as toggleBot } from './helpbot';
 import { icon } from './icons';
 import { SIGS } from '../types';
 import { addBtn } from './arr';
@@ -157,7 +158,7 @@ export function buildTop(onLang: () => void) {
         // Pendant un export : le bouton laisse la place à une barre d'avancement et à un bouton Annuler.
         h('div', { id: 'xProg', class: 'xprog', role: 'progressbar', 'aria-label': t('exp.progress'), 'aria-valuemin': '0', 'aria-valuemax': '100', hidden: true }, h('span', {})),
         h('button', { id: 'bExportCancel', class: 'pill xcancel', title: t('exp.cancelTip'), 'aria-label': t('exp.cancelTip'), hidden: true, onclick: cancelExport }, '✕ ' + t('exp.cancel'))),
-      settings, b('bHelp', 'icon', '?', t('top.help'), () => $<HTMLDialogElement>('help').showModal())));
+      settings, b('bBot', 'icon', icon('chat', 18), t('bot.open'), () => toggleBot($('bBot'))), b('bHelp', 'icon', '?', t('top.help'), () => $<HTMLDialogElement>('help').showModal())));
   const wide = matchMedia('(min-width: 761px)');
   const syncMore = () => { more.open = wide.matches; };
   syncMore(); wide.onchange = syncMore;

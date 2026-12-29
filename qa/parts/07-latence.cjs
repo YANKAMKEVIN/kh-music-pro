@@ -1,4 +1,4 @@
-// Partie 8/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 8/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('LAT02', 'Latence', 'Le décalage d\'enregistrement recale réellement les prises', async () => {
   const take = async ms => { await S(() => { const k = window.kh; k.S.project.loop = false; k.S.project.tracks[4].clips = []; k.commit(); }); await page.evaluate(v => { window.kh.S.recOffsetMs = v; }, ms);
     await page.click(await headSel(4)); await page.keyboard.press('r'); await sleep(1300); await page.keyboard.press('Space'); await sleep(600); return (await proj()).tracks[4].clips[0].offset; };

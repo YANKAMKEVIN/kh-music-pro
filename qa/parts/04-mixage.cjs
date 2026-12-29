@@ -1,4 +1,4 @@
-// Partie 5/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 5/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 // ============ V3 : mixage ============
 test('MX01', 'Mixage', 'Sidechain : la piste « pompe » à chaque coup de kick, puis revient', async () => {
   const r = await S(async () => {

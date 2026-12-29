@@ -39,6 +39,7 @@ import { canRevert, chainToStrip, stripGet, stripSet, stripToChain } from './cha
 import { PIANO, padOf, pianoNote } from './keymap';
 import './style.css';
 import './ui/savealert.css';
+import './ui/helpbot.css';
 import { watchSaveHealth } from './ui/savealert';
 import { arrToSlot, moveSlotTo, newSlotClip, savePerformance, setLaunch, editScene, slotToArr, togglePerfRec, cancelExport, copyClip, deleteClip, duplicateClip, exportJob, groupSelected, groupTrack, jobPct, leaveGroup, moveToGroup, setColor, toggleFold, ungroup, listenSystemOpen, openProjectFile, pasteClip, saveFile, saveFileAs, splitClip, toggleRecord, capture, captureAudio } from './actions';
 import { encodeOgg, encodeWav, engine, foldLoop, lastRender, measureLoad, renderGroups, renderOffline, renderOpts } from './audio/engine';

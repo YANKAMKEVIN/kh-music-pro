@@ -1,4 +1,4 @@
-// Partie 12/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 12/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('DF08', 'Fichiers', 'Commandes de fichiers traduites en anglais et en espagnol', async () => {
   await S(() => window.qa.fakeFiles());
   for (const [l, sa, rc] of [['en', 'Save as…', 'Recent files'], ['es', 'Guardar como…', 'Archivos recientes']]) {

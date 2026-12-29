@@ -1,4 +1,4 @@
-// Partie 34/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 34/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('VI02', 'Vidéo (V29)', 'Extraire le son de la vidéo sur une nouvelle piste à sa place ; retirer la vidéo ; fichier illisible refusé', async () => {
   if (!require('fs').existsSync(VIDEO)) await makeVideo(VIDEO);
   await S(() => { const p = window.kh.S.project; p.bpm = 120; p.tempos = []; });

@@ -1,4 +1,4 @@
-// Partie 1/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 1/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 /* Campagne de QA de KH Music Pro : un cas d'usage = un test de bout en bout dans un vrai navigateur.
  * Usage : lancer `npm run dev`, puis `npm run qa`. Le rapport est écrit dans qa/REPORT.md. */
 const { chromium } = require('playwright');

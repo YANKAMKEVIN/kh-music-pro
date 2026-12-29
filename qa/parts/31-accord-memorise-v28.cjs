@@ -1,4 +1,4 @@
-// Partie 32/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 32/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('CM01', 'Accord mémorisé (V28)', 'Tenir un accord, « Mémoriser » : chaque touche joue ensuite cet accord transposé ; choix « Mémorisé » dans Accords', async () => {
   await v28([[60, 0]]); await S(() => window.v28.spy());
   await page.click('[data-act=cmem]'); expect(/au moins deux notes/.test(await page.textContent('#toast')), 'il faut tenir un accord');

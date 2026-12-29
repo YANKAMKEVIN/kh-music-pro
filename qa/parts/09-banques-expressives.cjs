@@ -1,4 +1,4 @@
-// Partie 10/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 10/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('EX02', 'Banques expressives', 'Les quatre nuances du piano sont des enregistrements distincts et jouent doucement ou fort', async () => {
   const r = await S(async () => {
     const k = window.kh; await k.banks.loadBank('salamander');

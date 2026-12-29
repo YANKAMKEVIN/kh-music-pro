@@ -1,4 +1,4 @@
-// Partie 27/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 27/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('GP08', 'Groupes', 'Gros projet (14 pistes) avec groupes imbriqués : l\'export en parallèle donne le même son que l\'export d\'un seul tenant', async () => {
   await v21();
   const r = await S(async () => {

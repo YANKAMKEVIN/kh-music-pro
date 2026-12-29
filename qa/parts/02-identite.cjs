@@ -1,4 +1,4 @@
-// Partie 3/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 3/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 // ============ Identité visuelle ============
 test('LG01', 'Identité', 'Le logo choisi apparaît dans la barre, l’aide et les icônes installables', async () => {
   const loaded = async selector => {

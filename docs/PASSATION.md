@@ -28,10 +28,11 @@ Tout tourne dans le navigateur, y compris dans la version bureau (Electron n'est
 | `src/input.ts`, `src/keymap.ts` | Jeu en direct : clavier, MIDI, accords, arpégiateur, répétition de notes, assignation MIDI ; disposition des touches du clavier d'ordinateur |
 | `src/actions.ts`, `src/actions/*` | Toutes les actions de l'utilisateur (pistes, tempo, enregistrement ; par thème dans `actions/` : export, notes, effets, clips, fichiers) |
 | `src/ui/*` | Arrangement (`arr.ts` + `arr/`), éditeurs (`editor.ts` + `editor/`), mixeur, Live, rack d'effets, fenêtres ; `canvas.ts` plafonne la densité des canvas |
+| `src/model/helpbot*.ts`, `src/ui/helpbot.ts` | Assistant d'aide (V40, bouton 💬) : moteur de recherche par mots-clés (`helpbot.ts`), base de réponses en trois langues (`helpbot-kb-*.ts`), panneau et affichage sûr (`ui/helpbot*.ts`). Hors ligne, sans clé ni serveur. **Règle : toute fonction nouvelle ajoute ou met à jour sa réponse dans la base** ; `tests/unit/helpbot.test.ts` vérifie que chaque question de la base retrouve son sujet |
 | `src/i18n.ts`, `src/i18n/{fr,en,es}.ts` | Textes en français, anglais, espagnol (un fichier par langue) |
 | `electron/main.cjs`, `electron/native-preload.cjs` | Fenêtre de la version bureau ; pont isolé vers le module natif (macOS) |
 | `src/audio/au.ts`, `src/audio/native-io.ts`, `src/ui/native.ts` | Plugins Audio Unit du Mac, moteur audio natif et son réglage ; module dans `native/kh-au-bridge` (`npm run native`) |
-| `qa/run.cjs`, `qa/parts/` | Campagne de QA (le lanceur assemble 37 parties de moins de 400 lignes, une par domaine) ; `qa/desktop-smoke.cjs` pour la version bureau |
+| `qa/run.cjs`, `qa/parts/` | Campagne de QA (le lanceur assemble 38 parties de moins de 400 lignes, une par domaine) ; `qa/desktop-smoke.cjs` pour la version bureau |
 
 Principes à respecter :
 - **Pas de framework** : un helper `h()` crée le DOM, tout est redessiné sur `emit()`. `commit()` = enregistrer dans l'historique + redessiner.

@@ -1,4 +1,4 @@
-// Partie 19/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 19/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('LR05', 'Live', 'Arpégiateur et répétition de notes pendant une prise à la volée : les notes égrenées et les coups répétés sont rangés dans le clip', async () => {
   const tid = await liveRecSetup('1');
   await S(() => { window.kh.kb.arp = 'up'; window.kh.kb.arpRate = 4; });

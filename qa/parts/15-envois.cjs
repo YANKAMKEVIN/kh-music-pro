@@ -1,4 +1,4 @@
-// Partie 16/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 16/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('SD03', 'Envois', 'Gros projet : export parallèle identique à l’export d’un seul tenant avec envois et sidechain', async () => {
   const r = await S(async () => {
     const k = window.kh, p = k.demoProject(); p.target = 0; p.tracks.forEach(t => { t.rev = 0; t.dly = 0; t.inserts = []; });

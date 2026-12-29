@@ -1,4 +1,4 @@
-// Partie 30/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 30/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('AC01', 'Accompagnement (V26)', 'Grille d’accords écrite d’un trait, puis retouchée mesure par mesure ; erreur claire, annulable', async () => {
   await bandOpen();
   expect(await page.evaluate(() => document.activeElement && document.activeElement.dataset.role === 'band-prog'), 'le curseur est dans la saisie de la grille');

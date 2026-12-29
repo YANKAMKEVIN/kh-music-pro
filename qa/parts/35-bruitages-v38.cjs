@@ -1,4 +1,4 @@
-// Partie 36/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 36/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('NZ02', 'Bruitages (V38)', 'Les 9 bruitages sonnent proprement et à l’identique d’un rendu à l’autre ; la bande suit la note jouée', async () => {
   const r = await S(async () => {
     const k = window.kh, ids = Object.keys(k.PRESETS).filter(x => k.PRESETS[x].cat === 'noise'), out = { ids, st: {} };

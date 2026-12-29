@@ -1,4 +1,4 @@
-// Partie 31/37 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
+// Partie 31/38 de la campagne de QA, assemblée par qa/run.cjs (les parties partagent une même portée, dans l'ordre des numéros).
 test('FN02', 'Notes de la voix (V27)', 'Déplacer une note d’un demi-ton à la souris ou au clavier, vibrato adouci, durée allongée', async () => {
   await v27(); await S(() => { window.v27.sung('fn2', [[57, 0.6, 0, 0.4], [60, 0.6]]); window.v27.open('fn2'); window.kh.v27.voice.analyzeFlex(); });
   await page.waitForSelector('.finetabs'); await fineTab('voice'); await page.waitForSelector('.fxnote');
