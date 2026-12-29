@@ -25,12 +25,14 @@ addTexts({
   'bot.see': ['Voir aussi', 'See also', 'Ver también'],
   'bot.tour': ['🧭 Lancer la visite guidée', '🧭 Start the guided tour', '🧭 Iniciar la visita guiada'],
   'bot.help': ['Ouvrir l’aide et les raccourcis', 'Open help and shortcuts', 'Abrir la ayuda y los atajos'],
+  'bot.suggest': ['Proposer cette question au projet (ouvre GitHub, rien n’est envoyé sans votre clic)', 'Suggest this question to the project (opens GitHub, nothing is sent without your click)', 'Proponer esta pregunta al proyecto (abre GitHub, no se envía nada sin tu clic)'],
   'bot.clear': ['Effacer la conversation', 'Clear the conversation', 'Borrar la conversación'],
   'bot.you': ['Vous', 'You', 'Tú'],
   'bot.bot': ['Assistant', 'Assistant', 'Asistente'],
   'bot.local': ['Réponses calculées dans votre appareil : rien n’est envoyé.', 'Answers are worked out on your device: nothing is sent.', 'Respuestas calculadas en tu dispositivo: no se envía nada.'],
 });
 
+const ISSUES = 'https://github.com/YANKAMKEVIN/kh-music-pro/issues/new';
 let root: HTMLElement | null = null;
 let opener: HTMLElement | null = null;
 
@@ -58,10 +60,10 @@ export function submit(question: string, id?: string) {
   say('me', q);
   const forced = id ? topicById(id) : undefined;
   const ans: HelpAnswer = forced ? { kind: 'topic', topic: forced, more: (forced.see ?? []).map(topicById).filter((x): x is Topic => !!x) } : ask(q);
-  reply(ans);
+  reply(ans, q);
 }
 
-function reply(ans: HelpAnswer) {
+function reply(ans: HelpAnswer, question = '') {
   const l = lang();
   if (ans.kind === 'topic' && ans.topic) {
     const tp = ans.topic, body = h('div', {}, safeHtml(tp.a[l]));
@@ -72,7 +74,13 @@ function reply(ans: HelpAnswer) {
     say('bot', body).dataset.topic = tp.id;
     suggest(ans.more.map(m => m.id), ans.more.length ? t('bot.see') : undefined);
   } else {
-    say('bot', t(ans.kind === 'hello' ? 'bot.hello' : ans.kind === 'thanks' ? 'bot.thanks' : 'bot.none')).dataset.topic = ans.kind;
+    const body = h('div', {}, t(ans.kind === 'hello' ? 'bot.hello' : ans.kind === 'thanks' ? 'bot.thanks' : 'bot.none'));
+    if (ans.kind === 'none' && question) {
+      // Le texte ne quitte l'appareil que si la personne clique ce lien : il prépare une demande sur GitHub, qu'elle peut relire et modifier.
+      const href = ISSUES + '?title=' + encodeURIComponent('Assistant d’aide : question sans réponse') + '&body=' + encodeURIComponent('Question posée à l’assistant :\n\n> ' + question.slice(0, 300) + '\n');
+      body.append(h('p', {}, h('a', { class: 'bot-suggest', href, target: '_blank', rel: 'noopener' }, t('bot.suggest'))));
+    }
+    say('bot', body).dataset.topic = ans.kind;
     suggest(STARTERS);
   }
 }

@@ -1,0 +1,36 @@
+// Base de réponses de l'assistant d'aide : zoom, jeu au clavier, bus et envois, grille fine.
+import { topic } from './helpbot-types';
+
+export const EXTRA = [
+  topic('zoom',
+    'zoom, zoomer, dezoomer, agrandir, rapetisser, defiler, faire defiler, scroll, molette, pincer, voir plus de mesures, magnify, zoom in, zoom out, scroll the song, pinch, acercar, alejar, desplazar, rueda',
+    ['Comment zoomer ou faire défiler le morceau ?', 'How do I zoom or scroll the song?', '¿Cómo hago zoom o me desplazo por la canción?'],
+    ['<kbd>Ctrl</kbd>+molette zoome autour du pointeur (la mesure visée ne bouge pas) ; au doigt, pincez à deux doigts. <kbd>Maj</kbd>+molette fait défiler le morceau dans le temps. Les boutons <b>−</b> et <b>＋</b> de la barre d’arrangement règlent aussi le zoom. Dans le piano roll, <kbd>Ctrl</kbd>+molette zoome de la même façon.',
+      '<kbd>Ctrl</kbd>+wheel zooms around the pointer (the targeted bar stays put); on touch, pinch with two fingers. <kbd>Shift</kbd>+wheel scrolls the song in time. The <b>−</b> and <b>＋</b> buttons in the arrangement bar also set the zoom. In the piano roll, <kbd>Ctrl</kbd>+wheel zooms the same way.',
+      '<kbd>Ctrl</kbd>+rueda hace zoom alrededor del puntero (el compás señalado no se mueve); en táctil, pellizca con dos dedos. <kbd>Mayús</kbd>+rueda desplaza la canción en el tiempo. Los botones <b>−</b> y <b>＋</b> de la barra de arreglo también ajustan el zoom. En el piano roll, <kbd>Ctrl</kbd>+rueda hace zoom igual.'],
+    { see: ['clips', 'grid'] }),
+
+  topic('playkeys',
+    'jouer au clavier, clavier d ordinateur, clavier de l ordinateur, touches a s d f, octave, clavier a l ecran, jouer avec le clavier, play with the keyboard, computer keyboard, on screen keyboard, piano keys, play notes, tocar con el teclado, teclado del ordenador, teclado en pantalla, teclas',
+    ['Comment jouer de l’instrument avec le clavier de l’ordinateur ?', 'How do I play the instrument with my computer keyboard?', '¿Cómo toco el instrumento con el teclado del ordenador?'],
+    ['Sélectionnez une piste d’instrument : les lettres du clavier jouent ses notes (rangée <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd>…, selon la disposition de votre clavier), <kbd>Z</kbd> / <kbd>X</kbd> changent d’octave. Sur une batterie, <kbd>1</kbd>–<kbd>8</kbd> et la rangée <kbd>A</kbd>–<kbd>K</kbd> jouent les 16 pads. Le <b>clavier à l’écran</b> se joue à la souris ou au doigt (plusieurs touches, glissé). Pour enregistrer ce que vous jouez : <kbd>R</kbd>.',
+      'Select an instrument track: the keyboard letters play its notes (the <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd>… row, depending on your keyboard layout), <kbd>Z</kbd> / <kbd>X</kbd> change octave. On a drum track, <kbd>1</kbd>–<kbd>8</kbd> and the <kbd>A</kbd>–<kbd>K</kbd> row play the 16 pads. The <b>on-screen keyboard</b> can be played with the mouse or a finger (several keys, glissando). To record what you play: <kbd>R</kbd>.',
+      'Selecciona una pista de instrumento: las letras del teclado tocan sus notas (la fila <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd>…, según la disposición de tu teclado), <kbd>Z</kbd> / <kbd>X</kbd> cambian de octava. En una batería, <kbd>1</kbd>–<kbd>8</kbd> y la fila <kbd>A</kbd>–<kbd>K</kbd> tocan los 16 pads. El <b>teclado en pantalla</b> se toca con el ratón o el dedo (varias teclas, glissando). Para grabar lo que tocas: <kbd>R</kbd>.'],
+    { see: ['record', 'midi'] }),
+
+  topic('buses',
+    'bus, envoi, envois, send, sends, vca, fader vca, groupe de pistes, retour, reverb partagee, reverb commune, aux, auxiliary, shared reverb, return, grupo, envio',
+    ['Comment utiliser les bus, les envois et les faders VCA ?', 'How do I use buses, sends and VCA faders?', '¿Cómo uso los buses, los envíos y los faders VCA?'],
+    ['Dans le <b>Mixeur</b> : <b>＋ Envoi</b> sur une piste crée autant d’envois que voulu, chacun vers le bus choisi (un bus est créé s’il n’y en a pas), avec son niveau, pris avant (<b>Pré</b>) ou après (<b>Post</b>) le volume de la piste. Un <b>bus</b> regroupe des pistes et leur donne des effets communs. <b>＋ VCA</b> ajoute un fader qui monte, baisse ou coupe plusieurs pistes à la fois sans bouger leurs propres faders ; « Reporter » inscrit son niveau dans chaque piste et le remet à 100 %. Pour un simple rangement, <kbd>Ctrl</kbd>+<kbd>G</kbd> crée un groupe.',
+      'In the <b>Mixer</b>: <b>＋ Send</b> on a track creates as many sends as you like, each to the chosen bus (one is created if there is none), with its level, taken before (<b>Pre</b>) or after (<b>Post</b>) the track volume. A <b>bus</b> gathers tracks and gives them shared effects. <b>＋ VCA</b> adds a fader that raises, lowers or mutes several tracks at once without moving their own faders; “Commit” writes its level into each track and resets it to 100%. For simple tidying, <kbd>Ctrl</kbd>+<kbd>G</kbd> creates a group.',
+      'En el <b>Mezclador</b>: <b>＋ Envío</b> en una pista crea tantos envíos como quieras, cada uno hacia el bus elegido (se crea uno si no hay), con su nivel, tomado antes (<b>Pre</b>) o después (<b>Post</b>) del volumen de la pista. Un <b>bus</b> reúne pistas y les da efectos comunes. <b>＋ VCA</b> añade un fader que sube, baja o silencia varias pistas a la vez sin mover sus propios faders; « Trasladar » escribe su nivel en cada pista y lo vuelve a poner al 100 %. Para ordenar sin más, <kbd>Ctrl</kbd>+<kbd>G</kbd> crea un grupo.'],
+    { see: ['mixer', 'sidechain', 'tracks'] }),
+
+  topic('grid',
+    'grille, grille fine, magnetisme, aimanter, triolet, triples croches, croche, 1/32, snap, grid, triplet, thirty second, fine grid, quantization grid, rejilla, tresillo, fusa',
+    ['Comment régler la grille (triolets, 1/32…) ?', 'How do I set the grid (triplets, 1/32…)?', '¿Cómo ajusto la rejilla (tresillos, 1/32…)?'],
+    ['Le menu <b>Grille</b> de la barre d’arrangement règle l’aimantation des clips ; dans le piano roll, 🧲 aimante les notes. La <b>grille fine</b> offre triples-croches, <b>triolets</b> de croches et de doubles croches et placement libre ; les motifs de batterie peuvent être en 1/32 ou en triolets, et le MIDI est fidèle au 1/24 de pas. Pour recaler des notes jouées à la main : <b>quantification fine</b> (force, swing, humanisation, légato).',
+      'The <b>Grid</b> menu in the arrangement bar sets clip snapping; in the piano roll, 🧲 snaps notes. The <b>fine grid</b> offers 32nd notes, <b>triplets</b> of eighths and sixteenths and free placement; drum patterns can be 1/32 or triplet, and MIDI is faithful to 1/24 of a step. To tighten notes played by hand: <b>fine quantization</b> (strength, swing, humanization, legato).',
+      'El menú <b>Rejilla</b> de la barra de arreglo ajusta el imán de los clips; en el piano roll, 🧲 imanta las notas. La <b>rejilla fina</b> ofrece fusas, <b>tresillos</b> de corcheas y semicorcheas y colocación libre; los patrones de batería pueden ser en 1/32 o en tresillos, y el MIDI es fiel a 1/24 de paso. Para ajustar notas tocadas a mano: <b>cuantización fina</b> (fuerza, swing, humanización, legato).'],
+    { see: ['pianoroll', 'groove'] }),
+];

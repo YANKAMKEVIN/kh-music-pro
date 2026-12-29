@@ -26,6 +26,7 @@ test('BOT02', 'Assistant d’aide', 'Une question trouve la bonne réponse, prop
   m = await botSay(); expect(m.length === 3 && m.at(-1).topic !== 'record', 'un sujet voisin répond : ' + m.map(x => x.topic));
   await botAsk('quelle est la capitale de la Mongolie'); m = await botSay();
   expect(m.at(-1).topic === 'none' && /pas de réponse sûre/.test(m.at(-1).text), 'aveu d’ignorance : ' + m.at(-1).topic);
+  const sug = await page.$eval('#bot .bot-msg.ai:last-of-type a.bot-suggest', a => a.href); expect(sug.startsWith('https://github.com/YANKAMKEVIN/kh-music-pro/issues/new?') && sug.includes(encodeURIComponent('Mongolie')), 'lien pour proposer la question : ' + sug);
   expect(await page.$$eval('#bot .bot-chip', c => c.length) === 6, 'les suggestions de départ reviennent');
   await botAsk('merci'); m = await botSay(); expect(m.at(-1).topic === 'thanks', 'remerciement');
   await page.click('[data-act=botclear]'); expect((await botSay()).length === 1, '↺ efface la conversation');

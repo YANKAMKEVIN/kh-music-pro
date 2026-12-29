@@ -19,11 +19,11 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 ## Version 0.40.0 (29/12/2026)
 
 - **Assistant d'aide** (bouton 💬, à gauche du « ? » dans la barre du haut ; dans ☰ sur téléphone) : on lui pose une question avec ses mots (« comment enregistrer ma voix ? », « mon micro ne marche pas », « how do I export an mp3? ») et il explique où cliquer, avec les raccourcis, des boutons « Voir aussi » et, pour les premiers pas, un bouton qui lance la visite guidée.
-  - **Gratuit et privé** : aucune IA en ligne, aucune clé, aucun serveur. Il compare la question à une base de 39 réponses écrites à la main et relues sur ce README (`src/model/helpbot*.ts`) ; rien n'est envoyé, même hors ligne.
+  - **Gratuit et privé** : aucune IA en ligne, aucune clé, aucun serveur. Il compare la question à une base de 43 réponses écrites à la main et relues sur ce README (`src/model/helpbot*.ts`) ; rien n'est envoyé, même hors ligne.
   - **Trois langues** : il répond dans la langue de l'application et comprend une question posée dans une autre langue.
-  - **Il avoue quand il ne sait pas** et propose des sujets plutôt que de répondre à côté. Limite assumée : ce n'est pas un modèle de langage, il ne comprend que les sujets de sa base ; une fonction nouvelle demande une nouvelle réponse (une réponse par fonction livrée, voir la règle dans `docs/PASSATION.md`).
+  - **Il pardonne les fautes de frappe** (« exproter ») et **avoue quand il ne sait pas** : il propose des sujets, et un lien pour suggérer la question au projet (ouvre une demande GitHub préremplie, que vous relisez ; rien ne part sans votre clic). Limite assumée : ce n'est pas un modèle de langage, il ne comprend que les sujets de sa base ; une fonction nouvelle demande une nouvelle réponse (une réponse par fonction livrée, voir la règle dans `docs/PASSATION.md`).
   - Accessible : panneau non modal, journal annoncé aux lecteurs d'écran, Échap le ferme, zones tactiles de 44 px, audit axe vert.
-- 7 cas de QA (BOT01 à BOT07) et 38 tests unitaires.
+- 7 cas de QA (BOT01 à BOT07) et 46 tests unitaires.
 
 ## Version 0.39.1 (19/12/2026)
 

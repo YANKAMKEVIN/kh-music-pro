@@ -70,6 +70,13 @@ describe('recherche', () => {
     ['le son sature', 'mastering'],
     ['combien ça coûte', 'privacy'],
     ['je veux mettre de la reverb sur ma voix', 'effects'],
+    ['comment mettre un delay', 'effects'],
+    ['comment exproter en mp3', 'export'],
+    ['enregistrment de la voix', 'record'],
+    ['how to zoom', 'zoom'],
+    ['comment jouer avec le clavier', 'playkeys'],
+    ['how do i send to a bus', 'buses'],
+    ['comment mettre des triolets', 'grid'],
   ])('« %s » → %s', (q, id) => { expect(ask(q).topic?.id).toBe(id); });
   it('ignore accents, majuscules et ponctuation', () => {
     expect(normalize('  Écho ?! Réverb… ')).toBe('echo reverb');
@@ -91,6 +98,10 @@ describe('recherche', () => {
     expect(a.topic).toBeTruthy();
     expect(a.more.length).toBeLessThanOrEqual(3);
     expect(a.more).not.toContain(a.topic);
+  });
+  it('une faute de frappe sur un mot long est pardonnée, pas sur un mot court', () => {
+    expect(ask('exproter').topic?.id).toBe('export');
+    expect(ask('comment').kind).toBe('none');
   });
   it('un mot de trois lettres ou moins doit être identique (« eq » n’attrape pas « equipe »)', () => {
     const mixer = topicById('mixer')!;
