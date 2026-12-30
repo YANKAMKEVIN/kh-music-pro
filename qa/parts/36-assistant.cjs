@@ -95,3 +95,25 @@ test('BOT07', 'Assistant d’aide', 'Accessibilité : le panneau ouvert, avec un
   expect(v.length === 0, 'violations : ' + v.join(' | '));
   await page.keyboard.press('Escape');
 });
+
+test('BOT08', 'Assistant d’aide', 'Le bouton « Me le montrer » entoure le vrai bouton dont parle la réponse (halo), qui s’efface tout seul ; sur téléphone il montre le menu ☰', async () => {
+  await clickIn('#bBot'); await page.click('[data-act=botclear]');
+  try {
+    await botAsk('comment enregistrer ma voix avec le micro ?');
+    expect(await page.$('#bot [data-act=botshow]') !== null, 'la réponse « enregistrer » doit proposer « Me le montrer »');
+    await page.click('#bot .bot-msg.ai:last-of-type [data-act=botshow]');
+    expect(await page.$eval('#bRec', e => e.classList.contains('bot-spot')), 'le bouton ● doit être entouré');
+    expect(/entouré/.test(await page.$eval('#bot .bot-shown', e => e.textContent)), 'l’annonce doit le dire');
+    await botAsk('quelle est la capitale de la Mongolie');
+    expect(await page.$('#bot .bot-msg.ai:last-of-type [data-act=botshow]') === null, 'pas de « Montrer » quand on ne sait pas');
+    await page.click('[data-act=botclear]'); await botAsk('comment changer la langue');
+    await page.click('#bot .bot-msg.ai:last-of-type [data-act=botshow]');
+    expect(await page.$eval('#lang', e => e.classList.contains('bot-spot')) && await page.$$eval('.bot-spot', e => e.length) === 1, 'un seul halo à la fois, sur la langue');
+    await page.setViewportSize({ width: 390, height: 800 }); await sleep(150);
+    await page.fill('#bot .bot-in', 'comment ajouter un marqueur'); await page.press('#bot .bot-in', 'Enter'); await sleep(60);
+    await page.click('#bot .bot-msg.ai:last-of-type [data-act=botshow]'); await sleep(100);
+    expect(await page.$$eval('.bot-spot', e => e.length) === 1 && await page.$eval('#bot', e => e.hidden), 'sur téléphone : le panneau se replie et une cible est entourée');
+    await sleep(6300);
+    expect(await page.$$eval('.bot-spot', e => e.length) === 0, 'le halo s’efface tout seul');
+  } finally { await page.setViewportSize({ width: 1500, height: 900 }); await page.evaluate(() => document.querySelectorAll('.bot-spot').forEach(e => e.classList.remove('bot-spot'))); await page.keyboard.press('Escape'); }
+});

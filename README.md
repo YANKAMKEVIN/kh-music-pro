@@ -16,6 +16,11 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.41.0 (30/12/2026)
+
+- **L'assistant peut « Me le montrer »** : sous chaque réponse qui parle d'un bouton ou d'un onglet (enregistrer, exporter, tempo, boucle, langue, mixeur…), un bouton 👆 entoure le vrai bouton à l'écran, quelques secondes, avec un halo qui bat (sans animation si vous avez réduit les animations du système). Sur téléphone, le panneau se replie pour laisser voir, et si la cible est cachée l'assistant entoure le menu ☰.
+- 1 cas de QA (BOT08) et 2 tests unitaires : la liste des cibles est vérifiée contre le code de l'application.
+
 ## Version 0.40.1 (30/12/2026)
 
 - **Assistant d'aide plus fiable** après une critique sévère : sur 40 questions de musicien non prévues, il en réussissait moins de la moitié.

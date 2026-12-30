@@ -32,3 +32,9 @@
   #top .grp { gap: 6px; }
   #top .grp.out .icon { width: 32px; }
 }
+
+/* « Montrer » : halo qui bat autour de la cible, sans animation si l'utilisateur la réduit. */
+.bot-spot { outline: 3px solid var(--a1); outline-offset: 3px; border-radius: 8px; animation: botspot 1.1s ease-in-out infinite; position: relative; z-index: 5; }
+@keyframes botspot { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a1) 60%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .bot-spot { animation: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--a1) 35%, transparent); } }
+.bot-shown { display: block; margin-top: 4px; opacity: .85; }

@@ -6,6 +6,7 @@ import { h } from './dom';
 import { icon } from './icons';
 import { safeHtml } from './helpbot-safe';
 import { startTour } from './tour';
+import { canShow, showTopic } from './helpbot-show';
 
 addTexts({
   'bot.open': ['Assistant d’aide : posez une question sur KH Music Pro', 'Help assistant: ask a question about KH Music Pro', 'Asistente de ayuda: pregunta sobre KH Music Pro'],
@@ -70,6 +71,13 @@ function reply(ans: HelpAnswer, question = '') {
     if (tp.act) {
       const go = tp.act === 'tour' ? startTour : () => (document.getElementById('help') as HTMLDialogElement).showModal();
       body.append(h('p', {}, h('button', { class: 'pill accent', type: 'button', data: { act: 'bot' + tp.act }, onclick: () => { close(false); setTimeout(go, 60); } }, t(tp.act === 'tour' ? 'bot.tour' : 'bot.help'))));
+    }
+    if (canShow(tp.id)) {
+      const note = h('small', { class: 'bot-shown', role: 'status' });
+      body.append(h('p', {}, h('button', { class: 'pill', type: 'button', data: { act: 'botshow' }, onclick: () => {
+        // Sur téléphone le panneau couvre l'écran : on le replie avant de montrer.
+        if (window.matchMedia('(max-width: 700px)').matches) close(false);
+        note.textContent = showTopic(tp.id) ?? ''; } }, t('bot.show')), note));
     }
     say('bot', body).dataset.topic = tp.id;
     suggest(ans.more.map(m => m.id), ans.more.length ? t('bot.see') : undefined);
