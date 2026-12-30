@@ -3,7 +3,7 @@
 // courant (« piste », « son ») très peu. Les mots sont comparés par leur début (cinq lettres), donc « enregistrer »,
 // « enregistrement » et « enregistrés » se valent. Logique pure.
 import { TOPICS } from './helpbot-kb';
-import { normalize } from './helpbot';
+import { normalize } from './helpbot-text';
 import type { Topic } from './helpbot-types';
 
 /** Mots vides, dans les trois langues : ils ne disent rien du sujet. */

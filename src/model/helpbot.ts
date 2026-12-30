@@ -5,6 +5,9 @@
 import { TOPICS } from './helpbot-kb';
 import type { Topic } from './helpbot-types';
 import { textScore } from './helpbot-index';
+import { normalize } from './helpbot-text';
+
+export { normalize };
 
 export type { HelpLang, Topic } from './helpbot-types';
 
@@ -16,10 +19,6 @@ export interface HelpAnswer {
   more: Topic[];
 }
 
-/** Minuscules, sans accents ni ponctuation : « Écho ? » et « echo » se valent. */
-export function normalize(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim();
-}
 const words = (s: string) => normalize(s).split(' ').filter(Boolean);
 
 /** Un mot-clé vaut s'il est le début d'un mot de la question (« enregistr » attrape « enregistrer », « enregistrement »). Les mots de trois lettres ou moins doivent être identiques. */
