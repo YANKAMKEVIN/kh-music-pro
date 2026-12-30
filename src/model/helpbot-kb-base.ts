@@ -4,7 +4,7 @@ import { topic } from './helpbot-types';
 
 export const BASE = [
   topic('about',
-    'qui es tu, que sais, que sabes, que peux, peux tu, aide moi, comment ca marche, what can you, who are you, help me, how does it work, que puedes, quien eres, ayudame, como funciona',
+    'qui es tu, que sais, que sabes, que peux, peux tu, aide moi, comment ca marche, what can you, who are you, help me, how does it work, que puedes, quien eres, ayudame, como funciona, c est quoi, cette application, what is kh music pro, what is this app, what is khmp, que es esta, esta aplicacion, c est quoi cette application, que es kh music pro, c est quoi kh music pro, but de ce logiciel, a quoi sert, what is it for, what s the point, para que sirve, a quoi ca sert, ce logiciel',
     ['Que sais-tu faire ?', 'What can you do?', '¿Qué sabes hacer?'],
     ['Je suis l’assistant de <b>KH Music Pro</b>. Je connais ses fonctions : pistes, batterie, instruments, enregistrement, mixage, effets, Live, MIDI, export, sauvegarde. Posez votre question avec vos mots (« comment enregistrer ma voix ? ») et je vous dis où cliquer. Je tourne dans votre appareil : ce que vous écrivez ne part nulle part.',
       'I’m the <b>KH Music Pro</b> assistant. I know its features: tracks, drums, instruments, recording, mixing, effects, Live, MIDI, export, saving. Ask in your own words (“how do I record my voice?”) and I’ll tell you where to click. I run inside your device: what you type goes nowhere.',
@@ -12,7 +12,7 @@ export const BASE = [
     { see: ['start', 'keys'] }),
 
   topic('start',
-    'premier pas, where do i start, where to start, por donde empiezo, empezar, commenc, demarr, prise en main, tutoriel, visite, nouveau, getting started, begin, first steps, tutorial, tour, new here, empez, primeros pasos, visita, nuevo',
+    'premier pas, where do i start, where to start, por donde empiezo, empezar, commenc, demarr, prise en main, tutoriel, visite, nouveau, getting started, begin, first steps, tutorial, tour, new here, empez, primeros pasos, visita, nuevo, premiere chanson, premiere musique, faire une chanson, faire un morceau, debutant, debutante, beginner, from scratch, make a song, hacer una cancion, primera cancion, principiante, dois-je commencer, quoi faire en premier, what should i do first, que hago primero, learn to use, learn this app, apprendre a utiliser, how to use this app, how do i use, aprender a usar, comment utiliser l application, comment ca s utilise',
     ['Par où commencer ?', 'Where do I start?', '¿Por dónde empiezo?'],
     ['Appuyez sur <kbd>Espace</kbd> pour écouter la démo. Cliquez sur un clip coloré : il s’ouvre dans l’<b>éditeur</b>, en bas. Ajoutez des pistes avec <b>＋ Batterie</b>, <b>＋ Instrument</b> ou <b>＋ Audio</b> (pour votre micro). La <b>visite guidée</b> vous montre chaque zone en une minute.',
       'Press <kbd>Space</kbd> to hear the demo. Click a coloured clip: it opens in the <b>editor</b> at the bottom. Add tracks with <b>＋ Drums</b>, <b>＋ Instrument</b> or <b>＋ Audio</b> (for your microphone). The <b>guided tour</b> shows each area in a minute.',
@@ -20,7 +20,7 @@ export const BASE = [
     { act: 'tour', see: ['drums', 'instruments', 'record'] }),
 
   topic('keys',
-    'raccourci, clavier, touche, keyboard shortcut, shortcut, hotkey, key, atajo, tecla',
+    'raccourci, clavier, touche, keyboard shortcut, shortcut, hotkey, key, atajo, tecla, revenir au debut, retour au debut, au debut, back to the beginning, beginning of the song, back to start, volver al principio, barre espace, space bar, spacebar, barra espaciadora, play pause',
     ['Quels sont les raccourcis clavier ?', 'What are the keyboard shortcuts?', '¿Cuáles son los atajos de teclado?'],
     ['<kbd>Espace</kbd> lecture/arrêt · <kbd>Entrée</kbd> retour au début · <kbd>R</kbd> enregistrer · <kbd>Maj</kbd>+<kbd>R</kbd> capturer ce que vous venez de jouer · <kbd>L</kbd> boucle · <kbd>M</kbd> métronome · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd> annuler/rétablir · <kbd>Ctrl</kbd>+<kbd>D</kbd> dupliquer · <kbd>Ctrl</kbd>+<kbd>E</kbd> scinder · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>G</kbd> grouper · <kbd>1</kbd>–<kbd>9</kbd> scènes (onglet Live). Les lettres du clavier jouent l’instrument sélectionné. La liste complète est dans l’aide <b>?</b>.',
       '<kbd>Space</kbd> play/stop · <kbd>Enter</kbd> back to start · <kbd>R</kbd> record · <kbd>Shift</kbd>+<kbd>R</kbd> capture what you just played · <kbd>L</kbd> loop · <kbd>M</kbd> metronome · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd> undo/redo · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>E</kbd> split · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Ctrl</kbd>+<kbd>G</kbd> group · <kbd>1</kbd>–<kbd>9</kbd> scenes (Live tab). The letter keys play the selected instrument. The full list is in the <b>?</b> help.',
@@ -28,7 +28,7 @@ export const BASE = [
     { act: 'help' }),
 
   topic('drums',
-    'batterie, kit, pad, sequenceur, rythme, caisse claire, grosse caisse, charley, drum, beat, rhythm, pattern, kick, snare, bateria, ritmo, caja',
+    'batterie, kit, pad, sequenceur, rythme, caisse claire, grosse caisse, charley, drum, beat, rhythm, pattern, kick, snare, bateria, ritmo, caja, sound of the drums, son de la batterie, sonido de la bateria, change the drums, drum sound, drum kit',
     ['Comment faire un rythme de batterie ?', 'How do I make a drum beat?', '¿Cómo hago un ritmo de batería?'],
     ['Ajoutez une piste avec <b>＋ Batterie</b>, ouvrez son clip : le <b>séquenceur à pas</b> s’affiche (16 sons, 3 kits, swing et notes douces). Cliquez les cases pour dessiner le rythme. Les <b>16 pads</b> se jouent à la souris, au clavier ou au clavier MIDI, et acceptent vos propres sons. Roue crantée d’un pad : volume, hauteur, panoramique, groupes d’étouffement (charleston ouverte/fermée), effets propres au pad.',
       'Add a track with <b>＋ Drums</b> and open its clip: the <b>step sequencer</b> appears (16 sounds, 3 kits, swing and soft notes). Click the cells to draw the beat. The <b>16 pads</b> can be played with the mouse, the keyboard or a MIDI keyboard, and accept your own sounds. Pad cog: volume, pitch, pan, choke groups (open/closed hi-hat), per-pad effects.',
@@ -36,7 +36,7 @@ export const BASE = [
     { see: ['loops', 'groove', 'accompany'] }),
 
   topic('instruments',
-    'instrument, piano, synthe, orgue, violon, trompette, kora, orchestre, banque, changer le son, change the sound, cambiar el sonido, synth, bass, guitar, organ, orchestra, bank, preset, sonido, bajo, orquesta, sintetizador',
+    'instrument, piano, synthe, orgue, violon, trompette, kora, orchestre, banque, changer le son, change the sound, cambiar el sonido, synth, bass, guitar, organ, orchestra, bank, preset, sonido, bajo, orquesta, sintetizador, pad sound, make a pad, creer un pad, un pad, faire un pad, sonido pad, synth pad, lead sound, sonido de pad',
     ['Comment choisir ou changer le son d’un instrument ?', 'How do I choose or change an instrument’s sound?', '¿Cómo elijo o cambio el sonido de un instrumento?'],
     ['Sur une piste <b>Instrument</b>, ouvrez le menu <b>Son</b> dans l’éditeur. Vous y trouvez les sons enregistrés classés par famille (claviers et orgues, guitares, basses, cordes, cuivres, bois, percussions, voix et ambiances, orchestre, instruments africains) puis les synthés (soustractif, FM, corde pincée, sampler, wavetable, granulaire, modélisation physique, orgue à tirettes, piano électrique). <b>Parcourir les sons</b> permet de chercher par nom ou par caractère (chaud, brillant, sombre…), de mettre des <b>favoris</b> et de préécouter avec ▶. Un son enregistré n’est téléchargé que lorsque vous le choisissez.',
       'On an <b>Instrument</b> track, open the <b>Sound</b> menu in the editor. You’ll find recorded sounds sorted by family (keyboards and organs, guitars, basses, strings, brass, woodwinds, percussion, voices and pads, orchestra, African instruments) then the synths (subtractive, FM, plucked string, sampler, wavetable, granular, physical modelling, drawbar organ, electric piano). <b>Browse sounds</b> lets you search by name or character (warm, bright, dark…), keep <b>favourites</b> and audition with ▶. A recorded sound is only downloaded when you pick it.',
@@ -44,7 +44,7 @@ export const BASE = [
     { see: ['articulations', 'pianoroll'] }),
 
   topic('pianoroll',
-    'piano roll, note, melodie, accord, gamme, velocite, quantif, transpos, ecrire, melody, chord, scale, velocity, quantize, write notes, melodia, acorde, escala, cuantiz',
+    'piano roll, note, melodie, accord, gamme, velocite, quantif, transpos, ecrire, melody, chord, scale, velocity, quantize, write notes, melodia, acorde, escala, cuantiz, tonalite, change the key, key of my song, tonalidad, cambiar la tonalidad, dessiner, draw notes, dibujar notas, dibujar',
     ['Comment écrire une mélodie ou des accords ?', 'How do I write a melody or chords?', '¿Cómo escribo una melodía o acordes?'],
     ['Ouvrez un clip d’<b>instrument</b> : le <b>piano roll</b> s’affiche. Posez des notes à la souris ou au doigt ; réglez la <b>vélocité</b> de chacune, <b>transposez</b>, choisissez une <b>gamme</b> (surlignage et aimantation sur ses notes) et utilisez les <b>accords à un doigt</b>. Rectangle de sélection, déplacement en groupe, copier/coller et flèches du clavier fonctionnent sur les notes. Le menu ▾ à côté de 🧲 donne la <b>quantification fine</b> (force, swing, humanisation, légato). Pour une grille d’accords jouée par des musiciens virtuels, voir « Accompagnement ».',
       'Open an <b>instrument</b> clip: the <b>piano roll</b> appears. Place notes with the mouse or a finger; set each note’s <b>velocity</b>, <b>transpose</b>, pick a <b>scale</b> (highlighting and snapping to its notes) and use <b>one-finger chords</b>. Selection rectangle, group moves, copy/paste and arrow keys work on notes. The ▾ menu next to 🧲 gives <b>fine quantization</b> (strength, swing, humanization, legato). For a chord chart played by virtual musicians, see “Accompaniment”.',
@@ -52,7 +52,7 @@ export const BASE = [
     { see: ['accompany', 'miditools', 'instruments'] }),
 
   topic('record',
-    'enregistr, grabo, grabar, micro, chant, prise, decompte, punch, record, microphone, sing, take, count in, grab, cantar, toma',
+    'enregistr, grabo, grabar, micro, chant, prise, decompte, punch, record, microphone, sing, take, count in, grab, cantar, toma, record my guitar, record guitar, record a guitar, enregistrer ma guitare, grabar mi guitarra, micro enregistre trop faible, enregistre trop faible, niveau du micro, mic too quiet, micro muy bajo',
     ['Comment enregistrer ma voix ou mon jeu ?', 'How do I record my voice or playing?', '¿Cómo grabo mi voz o mi forma de tocar?'],
     ['Ajoutez une piste <b>＋ Audio</b>, choisissez votre micro dans <b>⚙ Réglages › Audio</b> (réglez le gain d’entrée, l’écoute de contrôle est facultative), puis appuyez sur <kbd>R</kbd> : le micro enregistre sur la piste audio, votre jeu (notes, accords, pads) sur les pistes d’instrument ou de batterie. Le menu <b>Prise ▾</b> règle le <b>décompte</b>, le <b>punch</b> (enregistrer seulement sur la zone de boucle) et la plage de la boucle. En boucle, chaque tour fait une <b>prise</b> : choisissez la meilleure ou composez-en une (<i>comping</i>). Vous avez déjà joué sans enregistrer ? <kbd>Maj</kbd>+<kbd>R</kbd> <b>capture</b> la dernière phrase.',
       'Add an <b>＋ Audio</b> track, choose your microphone in <b>⚙ Settings › Audio</b> (set the input gain; monitoring is optional), then press <kbd>R</kbd>: the mic records onto the audio track, your playing (notes, chords, pads) onto instrument or drum tracks. The <b>Take ▾</b> menu sets the <b>count-in</b>, the <b>punch</b> (record only inside the loop zone) and the loop range. In a loop, each pass makes a <b>take</b>: pick the best or build one (<i>comping</i>). Already played without recording? <kbd>Shift</kbd>+<kbd>R</kbd> <b>captures</b> the last phrase.',
@@ -60,7 +60,7 @@ export const BASE = [
     { see: ['latency', 'audioclips', 'loop'] }),
 
   topic('latency',
-    'latence, enregistrement decale, grabacion desfasada, decale, decal, retard, en retard, pas en place, desynchro, latency, delay, offset, out of sync, lag, latencia, retraso, desfasada, desfas',
+    'latence, enregistrement decale, grabacion desfasada, decale, decal, retard, en retard, pas en place, desynchro, latency, delay, offset, out of sync, lag, latencia, retraso, desfasada, desfas, decalage, retraso al grabar, hay retraso, decalage quand',
     ['Mon enregistrement est décalé, que faire ?', 'My recording is out of sync, what can I do?', 'Mi grabación está desfasada, ¿qué hago?'],
     ['Ouvrez <b>⚙ Réglages › Audio</b> : la latence est affichée, le <b>décalage d’enregistrement</b> se règle à la main ou se <b>mesure</b> (il faut de vrais haut-parleurs et un vrai micro). Avec la version bureau sur Mac, le <b>moteur audio natif</b> (Core Audio) réduit le délai aller-retour, d’environ 110 ms à 74 ms sur les haut-parleurs du Mac. Une carte son dédiée et un casque aident aussi.',
       'Open <b>⚙ Settings › Audio</b>: the latency is shown, and the <b>recording offset</b> can be set by hand or <b>measured</b> (real speakers and a real microphone are needed). With the desktop version on Mac, the <b>native audio engine</b> (Core Audio) shortens the round trip, from about 110 ms to 74 ms on the Mac’s speakers. A dedicated audio interface and headphones help too.',
@@ -68,7 +68,7 @@ export const BASE = [
     { see: ['record', 'desktop'] }),
 
   topic('audioclips',
-    'clip audio, etir, tempo du clip, hauteur, justesse, fondu, normalis, inverser, inversion, gain du clip, fade out, fade in, warp, auto tune, time stretch, pitch, fade, reverse, tune, stretch, afinacion, estirar, transpon',
+    'clip audio, etir, tempo du clip, hauteur, justesse, fondu, normalis, inverser, inversion, gain du clip, fade out, fade in, warp, auto tune, time stretch, pitch, fade, reverse, tune, stretch, afinacion, estirar, transpon, tempo d un clip, tempo of a clip, tempo del clip, etirer, etirer un son, stretch a sound, estirar un sonido, fondus, au tempo',
     ['Comment retoucher un son enregistré (tempo, hauteur, justesse) ?', 'How do I edit a recorded sound (tempo, pitch, tuning)?', '¿Cómo retoco un sonido grabado (tempo, tono, afinación)?'],
     ['Ouvrez le clip audio : <b>gain</b>, <b>fondus</b> d’entrée et de sortie, inversion, normalisation, <b>étirement au tempo</b> sans changer la hauteur et <b>transposition</b> sans changer la durée. Onglet <b>Warp</b> : repères qui calent le son sur la grille (« Caler les attaques »). Onglet <b>Notes de la voix</b> : « Trouver les notes », glisser une note pour la monter ou la baisser, ajuster vibrato et durée, « Recaler la justesse » sur le demi-ton le plus proche ; le son d’origine est toujours gardé. Deux clips audio qui se touchent peuvent avoir un <b>fondu enchaîné</b>.',
       'Open the audio clip: <b>gain</b>, fade-in and fade-out, reverse, normalize, <b>time-stretch to tempo</b> without changing pitch and <b>transposition</b> without changing length. <b>Warp</b> tab: markers that lock the sound to the grid (“Snap transients”). <b>Voice notes</b> tab: “Find notes”, drag a note up or down, adjust vibrato and length, “Fix tuning” to the nearest semitone; the original sound is always kept. Two touching audio clips can have a <b>crossfade</b>.',

@@ -4,6 +4,7 @@
 // Logique pure, testable sans écran.
 import { TOPICS } from './helpbot-kb';
 import type { Topic } from './helpbot-types';
+import { textScore } from './helpbot-index';
 
 export type { HelpLang, Topic } from './helpbot-types';
 
@@ -54,10 +55,13 @@ export function score(topic: Topic, question: string): number {
 const HELLO = /^(bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|buenas|yo)\b/;
 const THANKS = /\b(merci|thanks|thank you|gracias)\b/;
 
+/** Poids du second avis (texte entier des réponses) face aux mots-clés écrits à la main. */
+export const TEXT_WEIGHT = 0.5;
+
 /** Cherche la meilleure réponse. `minScore` : en dessous, on préfère avouer qu'on ne sait pas que de répondre à côté. */
 export function ask(question: string, minScore = 3): HelpAnswer {
   const q = normalize(question);
-  const ranked = TOPICS.map(t => ({ t, s: score(t, question) })).filter(x => x.s >= minScore).sort((a, b) => b.s - a.s);
+  const ranked = TOPICS.map(t => ({ t, s: score(t, question) + TEXT_WEIGHT * textScore(t, question) })).filter(x => x.s >= minScore).sort((a, b) => b.s - a.s);
   if (!ranked.length) {
     if (THANKS.test(q)) return { kind: 'thanks', more: [] };
     if (HELLO.test(q) && q.split(' ').length <= 4) return { kind: 'hello', more: [] };

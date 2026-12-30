@@ -16,6 +16,14 @@ Puis ouvrir http://localhost:5173 (Chrome ou Edge conseillés ; Firefox fonction
 
 `npm run build` produit une version statique dans `dist/`, prête à être hébergée ou empaquetée (Electron / Tauri).
 
+## Version 0.40.1 (30/12/2026)
+
+- **Assistant d'aide plus fiable** après une critique sévère : sur 40 questions de musicien non prévues, il en réussissait moins de la moitié.
+  - **Noms de boutons exacts** : les noms de menus et de boutons cités dans les réponses (« Import audio… », « Backing band », « Loops »…) étaient faux en anglais et en espagnol ; ils sont corrigés et un test les compare désormais aux textes réels de l'interface, dans les trois langues.
+  - **Il lit aussi le texte entier des réponses**, pas seulement des mots-clés choisis à la main, et comprend bien plus de formulations (« ma batterie couvre la voix », « comment tout effacer et recommencer », « the kick is lost in the mix »).
+  - **Mesure honnête** : sur 30 questions écrites après les réglages et jamais utilisées pour les régler, il en réussit environ trois sur quatre (23 sur 30) ; il était à 47 % avant. Les jeux de mesure sont dans `tests/unit/helpbot-*.ts` ; les questions qu'il manque servent à compléter la base.
+- 8 tests unitaires de plus (libellés, évaluation, deux jeux de contrôle).
+
 ## Version 0.40.0 (29/12/2026)
 
 - **Assistant d'aide** (bouton 💬, à gauche du « ? » dans la barre du haut ; dans ☰ sur téléphone) : on lui pose une question avec ses mots (« comment enregistrer ma voix ? », « mon micro ne marche pas », « how do I export an mp3? ») et il explique où cliquer, avec les raccourcis, des boutons « Voir aussi » et, pour les premiers pas, un bouton qui lance la visite guidée.

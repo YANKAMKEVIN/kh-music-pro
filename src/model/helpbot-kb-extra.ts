@@ -19,7 +19,7 @@ export const EXTRA = [
     { see: ['record', 'midi'] }),
 
   topic('buses',
-    'bus, envoi, envois, send, sends, vca, fader vca, groupe de pistes, retour, reverb partagee, reverb commune, aux, auxiliary, shared reverb, return, grupo, envio',
+    'bus, envoi, envois, send, sends, vca, fader vca, groupe de pistes, retour, reverb partagee, reverb commune, aux, auxiliary, shared reverb, return, grupo, envio, bus de groupe, group bus, into a bus, to a bus, vers un bus, envoyer vers un bus',
     ['Comment utiliser les bus, les envois et les faders VCA ?', 'How do I use buses, sends and VCA faders?', '¿Cómo uso los buses, los envíos y los faders VCA?'],
     ['Dans le <b>Mixeur</b> : <b>＋ Envoi</b> sur une piste crée autant d’envois que voulu, chacun vers le bus choisi (un bus est créé s’il n’y en a pas), avec son niveau, pris avant (<b>Pré</b>) ou après (<b>Post</b>) le volume de la piste. Un <b>bus</b> regroupe des pistes et leur donne des effets communs. <b>＋ VCA</b> ajoute un fader qui monte, baisse ou coupe plusieurs pistes à la fois sans bouger leurs propres faders ; « Reporter » inscrit son niveau dans chaque piste et le remet à 100 %. Pour un simple rangement, <kbd>Ctrl</kbd>+<kbd>G</kbd> crée un groupe.',
       'In the <b>Mixer</b>: <b>＋ Send</b> on a track creates as many sends as you like, each to the chosen bus (one is created if there is none), with its level, taken before (<b>Pre</b>) or after (<b>Post</b>) the track volume. A <b>bus</b> gathers tracks and gives them shared effects. <b>＋ VCA</b> adds a fader that raises, lowers or mutes several tracks at once without moving their own faders; “Commit” writes its level into each track and resets it to 100%. For simple tidying, <kbd>Ctrl</kbd>+<kbd>G</kbd> creates a group.',
